@@ -1,12 +1,12 @@
 # Sique Documentation
 
-Central index for Sique's technical, algorithmic, design, and privacy documentation (`v5.2.1+57`).
+Central index for Sique's technical, algorithmic, design, and privacy documentation (`v5.3.0+58`).
 
 ## Core Specs
 
 | Document | Description |
 |----------|-------------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Clean Architecture layers, Riverpod 2 provider graph, and data flow |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Clean Architecture layers, Riverpod 3 provider graph, and data flow |
 | [ALGORITHMS.md](ALGORITHMS.md) | Mathematical specs for `ExpenditureKalmanV5`, `WeightTrendV2`, and `CoachingEngine` |
 | [CATALOG.md](CATALOG.md) | Indian & global food database schema, ICMR-NIN IFCT sourcing, FTS5 search, and oil modifiers |
 | [PRIVACY.md](PRIVACY.md) | Local-first privacy model, owner-scoped Firestore rules, encrypted backups, and data erasure |
