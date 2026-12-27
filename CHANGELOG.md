@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.2.1] - 2026-12-27
+
+### 🛡️ Deep Codebase Audit Remediation (19 Verified Findings)
+- **Google Sign-In v7 & Release Hardening:** Added `AuthException`, `_ensureInitialized()`, and `catch (e, st)` (`Object`) guards to `FirebaseAuthRepository.signOut()`/`deleteAccount()` and `AuthNotifier.signOut()` so cold-start sign-outs never drop local teardown; guarded `WelcomeScreen` navigation in `GoogleAccountCard`; added `idToken` null/empty validation with Crashlytics breadcrumbs; added `androidx.credentials.**` and `com.google.android.libraries.identity.googleid.**` R8 keep rules; wired `--dart-define=GOOGLE_SERVER_CLIENT_ID` into `.github/workflows/release.yml`.
+- **Auth, Notification & Backup Integrity:** Restored the active authenticated `session.id` inside `markNotificationDayComplete()` before marking a day complete from the background notification shade; updated `AppDatabase.migrateDefaultUserDataTo()` to return `bool`, migrate guest custom foods (`foods.created_by_user_id`), and trigger a background `syncNow()` (guarded by `ref.mounted`); allowlisted `'haptics_enabled'` in `BackupExportRepository.restorableSettingKeys`.
+- **Health Connect & Offline Resilience:** Anchored Health Connect nutrition write-back to `dayStart` with guaranteed `endTime > startTime` and added pre-write `delete(type: HealthDataType.NUTRITION, ...)` to prevent pre-08:00 failures and duplicate daily totals; wired Dashboard pull-to-refresh to run `cloudSyncStateProvider.notifier.syncNow()` in parallel; preserved stale cached `OpenFoodFactsService` entries when offline/timed out/5xx.
+- **Riverpod 3, Accessibility & UX Craft:** Refactored `WeeklyChallengesNotifier.build()` to avoid mutating `state` inside `build()` and push new/changed challenges via microtasks; synced `nextChallenges` directly in `_commitV2CheckIn` and guarded `revertLastCheckIn` microtasks with `ref.mounted`; split nested clickables in Recent & Frequent chips (with full 48dp minimum target height) and Custom Recipe rows; surfaced `AuthError.message` in `AuthGateScreen`; added ML Kit `barcode_ui` install-time pre-download metadata; upgraded `_quickLogFood()` and `CollaborativeMacroEditorSheet` to atomic `AppFeedback.playPair(...)`; switched `MoreScreen` and `AccountProfileScreen` sub-screen pushes to `SiquePageRoute.push`.
+- **CI Supply-Chain & Hygiene:** Pinned `actions/setup-node` to `v4.4.0` SHA and `firebase-tools@16.0.1` in `.github/workflows/ci.yml`; removed 3 unused WAV assets (`sique_nav.wav`, `sique_sheet_open.wav`, `sique_sheet_close.wav`); fixed empty-barcode OCR fallback (`'Packaged Item'`); pruned unused `FoodSearchScreen.route` params, dead `workoutSessionsProvider` watches, and stale comments.
+
+---
+
 ## [5.2.0] - 2026-12-26
 
 ### 🚀 Platform Modernization, Slim APK & Security Testing
