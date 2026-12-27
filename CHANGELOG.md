@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.3.0] - 2026-12-27
+
+### ✨ 4K Welcome Shaders & 12-Step Swiss Onboarding
+- **Native Impeller GLSL Welcome Shaders:** Replaced legacy welcome graphics with full-bleed, DPR-aware physical-pixel GLSL shaders (`sique_metabolic_core.frag`, `sique_calm_horizon.frag`, `sique_kinetic_pulse.frag`) with Dark OLED (`#000000`) and Light Ceramic (`#F7F7F9`) adaptation and reduced-motion / test-binding safety.
+- **12-Step Single-Question Onboarding Flow:** Rebuilt onboarding into a calm Swiss/Apple single-question cadence (`OnboardingStepScaffold`, `Step01Goal`–`Step10Protein`), rewrote Step 11 (`Card06TdeeBlueprint`) and Step 12 (`Card07SaveStrategy`) as unboxed typographic blueprints (standalone calorie hero, 8px segmented P/C/F bar, flat hairline utility rows), removed legacy toy charts, and refined `SiqueWeightRuler` needle/fade alignment.
+
+### 🎨 Live Debug QA UI Polish
+- **`DateCarouselRibbon`:** Eliminated rapid-tap double-drawn overlapping text on both the header date and the 7-day pill row.
+- **`WeeklyChallengesSection`:** Fixed aggregate counter (`X / 3 complete` instead of summed `X / 8 days`) and enabled 2-line ring titles so labels no longer truncate.
+- **`PlateServingSheet`:** Pinned grabber and top bar above the scroll area, replaced the horizontally clipping oil modifier strip with a 2×2 equal-width grid, and removed redundant serving chips above the unit dropdown.
+- **`StrategyPreferencesSection` & `SevenDayDistributionChart`:** Normalized legacy diet slugs (`standard`/`balanced` → `non_veg`) so the active diet chip highlights reliably; stopped filling unlogged selected bars with solid accent so solid fill strictly represents logged calories.
+- **`WeightLogModal`:** Removed the nested border inside the numeric weight input, switched context chips to tonal accent pills, and made `Fasted` / `Post-meal` mutually exclusive.
+
+### 🛡️ Security, SQLite v11 Offline Sync & Usability Hardening (20 Audit Findings)
+- **Account Deletion Hardening:** Removed silent `attemptLightweightAuthentication()` from `FirebaseAuthRepository.deleteAccount()` so interactive Google re-authentication is always required, added typed `DELETE` confirmation in `DeleteAccountDialog`, and clarified both device and cloud backup deletion.
+- **SQLite `v11` Offline Sync Engine:** Added `pending_sync_deletes` and `pending_dirty_days` tables (wiped cleanly on `clearUserData()` / `clearAllData()`). `CloudSyncController` records offline deletes, replays them before `hydrateLocalCache()` (clearing only on success/`not-found` or matching re-upsert), preserves dirty background `day_completions`, coalesces concurrent `syncNow()` calls, omits `workouts` from daily-bucket pushes, and fixes guest-to-Google post-migration upload ordering (`AuthAuthenticated` set before `pushLocalCacheForUser`).
+- **Backup, Cloud Hydration & Firestore Rules:** Replaced unchecked `as String`/`as num` casts and raw `.clamp(...)` calls with guarded parsers and `_clampFinite()`, isolated per-document parse failures in `FirestoreUserHydrator`, removed `day_note:*` from `isRestorableSettingKey` (migrating legacy notes into `day_notes`), capped settings at 16 KB/value, added v1 legacy encryption warnings and edge-whitespace checks, and hardened `firestore.rules` (verified green on Java 25 Firestore Emulator CI).
+- **Platform & Session Cleanup:** Consolidated all user-data provider invalidation into `user_provider_invalidation.dart`, canceled scheduled OS notifications on sign-out/delete, guarded background `markNotificationDayComplete()` on wiped/unboarded DBs, wired Health Connect empty-day nutrition deletion when daily calories hit `0`, and added Darwin iOS notification init.
+- **Accessibility & Everyday Usability:** Added 48dp show/hide passphrase toggles, unrecoverable-passphrase warnings, plain-language dialog labels, collapsed `Advanced: Paste backup text`, pre-restore summary confirmation, targeted `>= 12pt` legibility bumps, visible 48dp remove buttons on `StagingPlateSheet`, and human-friendly dates + delete confirmation dialog (8s undo) in `WeightLogModal`.
+
+---
+
 ## [5.2.1] - 2026-12-27
 
 ### 🛡️ Deep Codebase Audit Remediation (19 Verified Findings)

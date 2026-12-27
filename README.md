@@ -8,18 +8,18 @@
 [![Release](https://img.shields.io/github/v/release/h4rysh/sique?style=flat-square&color=C4163C&label=Release)](https://github.com/h4rysh/sique/releases/latest)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?style=flat-square&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.7+-0175C2?style=flat-square&logo=dart&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-1%2C255%20Passing-2EA44F?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-1%2C305%20Passing-2EA44F?style=flat-square)
 ![Analysis](https://img.shields.io/badge/Analysis-0%20Issues-2EA44F?style=flat-square)
-![SQLite](https://img.shields.io/badge/SQLite-v10%20WAL%20%2B%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-v11%20WAL%20%2B%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-555555?style=flat-square)
 
 <br/>
 
-Sique is an adherence-neutral nutritional coaching and metabolic expenditure app built with Flutter, Riverpod 2, SQLite WAL/FTS5, and native Android `SoundPool` & `VibrationEffect` engines. It models your true daily energy expenditure without guilt, red warning banners, or punitive adjustments.
+Sique is an adherence-neutral nutritional coaching and metabolic expenditure app built with Flutter, Riverpod 3, SQLite WAL/FTS5, and native Android `SoundPool` & `VibrationEffect` engines. It models your true daily energy expenditure without guilt, red warning banners, or punitive adjustments.
 
 <br/>
 
-[**Download v5.2.1 APK (32.7 MB)**](https://github.com/h4rysh/sique/releases/latest) · [**Documentation**](docs/README.md) · [**Algorithms**](docs/ALGORITHMS.md) · [**Architecture**](docs/ARCHITECTURE.md) · [**Design System**](DESIGN.md) · [**Privacy**](docs/PRIVACY.md) · [**Changelog**](CHANGELOG.md)
+[**Download v5.3.0 APK**](https://github.com/h4rysh/sique/releases/latest) · [**Documentation**](docs/README.md) · [**Algorithms**](docs/ALGORITHMS.md) · [**Architecture**](docs/ARCHITECTURE.md) · [**Design System**](DESIGN.md) · [**Privacy**](docs/PRIVACY.md) · [**Changelog**](CHANGELOG.md)
 
 </div>
 
