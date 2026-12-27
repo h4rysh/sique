@@ -91,7 +91,7 @@ void main() {
           addTearDown(tester.view.resetDevicePixelRatio);
 
           db.setSetting('onboarding_completed', 'false');
-          db.setSetting('onboarding_step', '6');
+          db.setSetting('onboarding_step', '11');
 
           await tester.pumpWidget(
             createHarness(child: const OnboardingCoordinator()),

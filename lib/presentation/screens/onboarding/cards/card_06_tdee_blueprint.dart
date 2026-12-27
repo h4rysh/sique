@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sique/domain/legal/legal_copy.dart';
+import 'package:sique/presentation/screens/onboarding/steps/onboarding_step_scaffold.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/animated_primitives.dart';
-import 'package:sique/presentation/widgets/sique_frosted_chrome.dart';
-import 'package:sique/presentation/widgets/sique_tonal_card.dart';
+import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 
-/// Card 6: Personalized TDEE & Macro Blueprint Reveal (Value delivery).
+/// Step 11 — Pure Typographic Editorial Blueprint Reveal.
+///
+/// Zero gauges, zero rings, zero gradient card boxes. Leads with a giant
+/// tabular calorie hero, crisp 8px segmented P/C/F proportion bar, unboxed
+/// 3-column macro row, quiet BMR/Burn metadata, and a "Fine-tune burn &
+/// shifting" modal sheet keeping the reveal moment calm and legible.
 class Card06TdeeBlueprint extends StatefulWidget {
   const Card06TdeeBlueprint({
     super.key,
@@ -21,6 +27,7 @@ class Card06TdeeBlueprint extends StatefulWidget {
     required this.workoutDays,
     required this.onBlueprintChanged,
     required this.onNext,
+    this.isActive = true,
   });
 
   final double tdeeKcal;
@@ -38,6 +45,7 @@ class Card06TdeeBlueprint extends StatefulWidget {
   })
   onBlueprintChanged;
   final VoidCallback onNext;
+  final bool isActive;
 
   @override
   State<Card06TdeeBlueprint> createState() => _Card06TdeeBlueprintState();
@@ -45,622 +53,554 @@ class Card06TdeeBlueprint extends StatefulWidget {
 
 class _Card06TdeeBlueprintState extends State<Card06TdeeBlueprint> {
   late bool _hasOverride;
-  late double? _customTdee;
-  late String _distributionMode;
-  bool _disclaimerAccepted = false;
   late TextEditingController _overrideController;
+  late String _distributionMode;
+  bool _disclaimerAcknowledged = false;
+  String? _overrideError;
+
+  // Calibration ritual (real devices only, skippable on tap)
+  bool _calibrating = false;
+  int _calibrationBeat = 0;
+  Timer? _beat1;
+  Timer? _beat2;
+  Timer? _beatDone;
+  bool _didStartRitual = false;
+
+  bool get _isTestBinding =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   @override
   void initState() {
     super.initState();
-    _customTdee = widget.initialOverrideKcal;
-    _hasOverride = _customTdee != null && _customTdee! > 0;
-    _distributionMode = widget.initialDistributionMode;
+    _hasOverride = widget.initialOverrideKcal != null;
     _overrideController = TextEditingController(
-      text: _customTdee != null ? _customTdee!.toStringAsFixed(0) : '',
+      text: widget.initialOverrideKcal?.round().toString() ?? '',
     );
+    _distributionMode = widget.initialDistributionMode;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _maybeStartRitual();
+  }
+
+  @override
+  void didUpdateWidget(covariant Card06TdeeBlueprint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _maybeStartRitual();
+    }
+  }
+
+  void _maybeStartRitual() {
+    if (_didStartRitual || !widget.isActive) return;
+    _didStartRitual = true;
+    if (_isTestBinding || MediaQuery.disableAnimationsOf(context)) return;
+
+    setState(() {
+      _calibrating = true;
+      _calibrationBeat = 0;
+    });
+    _beat1 = Timer(const Duration(milliseconds: 360), () {
+      if (!mounted) return;
+      setState(() => _calibrationBeat = 1);
+    });
+    _beat2 = Timer(const Duration(milliseconds: 720), () {
+      if (!mounted) return;
+      setState(() => _calibrationBeat = 2);
+    });
+    _beatDone = Timer(const Duration(milliseconds: 1100), () {
+      if (!mounted) return;
+      setState(() => _calibrating = false);
+    });
+  }
+
+  void _skipRitual() {
+    _beat1?.cancel();
+    _beat2?.cancel();
+    _beatDone?.cancel();
+    if (_calibrating) {
+      setState(() => _calibrating = false);
+    }
   }
 
   @override
   void dispose() {
+    _beat1?.cancel();
+    _beat2?.cancel();
+    _beatDone?.cancel();
     _overrideController.dispose();
     super.dispose();
   }
 
-  void _notifyUpdate() {
+  double get _effectiveTdee {
+    if (_hasOverride) {
+      final parsed = double.tryParse(
+        _overrideController.text.replaceAll(',', '.'),
+      );
+      if (parsed != null && parsed >= 800 && parsed <= 6000) return parsed;
+    }
+    return widget.tdeeKcal;
+  }
+
+  void _notify() {
+    final parsed = _hasOverride
+        ? double.tryParse(_overrideController.text.replaceAll(',', '.'))
+        : null;
+    final validOverride = (parsed != null && parsed >= 800 && parsed <= 6000)
+        ? parsed
+        : null;
     widget.onBlueprintChanged(
-      customTdeeOverride: _hasOverride ? _customTdee : null,
+      customTdeeOverride: validOverride,
       distributionMode: _distributionMode,
     );
   }
 
-  double get _effectiveTdee =>
-      (_hasOverride && _customTdee != null && _customTdee! > 0)
-      ? _customTdee!
-      : widget.tdeeKcal;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            children: [
-              Text(
-                'YOUR BLUEPRINT',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: context.sc.activeBlueText,
-                  letterSpacing: 0.8,
-                ),
+  Future<void> _openFineTuneSheet() async {
+    await showSiqueSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                24,
+                20,
+                24,
+                24 + MediaQuery.viewInsetsOf(ctx).bottom,
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Personalized Metabolic Profile',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: context.sc.textPrimary,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Built from your resting burn and activity.',
-                style: TextStyle(fontSize: 14, color: context.sc.textSecondary),
-              ),
-              const SizedBox(height: 18),
-
-              // Section A: TDEE & Target Calories Hero Container
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      context.sc.accent.withValues(
-                        alpha: Theme.of(context).brightness == Brightness.light
-                            ? 0.06
-                            : 0.14,
-                      ),
-                      context.sc.cardSurface,
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Fine-tune targets',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: ctx.sc.textPrimary,
+                    ),
                   ),
-                  borderRadius: AppRadii.xlBorderRadius,
-                  border: Border.all(
-                    color: context.sc.accent.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      'DAILY TARGET CALORIES',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        color: context.sc.activeBlueText,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    AnimatedCountText(
-                      value: widget.targetCalories,
-                      style: TextStyle(
-                        fontSize: 48,
-                        fontWeight: FontWeight.w700,
-                        color: context.sc.textPrimary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        height: 1.0,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'kcal / day',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.sc.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Divider(color: context.sc.cardBorder, height: 1),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildSubMetric(
-                          label: 'Resting BMR',
-                          value: '${widget.bmrKcal.round()} kcal',
-                          color: context.sc.textSecondary,
-                        ),
-                        Container(
-                          width: 1,
-                          height: 28,
-                          color: context.sc.cardBorder,
-                        ),
-                        _buildSubMetric(
-                          label: 'Daily Energy Burn',
-                          value: '${_effectiveTdee.round()} kcal',
-                          color: context.sc.expenditure,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Section B: Optional TDEE Override Toggle
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.sc.cardSurface,
-                  borderRadius: AppRadii.lgBorderRadius,
-                  border: Border.all(color: context.sc.cardBorder),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Known Burn Override',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: context.sc.textPrimary,
-                                ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Known Burn Override',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: ctx.sc.textPrimary,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Use your own known daily burn.',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: context.sc.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Switch(
-                          key: const Key('step_13_override_toggle'),
-                          value: _hasOverride,
-                          activeTrackColor: context.sc.activeBlue,
-                          onChanged: (val) {
-                            AppHaptics.selectionClick();
-                            setState(() {
-                              _hasOverride = val;
-                              if (!val) _customTdee = null;
-                            });
-                            _notifyUpdate();
-                          },
-                        ),
-                      ],
-                    ),
-                    if (_hasOverride) ...[
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Enter known expenditure (kcal/day)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: context.sc.textSecondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        key: const Key('step_13_override_input'),
-                        controller: _overrideController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(5),
-                        ],
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: context.sc.textPrimary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'e.g. 2400',
-                          errorText:
-                              (_hasOverride &&
-                                  _overrideController.text.isNotEmpty &&
-                                  _customTdee == null)
-                              ? 'Must be between 800 and 6,000 kcal/day'
-                              : null,
-                          filled: true,
-                          fillColor: context.sc.cardElevated,
-                          border: OutlineInputBorder(
-                            borderRadius: AppRadii.mdBorderRadius,
-                            borderSide: BorderSide(
-                              color: context.sc.cardBorder,
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Use your own known daily burn.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: ctx.sc.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                      Switch(
+                        key: const Key('step_13_override_toggle'),
+                        value: _hasOverride,
                         onChanged: (val) {
-                          final sanitized = val.replaceAll(',', '').trim();
-                          final parsed = double.tryParse(sanitized);
+                          AppHaptics.selectionClick();
                           setState(() {
-                            if (parsed != null &&
-                                parsed >= 800 &&
-                                parsed <= 6000) {
-                              _customTdee = parsed;
-                            } else {
-                              _customTdee = null;
-                            }
+                            _hasOverride = val;
+                            _overrideError = null;
                           });
-                          _notifyUpdate();
+                          setSheetState(() {});
+                          _notify();
                         },
                       ),
                     ],
+                  ),
+                  if (_hasOverride) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const Key('step_13_override_input'),
+                      controller: _overrideController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                        LengthLimitingTextInputFormatter(6),
+                      ],
+                      decoration: InputDecoration(
+                        labelText: 'Daily Burn (kcal/day)',
+                        hintText: widget.tdeeKcal.round().toString(),
+                        errorText: _overrideError,
+                      ),
+                      onChanged: (raw) {
+                        final parsed = double.tryParse(
+                          raw.replaceAll(',', '.'),
+                        );
+                        setState(() {
+                          if (raw.trim().isEmpty) {
+                            _overrideError = null;
+                          } else if (parsed == null ||
+                              parsed < 800 ||
+                              parsed > 6000) {
+                            _overrideError =
+                                'Must be between 800 and 6,000 kcal/day';
+                          } else {
+                            _overrideError = null;
+                          }
+                        });
+                        setSheetState(() {});
+                        _notify();
+                      },
+                    ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Section C: Macronutrient Breakdown
-              Text(
-                'Target Macronutrients',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: context.sc.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildMacroCard(
-                      label: 'Protein',
-                      grams: widget.proteinGrams,
-                      color: context.sc.protein,
-                      icon: Icons.egg_alt_rounded,
+                  const SizedBox(height: 24),
+                  Text(
+                    'Calorie Distribution',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: ctx.sc.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildMacroCard(
-                      label: 'Carbs',
-                      grams: widget.carbsGrams,
-                      color: context.sc.carbs,
-                      icon: Icons.grain_rounded,
-                    ),
+                  const SizedBox(height: 10),
+                  OnboardingChoiceTile(
+                    title: 'Even Daily',
+                    subtitle: 'Same targets every day',
+                    compact: true,
+                    isSelected: _distributionMode == 'even',
+                    onTap: () {
+                      setState(() => _distributionMode = 'even');
+                      setSheetState(() {});
+                      _notify();
+                    },
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildMacroCard(
-                      label: 'Fat',
-                      grams: widget.fatGrams,
-                      color: context.sc.fat,
-                      icon: Icons.opacity_rounded,
+                  const SizedBox(height: 8),
+                  OnboardingChoiceTile(
+                    key: const Key('step_21_mode_shifted'),
+                    title: 'Training Shifted',
+                    subtitle: 'More carbs on training days',
+                    compact: true,
+                    isSelected: _distributionMode == 'shifted',
+                    onTap: () {
+                      setState(() => _distributionMode = 'shifted');
+                      setSheetState(() {});
+                      _notify();
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Done'),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-
-              // Section D: Calorie Distribution Mode (Even vs Shifted)
-              Text(
-                'Calorie Distribution',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: context.sc.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildDistributionOption(
-                      key: const Key('step_21_mode_even'),
-                      title: 'Even Daily',
-                      subtitle: 'Same targets every day',
-                      mode: 'even',
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildDistributionOption(
-                      key: const Key('step_21_mode_shifted'),
-                      title: 'Training Shifted',
-                      subtitle: 'More carbs on training days',
-                      mode: 'shifted',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Section E: Medical Disclaimer Informational Notice
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.sc.cardSurface,
-                  borderRadius: AppRadii.lgBorderRadius,
-                  border: Border.all(color: context.sc.cardBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.health_and_safety_rounded,
-                          color: context.sc.activeBlue,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          LegalCopy.onboardingNoticeTitle,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: context.sc.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      LegalCopy.onboardingNoticeSubtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.sc.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-
-        // Pinned sticky bottom CTA bar: disclaimer checkbox + continue button guaranteed visible without scrolling
-        SiqueFrostedChrome(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                toggled: _disclaimerAccepted,
-                label: 'Accept metabolic estimate disclaimer',
-                onTap: () {
-                  AppHaptics.selectionClick();
-                  setState(() => _disclaimerAccepted = !_disclaimerAccepted);
-                },
-                child: GestureDetector(
-                  key: const Key('step_23_checkbox'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    AppHaptics.selectionClick();
-                    setState(() => _disclaimerAccepted = !_disclaimerAccepted);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          value: _disclaimerAccepted,
-                          activeColor: context.sc.activeBlue,
-                          onChanged: (val) {
-                            AppHaptics.selectionClick();
-                            setState(() => _disclaimerAccepted = val ?? false);
-                          },
-                        ),
-                        Expanded(
-                          child: Text(
-                            LegalCopy.onboardingDisclaimerAgreement,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: context.sc.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: double.infinity,
-                child: SiqueTonalCard(
-                  key: const Key('onboarding_card_6_continue_btn'),
-                  onTap:
-                      (_disclaimerAccepted &&
-                          (!_hasOverride || _customTdee != null))
-                      ? () {
-                          _notifyUpdate();
-                          widget.onNext();
-                        }
-                      : null,
-                  backgroundColor:
-                      (_disclaimerAccepted &&
-                          (!_hasOverride || _customTdee != null))
-                      ? context.sc.buttonBackground
-                      : context.sc.cardElevated,
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: Text(
-                      !_disclaimerAccepted
-                          ? 'Acknowledge disclaimer to proceed'
-                          : (_hasOverride && _customTdee == null)
-                          ? 'Enter valid expenditure to proceed'
-                          : 'Continue to save strategy',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color:
-                            (_disclaimerAccepted &&
-                                (!_hasOverride || _customTdee != null))
-                            ? context.sc.buttonText
-                            : context.sc.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSubMetric({
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: context.sc.textSecondary),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: color,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMacroCard({
-    required String label,
-    required double grams,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-      decoration: BoxDecoration(
-        color: context.sc.cardSurface,
-        borderRadius: AppRadii.lgBorderRadius,
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+            ),
+          );
+        },
       ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: context.sc.textSecondary,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_calibrating) {
+      const phrases = [
+        'Estimating resting burn…',
+        'Balancing protein & energy…',
+        'Building your blueprint…',
+      ];
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _skipRitual,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  phrases[_calibrationBeat.clamp(0, 2)],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.4,
+                    color: context.sc.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Tap to skip',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.sc.textTertiary,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${grams.round()}g',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
+    }
+
+    final sc = context.sc;
+    final pKcal = widget.proteinGrams * 4.0;
+    final cKcal = widget.carbsGrams * 4.0;
+    final fKcal = widget.fatGrams * 9.0;
+    final totalMacroKcal = (pKcal + cKcal + fKcal).clamp(1.0, 100000.0);
+    final pFlex = ((pKcal / totalMacroKcal) * 100).round().clamp(5, 80);
+    final fFlex = ((fKcal / totalMacroKcal) * 100).round().clamp(5, 80);
+    final cFlex = (100 - pFlex - fFlex).clamp(5, 90);
+
+    final disclaimerRow = GestureDetector(
+      key: const Key('step_23_checkbox'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        AppHaptics.selectionClick();
+        setState(() => _disclaimerAcknowledged = !_disclaimerAcknowledged);
+      },
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.fast,
+            width: 22,
+            height: 22,
+            margin: const EdgeInsets.only(top: 1),
+            decoration: BoxDecoration(
+              color: _disclaimerAcknowledged ? sc.accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: _disclaimerAcknowledged ? sc.accent : sc.cardBorder,
+                width: 1.4,
+              ),
+            ),
+            child: _disclaimerAcknowledged
+                ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                : null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'I have read, understood, and agree to the Health & Medical Disclaimer.',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: sc.textSecondary,
+              ),
             ),
           ),
         ],
       ),
     );
-  }
 
-  Widget _buildDistributionOption({
-    required Key key,
-    required String title,
-    required String subtitle,
-    required String mode,
-  }) {
-    final isSelected = _distributionMode == mode;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      excludeSemantics: true,
-      label: '$title. $subtitle',
-      child: GestureDetector(
-        key: key,
-        onTap: () {
-          AppHaptics.selectionClick();
-          setState(() => _distributionMode = mode);
-          _notifyUpdate();
-        },
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 160),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? context.sc.activeBlue.withValues(alpha: 0.15)
-                : context.sc.cardSurface,
-            borderRadius: AppRadii.mdBorderRadius,
-            border: Border.all(
-              color: isSelected ? context.sc.activeBlue : context.sc.cardBorder,
-              width: isSelected ? 1.5 : 1.0,
-            ),
-          ),
+    return OnboardingStepScaffold(
+      title: 'Your daily target',
+      subtitle: 'Calibrated from your profile and weekly pace.',
+      ctaLabel: _disclaimerAcknowledged
+          ? 'Save & continue'
+          : 'Acknowledge disclaimer to proceed',
+      ctaKey: const Key('onboarding_card_6_continue_btn'),
+      canContinue: _disclaimerAcknowledged,
+      footerExtra: disclaimerRow,
+      onContinue: widget.onNext,
+      child: Center(
+        child: SingleChildScrollView(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Giant editorial calorie hero (zero rings, zero boxes)
               Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Icon(
-                    isSelected
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 16,
-                    color: isSelected
-                        ? context.sc.activeBlue
-                        : context.sc.textMuted,
+                  AnimatedCountText(
+                    value: widget.targetCalories,
+                    initialValue: widget.targetCalories * 0.72,
+                    formatter: (v) => v.round().toString(),
+                    style: TextStyle(
+                      fontSize: 64,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -2.4,
+                      height: 1.0,
+                      color: sc.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: isSelected
-                            ? context.sc.activeBlue
-                            : context.sc.textPrimary,
-                      ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'kcal / day',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: sc.textSecondary,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 28),
+
+              // Crisp 8px horizontal segmented P/C/F bar
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: SizedBox(
+                  height: 8,
+                  width: double.infinity,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: pFlex,
+                        child: ColoredBox(color: sc.protein),
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        flex: cFlex,
+                        child: ColoredBox(color: sc.carbs),
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        flex: fFlex,
+                        child: ColoredBox(color: sc.fat),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // Unboxed 3-column typographic macro row
+              Row(
+                children: [
+                  _MacroColumn(
+                    label: 'Protein',
+                    grams: widget.proteinGrams.round(),
+                    color: sc.protein,
+                  ),
+                  _MacroColumn(
+                    label: 'Carbs',
+                    grams: widget.carbsGrams.round(),
+                    color: sc.carbs,
+                  ),
+                  _MacroColumn(
+                    label: 'Fat',
+                    grams: widget.fatGrams.round(),
+                    color: sc.fat,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 30),
+
+              Divider(color: sc.cardBorder.withValues(alpha: 0.7), height: 1),
+              const SizedBox(height: 18),
+
+              // Quiet BMR & Daily Burn metadata
               Text(
-                subtitle,
-                style: TextStyle(fontSize: 11, color: context.sc.textSecondary),
+                'Resting burn ${widget.bmrKcal.round()} kcal  ·  Daily burn ${_effectiveTdee.round()} kcal',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: sc.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Sleek secondary sheet trigger
+              OutlinedButton.icon(
+                key: const Key('blueprint_fine_tune_btn'),
+                onPressed: _openFineTuneSheet,
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: sc.cardBorder, width: 0.9),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 11,
+                  ),
+                ),
+                icon: Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: sc.textSecondary,
+                ),
+                label: Text(
+                  'Fine-tune burn & shifting',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: sc.textPrimary,
+                  ),
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MacroColumn extends StatelessWidget {
+  const _MacroColumn({
+    required this.label,
+    required this.grams,
+    required this.color,
+  });
+
+  final String label;
+  final int grams;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: context.sc.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${grams}g',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.6,
+              color: context.sc.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }

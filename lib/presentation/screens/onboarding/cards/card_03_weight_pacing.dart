@@ -10,6 +10,7 @@ import 'package:sique/presentation/widgets/sique_frosted_chrome.dart';
 import 'package:sique/utils/unit_formatter.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
 import 'package:sique/presentation/widgets/sique_tonal_card.dart';
+import 'package:sique/presentation/widgets/sique_weight_ruler.dart';
 
 /// Card 3: Weight Goal & Dynamic Rate Pacing (live kcal/day preview + BMI guardrail).
 class Card03WeightPacing extends StatefulWidget {
@@ -197,99 +198,7 @@ class _Card03WeightPacingState extends State<Card03WeightPacing> {
                 style: TextStyle(fontSize: 14, color: context.sc.textSecondary),
               ),
               const SizedBox(height: 18),
-
-              // Current vs Target Weight Summary Card
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: context.sc.cardSurface,
-                  borderRadius: AppRadii.lgBorderRadius,
-                  border: Border.all(color: context.sc.cardBorder),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Current Weight',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: context.sc.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              UnitFormatter.formatWeight(
-                                widget.currentWeightKg,
-                                useLbs: widget.useImperialUnits,
-                              ),
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: context.sc.textPrimary,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Icon(
-                        Icons.arrow_forward_rounded,
-                        color: context.sc.textMuted,
-                        size: 20,
-                      ),
-                    ),
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            'Target Weight',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: context.sc.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            UnitFormatter.formatWeight(
-                              _targetWeightKg,
-                              useLbs: widget.useImperialUnits,
-                            ),
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: isFatLoss
-                                  ? context.sc.calories
-                                  : (isMaintenance
-                                        ? context.sc.expenditure
-                                        : context.sc.trendWeight),
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              // Target Weight Input & Ruler
               const SizedBox(height: 18),
 
               // Target Weight Input
@@ -319,67 +228,109 @@ class _Card03WeightPacingState extends State<Card03WeightPacing> {
                           : context.sc.cardBorder,
                     ),
                   ),
-                  child: Row(
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: TextField(
-                          key: const Key('step_15_target_weight_input'),
-                          controller: _targetWeightController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(6),
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*[\.,]?\d*'),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              key: const Key('step_15_target_weight_input'),
+                              controller: _targetWeightController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(6),
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'^\d*[\.,]?\d*'),
+                                ),
+                              ],
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: context.sc.textPrimary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                              decoration: InputDecoration(
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                hintText: widget.useImperialUnits
+                                    ? '154.0'
+                                    : '70.0',
+                              ),
+                              onChanged: (val) {
+                                final parsed = double.tryParse(
+                                  val.trim().replaceAll(',', '.'),
+                                );
+                                final maxDisplay = widget.useImperialUnits
+                                    ? 771.6
+                                    : 350.0;
+                                if (parsed != null &&
+                                    parsed.isFinite &&
+                                    parsed > 0 &&
+                                    parsed <= maxDisplay) {
+                                  final kg = widget.useImperialUnits
+                                      ? UnitFormatter.lbsToKg(parsed)
+                                      : parsed;
+                                  setState(() {
+                                    _targetWeightKg = kg;
+                                    _isNumericInputValid = true;
+                                  });
+                                  _notifyUpdate();
+                                } else {
+                                  setState(() => _isNumericInputValid = false);
+                                }
+                              },
                             ),
-                          ],
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: context.sc.textPrimary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: widget.useImperialUnits
-                                ? '154.0'
-                                : '70.0',
+                          Text(
+                            UnitFormatter.weightUnit(
+                              useLbs: widget.useImperialUnits,
+                            ),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: context.sc.textSecondary,
+                            ),
                           ),
-                          onChanged: (val) {
-                            final parsed = double.tryParse(
-                              val.trim().replaceAll(',', '.'),
-                            );
-                            final maxDisplay = widget.useImperialUnits
-                                ? 771.6
-                                : 350.0;
-                            if (parsed != null &&
-                                parsed.isFinite &&
-                                parsed > 0 &&
-                                parsed <= maxDisplay) {
-                              final kg = widget.useImperialUnits
-                                  ? UnitFormatter.lbsToKg(parsed)
-                                  : parsed;
-                              setState(() {
-                                _targetWeightKg = kg;
-                                _isNumericInputValid = true;
-                              });
-                              _notifyUpdate();
-                            } else {
-                              setState(() => _isNumericInputValid = false);
-                            }
-                          },
-                        ),
+                        ],
                       ),
-                      Text(
-                        UnitFormatter.weightUnit(
+                      const SizedBox(height: 4),
+                      SiqueWeightRuler(
+                        value:
+                            (widget.useImperialUnits
+                                    ? UnitFormatter.kgToLbs(_targetWeightKg)
+                                    : _targetWeightKg)
+                                .clamp(
+                                  widget.useImperialUnits ? 66.0 : 30.0,
+                                  widget.useImperialUnits ? 550.0 : 250.0,
+                                ),
+                        minValue: widget.useImperialUnits ? 66.0 : 30.0,
+                        maxValue: widget.useImperialUnits ? 550.0 : 250.0,
+                        unitLabel: UnitFormatter.weightUnit(
                           useLbs: widget.useImperialUnits,
-                        ).toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: context.sc.textSecondary,
                         ),
+                        onChanged: (newVal) {
+                          final kg = widget.useImperialUnits
+                              ? UnitFormatter.lbsToKg(newVal)
+                              : newVal;
+                          setState(() {
+                            _targetWeightKg = kg;
+                            _targetWeightController.text = newVal
+                                .toStringAsFixed(1);
+                            _isNumericInputValid = true;
+                          });
+                          _notifyUpdate();
+                        },
                       ),
                     ],
                   ),
@@ -614,15 +565,11 @@ class _Card03WeightPacingState extends State<Card03WeightPacing> {
                       ),
                     Divider(color: context.sc.cardBorder, height: 20),
 
-                    // Live kcal/day Delta Preview Pill & Finish Date
-                    Container(
+                    // Live kcal/day Delta Preview & Finish Date (unified card)
+                    Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.sc.cardElevated,
-                        borderRadius: AppRadii.mdBorderRadius,
+                        horizontal: 4,
+                        vertical: 4,
                       ),
                       child: Column(
                         children: [

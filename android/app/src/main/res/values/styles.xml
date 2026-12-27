@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sique Dark-Only Launch Theme: Guarantees dark window background even on light-mode devices -->
-    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <!-- Show dark splash screen on the activity while process initializes -->
+    <!-- Sique Light Launch Theme: Follows system DayNight mode alongside values-night/ -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/launch_background_color</item>
     </style>
 
     <!-- Theme applied as soon as process starts and while Flutter UI initializes -->
-    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/launch_background_color</item>
     </style>
 </resources>

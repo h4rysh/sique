@@ -51,11 +51,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(
-          find.text('150g'),
-          200.0,
-          scrollable: find.byType(Scrollable).first,
-        );
         await tester.pumpAndSettle();
         expect(find.text('150g'), findsOneWidget);
         expect(find.text('200g'), findsOneWidget);
@@ -68,17 +63,13 @@ void main() {
         await tester.pump();
         expect(nextCalls, 0);
 
+        // Open fine-tune sheet for burn override & distribution mode
+        await tester.tap(find.byKey(const Key('blueprint_fine_tune_btn')));
+        await tester.pumpAndSettle();
+
         // Toggle override on -> invalid value shows validation error
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('step_13_override_toggle')),
-          -200.0,
-          scrollable: find.byType(Scrollable).first,
-        );
         await tester.tap(find.byKey(const Key('step_13_override_toggle')));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(
-          find.byKey(const Key('step_13_override_input')),
-        );
         await tester.enterText(
           find.byKey(const Key('step_13_override_input')),
           '500',
@@ -105,6 +96,11 @@ void main() {
         await tester.tap(find.byKey(const Key('step_21_mode_shifted')));
         await tester.pumpAndSettle();
         expect(reportedMode, 'shifted');
+
+        // Dismiss fine-tune sheet
+        await tester.ensureVisible(find.text('Done'));
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
 
         // Acknowledge disclaimer and continue
         await tester.tap(find.byKey(const Key('step_23_checkbox')));

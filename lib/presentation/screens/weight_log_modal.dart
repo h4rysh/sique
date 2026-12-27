@@ -10,6 +10,7 @@ import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/utils/unit_formatter.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
+import 'package:sique/presentation/widgets/sique_dialog_helper.dart';
 import 'package:sique/presentation/widgets/sique_sheet_grabber.dart';
 import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 import 'package:sique/presentation/widgets/sique_weight_ruler.dart';
@@ -119,10 +120,20 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
           .replaceAll(RegExp(r'^,\s*|,\s*$'), '')
           .trim();
       setState(() => _noteController.text = updated);
-    } else {
-      final updated = current.trim().isEmpty ? tag : '$current, $tag';
-      setState(() => _noteController.text = updated);
+      return;
     }
+    var base = current;
+    if (tag == 'Fasted') {
+      base = base.replaceAll('Post-meal', '');
+    } else if (tag == 'Post-meal') {
+      base = base.replaceAll('Fasted', '');
+    }
+    base = base
+        .replaceAll(RegExp(r'\s*,\s*'), ', ')
+        .replaceAll(RegExp(r'^,\s*|,\s*$'), '')
+        .trim();
+    final updated = base.isEmpty ? tag : '$base, $tag';
+    setState(() => _noteController.text = updated);
   }
 
   void _handleSave(double parsedDisplayWeight, {required bool useLbs}) {
@@ -162,6 +173,58 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
     }
   }
 
+  String _formatDisplayDate(String dateStr, DateTime now) {
+    final parsed = DateTime.tryParse(dateStr);
+    if (parsed == null) return dateStr;
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(parsed.year, parsed.month, parsed.day);
+    if (target == today) {
+      return 'Today · ${DateFormat('MMM d').format(target)}';
+    }
+    if (target == DateTime(today.year, today.month, today.day - 1)) {
+      return 'Yesterday · ${DateFormat('MMM d').format(target)}';
+    }
+    return DateFormat('MMM d, yyyy').format(target);
+  }
+
+  Future<void> _confirmAndDelete(
+    ScaleWeightEntry entry,
+    String friendlyDate,
+  ) async {
+    final confirmed = await showSiqueDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: context.sc.cardSurface,
+        title: Text(
+          'Delete weigh-in?',
+          style: TextStyle(color: context.sc.textPrimary),
+        ),
+        content: Text(
+          'Remove your logged weight for $friendlyDate?',
+          style: TextStyle(fontSize: 14, color: context.sc.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            key: const Key('weight_log_delete_confirm_btn'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: context.sc.errorText,
+              foregroundColor: context.sc.buttonText,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      _handleDelete(entry);
+    }
+  }
+
   void _handleDelete(ScaleWeightEntry entry) {
     if (_isSubmitting) return;
     setState(() => _isSubmitting = true);
@@ -183,7 +246,7 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
           navigator.context,
           'Deleted weight log for $dateStr',
           aboveDock: true,
-          duration: const Duration(seconds: 5),
+          duration: const Duration(seconds: 8),
           overlay: navigator.overlay,
           action: SnackBarAction(
             label: 'Undo',
@@ -293,40 +356,50 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final now = ref.read(clockProvider)();
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate:
-                              (DateTime.tryParse(_selectedDate) ?? now).isAfter(
-                                DateTime(now.year, now.month, now.day),
-                              )
-                              ? DateTime(now.year, now.month, now.day)
-                              : (DateTime.tryParse(_selectedDate) ?? now),
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(now.year, now.month, now.day),
-                        );
-                        if (picked != null && mounted) {
-                          setState(() {
-                            _selectedDate = DateFormat(
-                              'yyyy-MM-dd',
-                            ).format(picked);
-                            _loadEntryForDate(_selectedDate);
-                          });
-                        }
-                      },
-                      icon: Icon(
-                        Icons.calendar_today,
-                        size: 14,
-                        color: sc.textPrimary,
-                      ),
-                      label: Text(
-                        _selectedDate,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: sc.textPrimary,
-                          fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            final now = ref.read(clockProvider)();
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate:
+                                  (DateTime.tryParse(_selectedDate) ?? now)
+                                      .isAfter(
+                                        DateTime(now.year, now.month, now.day),
+                                      )
+                                  ? DateTime(now.year, now.month, now.day)
+                                  : (DateTime.tryParse(_selectedDate) ?? now),
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(now.year, now.month, now.day),
+                            );
+                            if (picked != null && mounted) {
+                              setState(() {
+                                _selectedDate = DateFormat(
+                                  'yyyy-MM-dd',
+                                ).format(picked);
+                                _loadEntryForDate(_selectedDate);
+                              });
+                            }
+                          },
+                          icon: Icon(
+                            Icons.calendar_today,
+                            size: 14,
+                            color: sc.textPrimary,
+                          ),
+                          label: Text(
+                            _formatDisplayDate(
+                              _selectedDate,
+                              ref.read(clockProvider)(),
+                            ),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: sc.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -426,7 +499,14 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
                                       fontWeight: FontWeight.w700,
                                       color: sc.textMuted,
                                     ),
+                                    filled: false,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
                                     border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    errorBorder: InputBorder.none,
+                                    disabledBorder: InputBorder.none,
                                   ),
                                 ),
                               ),
@@ -575,14 +655,12 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
                               ),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? sc.buttonBackground
+                                    ? sc.accent.withValues(alpha: 0.16)
                                     : sc.cardElevated,
                                 borderRadius: AppRadii.xlBorderRadius,
                                 border: Border.all(
-                                  color: isSelected
-                                      ? sc.buttonBackground
-                                      : sc.cardBorder,
-                                  width: 0.8,
+                                  color: isSelected ? sc.accent : sc.cardBorder,
+                                  width: isSelected ? 1.4 : 0.8,
                                 ),
                               ),
                               child: Text(
@@ -593,7 +671,7 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: isSelected
-                                      ? sc.buttonText
+                                      ? sc.textPrimary
                                       : sc.textSecondary,
                                 ),
                               ),
@@ -692,7 +770,13 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
                   Center(
                     child: TextButton.icon(
                       key: const Key('weight_log_delete_text_btn'),
-                      onPressed: () => _handleDelete(existingEntryForDate),
+                      onPressed: () => _confirmAndDelete(
+                        existingEntryForDate,
+                        _formatDisplayDate(
+                          _selectedDate,
+                          ref.read(clockProvider)(),
+                        ),
+                      ),
                       icon: Icon(
                         Icons.delete_outline_rounded,
                         size: 16,

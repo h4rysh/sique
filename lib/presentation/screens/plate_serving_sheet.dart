@@ -366,112 +366,115 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Top Bar: Drag Pill, Close X, Timestamp, Meal Selector
-                        const SiqueSheetGrabber(
-                          margin: EdgeInsets.only(bottom: 8),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            IconButton(
-                              tooltip: 'Close',
-                              icon: const Icon(Icons.close_rounded, size: 24),
-                              color: context.sc.textSecondary,
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              onPressed: () => Navigator.pop(context),
+                // Pinned Top Bar: Drag Pill, Close X, Timestamp, Meal Selector
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 16, 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SiqueSheetGrabber(
+                        margin: EdgeInsets.only(bottom: 6),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            tooltip: 'Close',
+                            icon: const Icon(Icons.close_rounded, size: 24),
+                            color: context.sc.textSecondary,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  timeStr,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.sc.textSecondary,
-                                  ),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                timeStr,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.sc.textSecondary,
                                 ),
                               ),
                             ),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: SiqueOriginMenuButton<MealType>(
-                                  tooltip: 'Select meal',
-                                  onSelected: (meal) {
-                                    setState(() => _selectedMeal = meal);
-                                  },
-                                  items: MealType.values.map((meal) {
-                                    return SiqueOriginMenuItem<MealType>(
-                                      value: meal,
-                                      label: meal.displayName,
-                                      isSelected: _selectedMeal == meal,
-                                    );
-                                  }).toList(),
-                                  child: Semantics(
-                                    button: true,
-                                    hint:
-                                        'Double tap to change meal slot, currently set to ${_selectedMeal.displayName}',
-                                    child: Container(
-                                      constraints: const BoxConstraints(
-                                        minHeight: 48,
+                          ),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: SiqueOriginMenuButton<MealType>(
+                                tooltip: 'Select meal',
+                                onSelected: (meal) {
+                                  setState(() => _selectedMeal = meal);
+                                },
+                                items: MealType.values.map((meal) {
+                                  return SiqueOriginMenuItem<MealType>(
+                                    value: meal,
+                                    label: meal.displayName,
+                                    isSelected: _selectedMeal == meal,
+                                  );
+                                }).toList(),
+                                child: Semantics(
+                                  button: true,
+                                  hint:
+                                      'Double tap to change meal slot, currently set to ${_selectedMeal.displayName}',
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 48,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: context.sc.cardElevated,
+                                      borderRadius: AppRadii.mdBorderRadius,
+                                      border: Border.all(
+                                        color: context.sc.cardBorder,
+                                        width: 0.8,
                                       ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: context.sc.cardElevated,
-                                        borderRadius: AppRadii.mdBorderRadius,
-                                        border: Border.all(
-                                          color: context.sc.cardBorder,
-                                          width: 0.8,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          _selectedMeal.displayName,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: context.sc.textPrimary,
+                                          ),
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            _selectedMeal.displayName,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: context.sc.textPrimary,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            Icons.arrow_drop_down_rounded,
-                                            size: 18,
-                                            color: context.sc.textSecondary,
-                                          ),
-                                        ],
-                                      ),
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          Icons.arrow_drop_down_rounded,
+                                          size: 18,
+                                          color: context.sc.textSecondary,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 8),
-
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: context.sc.cardBorder),
+                Expanded(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         // Food Header Summary
                         PlateHeaderSummary(
                           food: widget.food,
@@ -529,12 +532,6 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
                           ),
                         ),
                         const SizedBox(height: 12),
-
-                        IndianServingChips(
-                          selectedUnit: _selectedUnit,
-                          availableUnits: _effectiveUnits,
-                          onUnitSelected: _selectUnit,
-                        ),
 
                         // 1-Tap Preset Quantity Pills
                         PlatePresetRow(

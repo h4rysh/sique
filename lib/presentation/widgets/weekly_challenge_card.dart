@@ -203,14 +203,14 @@ class _WeeklyChallengesSectionState
     _prevAllCompleted = allCompleted;
     final safeIdx = _selectedIndex.clamp(0, visible.length - 1);
     final selected = visible[safeIdx];
-    final totalDone = visible.fold<int>(
-      0,
-      (sum, c) => sum + c.currentValue.round(),
-    );
-    final totalTarget = visible.fold<int>(
-      0,
-      (sum, c) => sum + c.targetValue.round(),
-    );
+    final completedCount = visible
+        .where(
+          (c) =>
+              c.status == ChallengeStatus.completed ||
+              (c.targetValue.round() > 0 &&
+                  c.currentValue.round() >= c.targetValue.round()),
+        )
+        .length;
     final completedHistoryCount = ref.watch(completedChallengesCountProvider);
     final trophySemantics = completedHistoryCount == 1
         ? '1 past challenge completed'
@@ -295,7 +295,7 @@ class _WeeklyChallengesSectionState
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: Text(
-                        '$totalDone / $totalTarget days',
+                        '$completedCount / ${visible.length} complete',
                         maxLines: 1,
                         style: AppTypography.numericSmall.copyWith(
                           fontWeight: FontWeight.w700,
@@ -310,6 +310,7 @@ class _WeeklyChallengesSectionState
 
               // 3 Circular Progress Rings side-by-side
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   for (int i = 0; i < visible.length; i++)
@@ -537,10 +538,11 @@ class _ChallengeRingTile extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 challenge.title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: AppTypography.labelSmall.copyWith(
+                  height: 1.2,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                   color: isSelected ? sc.textPrimary : sc.textSecondary,
                 ),

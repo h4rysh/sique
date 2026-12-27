@@ -111,6 +111,9 @@ class AppMotion {
   /// Monotonic deceleration for opacity, bars, text, routes, and layout shifts.
   static const Curve easeOut = Cubic(0.22, 1.0, 0.36, 1.0);
 
+  /// Emil Kowalski strong ease-out for crisp UI entrances and typography.
+  static const Curve kowalskiEaseOut = Cubic(0.23, 1.0, 0.32, 1.0);
+
   /// Smooth bidirectional curve for morphs and sweeps.
   static const Curve easeInOut = Cubic(0.4, 0.0, 0.2, 1.0);
 

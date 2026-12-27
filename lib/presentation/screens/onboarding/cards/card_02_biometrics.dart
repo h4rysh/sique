@@ -6,6 +6,7 @@ import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/sique_frosted_chrome.dart';
 import 'package:sique/utils/unit_formatter.dart';
 import 'package:sique/presentation/widgets/sique_tonal_card.dart';
+import 'package:sique/presentation/widgets/sique_weight_ruler.dart';
 
 /// Card 2: Biometrics (Sex, DOB via date picker, Height, Weight with metric/imperial toggle).
 class Card02Biometrics extends StatefulWidget {
@@ -572,49 +573,78 @@ class _Card02BiometricsState extends State<Card02Biometrics> {
         border: Border.all(color: context.sc.cardBorder),
       ),
       child: _heightInCm
-          ? Row(
+          ? Column(
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('step_04_height_input'),
-                    controller: _heightController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: false,
-                    ),
-                    textInputAction: TextInputAction.next,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(5),
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d*[\.,]?\d{0,1}'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('step_04_height_input'),
+                        controller: _heightController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                          signed: false,
+                        ),
+                        textInputAction: TextInputAction.next,
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(5),
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*[\.,]?\d{0,1}'),
+                          ),
+                        ],
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: context.sc.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        decoration: const InputDecoration(
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(vertical: 6),
+                          hintText: '175',
+                        ),
+                        onChanged: (val) {
+                          final parsed = double.tryParse(
+                            val.replaceAll(',', '.'),
+                          );
+                          if (parsed != null &&
+                              parsed >= 100 &&
+                              parsed <= 250) {
+                            setState(() => _heightCm = parsed);
+                            _notifyUpdate();
+                          }
+                        },
                       ),
-                    ],
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: context.sc.textPrimary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      hintText: '175',
+                    Text(
+                      'cm',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: context.sc.textSecondary,
+                      ),
                     ),
-                    onChanged: (val) {
-                      final parsed = double.tryParse(val.replaceAll(',', '.'));
-                      if (parsed != null && parsed >= 100 && parsed <= 250) {
-                        _heightCm = parsed;
-                        _notifyUpdate();
-                      }
-                    },
-                  ),
+                  ],
                 ),
-                Text(
-                  'cm',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: context.sc.textSecondary,
-                  ),
+                const SizedBox(height: 6),
+                SiqueWeightRuler(
+                  value: _heightCm.clamp(100.0, 250.0),
+                  minValue: 100.0,
+                  maxValue: 250.0,
+                  unitLabel: 'cm',
+                  tickSpacing: 8.0,
+                  onChanged: (newVal) {
+                    final rounded = newVal.roundToDouble().clamp(100.0, 250.0);
+                    setState(() {
+                      _heightCm = rounded;
+                      _heightController.text = rounded.toStringAsFixed(0);
+                    });
+                    _notifyUpdate();
+                  },
                 ),
               ],
             )
@@ -636,7 +666,12 @@ class _Card02BiometricsState extends State<Card02Biometrics> {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                     decoration: const InputDecoration(
+                      filled: false,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 6),
                       hintText: '5',
                     ),
                     onChanged: (val) => _updateHeightFromFtIn(),
@@ -667,7 +702,12 @@ class _Card02BiometricsState extends State<Card02Biometrics> {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                     decoration: const InputDecoration(
+                      filled: false,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 6),
                       hintText: '9',
                     ),
                     onChanged: (val) => _updateHeightFromFtIn(),
@@ -735,7 +775,12 @@ class _Card02BiometricsState extends State<Card02Biometrics> {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                   decoration: const InputDecoration(
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 6),
                     hintText: '75.0',
                   ),
                   onChanged: (val) {
@@ -765,20 +810,17 @@ class _Card02BiometricsState extends State<Card02Biometrics> {
               ),
             ],
           ),
-          Slider(
+          const SizedBox(height: 6),
+          SiqueWeightRuler(
             key: const Key('step_05_weight_slider'),
             value: displayWeight.clamp(
-              _weightInKg ? 35.0 : 80.0,
-              _weightInKg ? 180.0 : 400.0,
+              _weightInKg ? 30.0 : 66.0,
+              _weightInKg ? 250.0 : 550.0,
             ),
-            min: _weightInKg ? 35.0 : 80.0,
-            max: _weightInKg ? 180.0 : 400.0,
-            activeColor: context.sc.activeBlue,
-            inactiveColor: context.sc.cardBorder,
+            minValue: _weightInKg ? 30.0 : 66.0,
+            maxValue: _weightInKg ? 250.0 : 550.0,
+            unitLabel: _weightInKg ? 'kg' : 'lb',
             onChanged: (newVal) {
-              if ((newVal - displayWeight).abs() >= 0.5) {
-                AppHaptics.detent();
-              }
               setState(() {
                 _weightKg = _weightInKg
                     ? newVal

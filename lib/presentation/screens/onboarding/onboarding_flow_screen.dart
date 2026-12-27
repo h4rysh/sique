@@ -12,26 +12,18 @@ import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/providers/ui_query_providers.dart';
 import 'package:sique/presentation/screens/scaffold_with_nav_bar.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
+import 'package:sique/presentation/widgets/onboarding/onboarding_progress_ribbon.dart';
 import 'package:sique/presentation/widgets/sique_carousel_depth.dart';
 import 'package:sique/presentation/widgets/sique_theme_wipe.dart';
 
-import 'cards/card_01_goal.dart';
-import 'cards/card_02_biometrics.dart';
-import 'cards/card_03_weight_pacing.dart';
-import 'cards/card_04_activity_training.dart';
-import 'cards/card_05_diet_preferences.dart';
 import 'cards/card_06_tdee_blueprint.dart';
 import 'cards/card_07_save_strategy.dart';
+import 'steps/onboarding_question_steps.dart';
 
-/// Master 7-Card Streamlined Onboarding Flow Screen (AUD-37, AUD-38).
-/// Replaces legacy 24-step marathon with 7 cohesive, high-craft Apple HIG cards.
-/// Card 1: Goal Selection
-/// Card 2: Biometrics
-/// Card 3: Weight Goal & Dynamic Rate Pacing
-/// Card 4: Activity & Training
-/// Card 5: Diet & Nutrition Preferences
-/// Card 6: Personalized TDEE & Macro Blueprint Reveal
-/// Card 7: 'Save Your Strategy' (Optional Google/Email Auth + Health Connect sync)
+/// 12-Step Swiss/Apple Single-Question Onboarding Flow.
+///
+/// One decision per screen, pure OLED/alabaster canvas, zero toy charts on
+/// question screens, culminating in a pure typographic Editorial Blueprint.
 class OnboardingFlowScreen extends ConsumerStatefulWidget {
   const OnboardingFlowScreen({super.key, this.initialStep});
 
@@ -46,7 +38,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
   late final PageController _pageController;
   int _currentStep = 0;
   bool _isFinishing = false;
-  static const int _totalSteps = 7;
+  static const int _totalSteps = 12;
 
   // Onboarding Profile State
   String _name = 'Athlete';
@@ -153,7 +145,10 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
         : 70.0;
     _ratePct = profile.weeklyRateOfChangePct;
 
-    _dietType = profile.dietType.isNotEmpty ? profile.dietType : 'pure_veg';
+    const validDietTypes = {'pure_veg', 'eggetarian', 'non_veg', 'vegan'};
+    _dietType = validDietTypes.contains(profile.dietType)
+        ? profile.dietType
+        : 'non_veg';
     _allergies = profile.allergies;
     _calorieFloorType = profile.calorieFloorType;
     _distributionMode = profile.distributionMode;
@@ -202,12 +197,12 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
     db.setSetting('onboarding_step', step.toString());
   }
 
-  void _goToStep(int step) {
+  void _goToStep(int step, {bool instant = false}) {
     if (step >= 0 && step < _totalSteps) {
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() => _currentStep = step);
       _persistStepProgress(step);
-      if (MediaQuery.disableAnimationsOf(context)) {
+      if (instant || MediaQuery.disableAnimationsOf(context)) {
         _pageController.jumpToPage(step);
       } else {
         _pageController.animateToPage(
@@ -216,6 +211,27 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
           curve: Curves.easeOutCubic,
         );
       }
+    }
+  }
+
+  void _revealBlueprint(Offset? origin) {
+    AppFeedback.playPair(
+      haptic: SiqueHaptic.milestoneBloom,
+      sound: SiqueSound.weightSettle,
+    );
+    final host = SiqueThemeWipeHost.maybeOf(context);
+    if (host != null) {
+      host.triggerReveal(
+        origin: origin,
+        edgeTintColor: context.sc.accent,
+        duration: const Duration(milliseconds: 440),
+        onCommit: () {
+          _persistCurrentProfile();
+          _goToStep(10, instant: true);
+        },
+      );
+    } else {
+      _nextStep();
     }
   }
 
@@ -384,7 +400,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final progress = (_currentStep + 2) / (_totalSteps + 1);
+    final progress = 0.25 + 0.75 * (_currentStep / (_totalSteps - 1));
     final tdee = _calculateBaselineTDEE();
     final bmr = _calculateBmr();
     final floorCalories = _calorieFloorType == 'aggressive'
@@ -428,237 +444,267 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
           _previousStep();
         }
       },
-      child: Scaffold(
-        backgroundColor: context.sc.background,
-        appBar: AppBar(
-          backgroundColor: context.sc.background,
-          elevation: 0,
-          leading: IconButton(
-            key: const Key('onboarding_back_btn'),
-            tooltip: 'Back',
-            icon: Icon(
-              Icons.arrow_back_rounded,
-              size: 20,
-              color: context.sc.textPrimary,
-            ),
-            onPressed: _previousStep,
-          ),
-          title: Text(
-            'Step ${_currentStep + 1} of $_totalSteps',
-            key: const Key('onboarding_step_title'),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: context.sc.textSecondary,
-            ),
-          ),
-          centerTitle: true,
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(4),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 2 / (_totalSteps + 1), end: progress),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : AppMotion.normal,
-              curve: AppMotion.easeOut,
-              builder: (context, val, _) => LinearProgressIndicator(
-                value: val,
-                borderRadius: BorderRadius.circular(999),
-                backgroundColor: context.sc.cardElevated,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  context.sc.textPrimary,
+      child: Builder(
+        builder: (context) {
+          final isLight = Theme.of(context).brightness == Brightness.light;
+          final canvasBg = isLight
+              ? const Color(0xFFF7F7F9)
+              : const Color(0xFF000000);
+          return Scaffold(
+            backgroundColor: canvasBg,
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              leading: IconButton(
+                key: const Key('onboarding_back_btn'),
+                tooltip: 'Back',
+                icon: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 20,
+                  color: context.sc.textPrimary,
                 ),
-                minHeight: 3,
+                onPressed: _previousStep,
+              ),
+              title: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position:
+                        Tween<Offset>(
+                          begin: const Offset(0, 0.25),
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(
+                            parent: animation,
+                            curve: AppMotion.kowalskiEaseOut,
+                          ),
+                        ),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  'Step ${_currentStep + 1} of $_totalSteps',
+                  key: ValueKey('onboarding_step_$_currentStep'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                    color: context.sc.textSecondary,
+                  ),
+                ),
+              ),
+              centerTitle: true,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(10),
+                child: OnboardingProgressRibbon(progress: progress),
               ),
             ),
-          ),
-        ),
-        body: PageView(
-          key: const PageStorageKey('onboarding_pageview'),
-          controller: _pageController,
-          physics: const NeverScrollableScrollPhysics(),
-          onPageChanged: (idx) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            setState(() => _currentStep = idx);
-            _persistStepProgress(idx);
-          },
-          children: [
-            // Card 1: Goal Selection
-            SiqueCarouselPageItem(
+            body: PageView(
+              key: const PageStorageKey('onboarding_pageview'),
               controller: _pageController,
-              index: 0,
-              child: Card01Goal(
-                selectedGoal: _goalType,
-                onGoalSelected: (goal) {
-                  setState(() {
-                    _goalType = goal;
-                    if (goal == GoalType.maintenance) {
-                      _targetWeightKg = _currentWeightKg;
-                      _ratePct = 0.0;
-                    } else if (goal == GoalType.fatLoss) {
-                      _ratePct = -0.50;
-                      if (_targetWeightKg >= _currentWeightKg) {
-                        _targetWeightKg = (_currentWeightKg - 5.0).clamp(
-                          40.0,
-                          300.0,
-                        );
+              physics: const NeverScrollableScrollPhysics(),
+              onPageChanged: (idx) {
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _currentStep = idx);
+                _persistStepProgress(idx);
+              },
+              children: [
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 0,
+                  child: Step01Goal(
+                    selectedGoal: _goalType,
+                    onGoalSelected: (goal) {
+                      setState(() {
+                        _goalType = goal;
+                        if (goal == GoalType.maintenance) {
+                          _targetWeightKg = _currentWeightKg;
+                          _ratePct = 0.0;
+                        } else if (goal == GoalType.fatLoss) {
+                          _ratePct = -0.50;
+                          if (_targetWeightKg >= _currentWeightKg) {
+                            _targetWeightKg = (_currentWeightKg - 5.0).clamp(
+                              40.0,
+                              300.0,
+                            );
+                          }
+                        } else if (goal == GoalType.muscleGain) {
+                          _ratePct = 0.25;
+                          if (_targetWeightKg <= _currentWeightKg) {
+                            _targetWeightKg = (_currentWeightKg + 3.0).clamp(
+                              40.0,
+                              300.0,
+                            );
+                          }
+                        }
+                      });
+                    },
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 1,
+                  child: Step02Sex(
+                    isMale: _isMale,
+                    onSexSelected: (val) => setState(() => _isMale = val),
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 2,
+                  child: Step03Age(
+                    initialAge: _age,
+                    onAgeChanged: (val) => setState(() => _age = val),
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 3,
+                  child: Step04Height(
+                    initialHeightCm: _heightCm,
+                    onHeightChanged: (val) => setState(() => _heightCm = val),
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 4,
+                  child: Step05CurrentWeight(
+                    initialWeightKg: _currentWeightKg,
+                    onWeightChanged: (val) => setState(() {
+                      _currentWeightKg = val;
+                      if (_goalType == GoalType.maintenance) {
+                        _targetWeightKg = val;
                       }
-                    } else if (goal == GoalType.muscleGain) {
-                      _ratePct = 0.25;
-                      if (_targetWeightKg <= _currentWeightKg) {
-                        _targetWeightKg = (_currentWeightKg + 3.0).clamp(
-                          40.0,
-                          300.0,
-                        );
-                      }
-                    }
-                  });
-                },
-                onNext: _nextStep,
-              ),
+                    }),
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 5,
+                  child: Step06TargetWeight(
+                    goalType: _goalType,
+                    currentWeightKg: _currentWeightKg,
+                    heightCm: _heightCm,
+                    initialTargetWeightKg: _targetWeightKg,
+                    onTargetWeightChanged: (val) =>
+                        setState(() => _targetWeightKg = val),
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 6,
+                  child: Step07Pace(
+                    goalType: _goalType,
+                    currentWeightKg: _currentWeightKg,
+                    targetWeightKg: _targetWeightKg,
+                    initialRatePct: _ratePct,
+                    onRateChanged: (val) => setState(() => _ratePct = val),
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 7,
+                  child: Step08ActivityTraining(
+                    initialActivity: _dailyActivity,
+                    initialWorkoutDays: _workoutDays,
+                    onActivityTrainingChanged:
+                        ({required dailyActivity, required workoutDays}) {
+                          setState(() {
+                            _dailyActivity = dailyActivity;
+                            _workoutDays = workoutDays;
+                          });
+                        },
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 8,
+                  child: Step09DietStaples(
+                    initialDietType: _dietType,
+                    initialStaple: _staplePreference,
+                    initialOilDefault: _oilDefault,
+                    initialAllergies: _allergies,
+                    onChanged:
+                        ({
+                          required dietType,
+                          required staplePreference,
+                          required oilDefault,
+                          required allergies,
+                        }) {
+                          setState(() {
+                            _dietType = dietType;
+                            _staplePreference = staplePreference;
+                            _oilDefault = oilDefault;
+                            _allergies = allergies;
+                          });
+                        },
+                    onNext: _nextStep,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 9,
+                  child: Step10Protein(
+                    currentWeightKg: _currentWeightKg,
+                    proteinPreference: _proteinPref,
+                    onProteinSelected: (pref) =>
+                        setState(() => _proteinPref = pref),
+                    onRevealBlueprint: _revealBlueprint,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 10,
+                  child: Card06TdeeBlueprint(
+                    isActive: _currentStep == 10,
+                    tdeeKcal: tdee,
+                    bmrKcal: bmr,
+                    targetCalories: targetCals,
+                    proteinGrams: proteinGrams,
+                    carbsGrams: carbsGrams,
+                    fatGrams: fatGrams,
+                    initialOverrideKcal: _customTdeeOverride,
+                    initialDistributionMode: _distributionMode,
+                    workoutDays: _workoutDays,
+                    onBlueprintChanged:
+                        ({
+                          required customTdeeOverride,
+                          required distributionMode,
+                        }) {
+                          setState(() {
+                            _customTdeeOverride = customTdeeOverride;
+                            _distributionMode = distributionMode;
+                          });
+                        },
+                    onNext: _buildAndActivateProgram,
+                  ),
+                ),
+                SiqueCarouselPageItem(
+                  controller: _pageController,
+                  index: 11,
+                  child: Card07SaveStrategy(
+                    program: _ensureProgram(),
+                    onFinish: _finishOnboarding,
+                    onFinishWithOrigin: (origin) =>
+                        _finishOnboarding(origin: origin),
+                  ),
+                ),
+              ],
             ),
-
-            // Card 2: Biometrics
-            SiqueCarouselPageItem(
-              controller: _pageController,
-              index: 1,
-              child: Card02Biometrics(
-                initialIsMale: _isMale,
-                initialAge: _age,
-                initialHeightCm: _heightCm,
-                initialWeightKg: _currentWeightKg,
-                onBiometricsChanged:
-                    ({
-                      required isMale,
-                      required age,
-                      required heightCm,
-                      required weightKg,
-                    }) {
-                      setState(() {
-                        _isMale = isMale;
-                        _age = age;
-                        _heightCm = heightCm;
-                        _currentWeightKg = weightKg;
-                      });
-                    },
-                onUseImperialChanged: (useImperial) {
-                  ref
-                      .read(useImperialUnitsProvider.notifier)
-                      .setImperial(useImperial);
-                },
-                onNext: _nextStep,
-              ),
-            ),
-
-            // Card 3: Weight Goal & Dynamic Rate Pacing
-            SiqueCarouselPageItem(
-              controller: _pageController,
-              index: 2,
-              child: Card03WeightPacing(
-                goalType: _goalType,
-                currentWeightKg: _currentWeightKg,
-                heightCm: _heightCm,
-                initialTargetWeightKg: _targetWeightKg,
-                initialRatePct: _ratePct,
-                useImperialUnits: ref.watch(useImperialUnitsProvider),
-                onPacingChanged: ({required targetWeightKg, required ratePct}) {
-                  setState(() {
-                    _targetWeightKg = targetWeightKg;
-                    _ratePct = ratePct;
-                  });
-                },
-                onNext: _nextStep,
-              ),
-            ),
-
-            // Card 4: Activity & Training
-            SiqueCarouselPageItem(
-              controller: _pageController,
-              index: 3,
-              child: Card04ActivityTraining(
-                initialActivity: _dailyActivity,
-                initialWorkoutDays: _workoutDays,
-                onActivityTrainingChanged:
-                    ({required dailyActivity, required workoutDays}) {
-                      setState(() {
-                        _dailyActivity = dailyActivity;
-                        _workoutDays = workoutDays;
-                      });
-                    },
-                onNext: _nextStep,
-              ),
-            ),
-
-            // Card 5: Diet & Nutrition Preferences
-            SiqueCarouselPageItem(
-              controller: _pageController,
-              index: 4,
-              child: Card05DietPreferences(
-                initialDietType: _dietType,
-                initialStaple: _staplePreference,
-                initialProteinPref: _proteinPref,
-                initialOilDefault: _oilDefault,
-                initialAllergies: _allergies,
-                currentWeightKg: _currentWeightKg,
-                onPreferencesChanged:
-                    ({
-                      required dietType,
-                      required staplePreference,
-                      required proteinPreference,
-                      required oilDefault,
-                    }) {
-                      setState(() {
-                        _dietType = dietType;
-                        _staplePreference = staplePreference;
-                        _proteinPref = proteinPreference;
-                        _oilDefault = oilDefault;
-                      });
-                    },
-                onAllergiesChanged: (allergies) {
-                  setState(() => _allergies = allergies);
-                },
-                onNext: _nextStep,
-              ),
-            ),
-
-            // Card 6: Personalized TDEE & Macro Blueprint Reveal
-            SiqueCarouselPageItem(
-              controller: _pageController,
-              index: 5,
-              child: Card06TdeeBlueprint(
-                tdeeKcal: tdee,
-                bmrKcal: bmr,
-                targetCalories: targetCals,
-                proteinGrams: proteinGrams,
-                carbsGrams: carbsGrams,
-                fatGrams: fatGrams,
-                initialOverrideKcal: _customTdeeOverride,
-                initialDistributionMode: _distributionMode,
-                workoutDays: _workoutDays,
-                onBlueprintChanged:
-                    ({required customTdeeOverride, required distributionMode}) {
-                      setState(() {
-                        _customTdeeOverride = customTdeeOverride;
-                        _distributionMode = distributionMode;
-                      });
-                    },
-                onNext: _buildAndActivateProgram,
-              ),
-            ),
-
-            // Card 7: Save Your Strategy (Optional Google/Email Auth + Health Connect sync)
-            SiqueCarouselPageItem(
-              controller: _pageController,
-              index: 6,
-              child: Card07SaveStrategy(
-                program: _ensureProgram(),
-                onFinish: _finishOnboarding,
-                onFinishWithOrigin: (origin) =>
-                    _finishOnboarding(origin: origin),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

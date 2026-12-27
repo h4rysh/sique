@@ -214,9 +214,9 @@ void main() {
       await tester.pumpWidget(createTestWidget(const OnboardingFlowScreen()));
       await tester.pumpAndSettle();
 
-      // Renders Step 4 of 7 directly
-      expect(find.text('Step 4 of 7'), findsOneWidget);
-      expect(find.textContaining('Activity & Training'), findsOneWidget);
+      // Renders Step 4 of 12 directly (Height)
+      expect(find.text('Step 4 of 12'), findsOneWidget);
+      expect(find.textContaining('How tall are you?'), findsOneWidget);
     });
   });
 }

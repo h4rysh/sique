@@ -15,6 +15,7 @@ import 'package:sique/presentation/screens/onboarding/onboarding_flow_screen.dar
 import 'package:sique/presentation/screens/plate_serving_sheet.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/charts/metabolic_series_chart.dart';
+import 'package:sique/presentation/widgets/onboarding/onboarding_progress_ribbon.dart';
 import 'package:sique/presentation/widgets/food/barcode_scanner_sheet.dart';
 import 'package:sique/presentation/widgets/food/quick_add_macros_sheet.dart';
 import 'package:sique/presentation/widgets/food/staging_plate_sheet.dart';
@@ -73,11 +74,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final indicator = tester.widget<LinearProgressIndicator>(
-          find.byType(LinearProgressIndicator),
+        final ribbon = tester.widget<OnboardingProgressRibbon>(
+          find.byType(OnboardingProgressRibbon),
         );
-        expect(indicator.value, isNotNull);
-        expect(indicator.value!, closeTo(0.25, 0.001));
+        expect(ribbon.progress, closeTo(0.25, 0.001));
       },
     );
 

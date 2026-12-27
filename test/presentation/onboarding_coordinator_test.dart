@@ -39,8 +39,7 @@ void main() {
 
       // Verify WelcomeScreen is displayed
       expect(find.byType(WelcomeScreen), findsOneWidget);
-      expect(find.text('Smarter Nutrition.\nZero Guilt.'), findsOneWidget);
-      expect(find.text('Smarter Nutrition.\nZero Guilt.'), findsOneWidget);
+      expect(find.text('ADAPTIVE TARGETS'), findsOneWidget);
       expect(
         find.byKey(const Key('welcome_configure_strategy_btn')),
         findsOneWidget,
@@ -131,9 +130,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify OnboardingFlowScreen opened at step index 4 (Step 5 of 7)
+      // Verify OnboardingFlowScreen opened at step index 4 (Step 5 of 12)
       expect(find.byType(OnboardingFlowScreen), findsOneWidget);
-      expect(find.text('Step 5 of 7'), findsOneWidget);
+      expect(find.text('Step 5 of 12'), findsOneWidget);
       expect(find.byType(WelcomeScreen), findsNothing);
     },
   );
@@ -158,11 +157,10 @@ void main() {
       await tester.tap(find.byKey(const Key('welcome_configure_strategy_btn')));
       await tester.pumpAndSettle();
 
-      // Verify OnboardingFlowScreen is directly displayed at Step 1 of 7 (Card 1 Goal Selection)
-      // with NO AuthGateScreen prompt before Card 7.
+      // Verify OnboardingFlowScreen is directly displayed at Step 1 of 12
       expect(find.byType(AuthGateScreen), findsNothing);
       expect(find.byType(OnboardingFlowScreen), findsOneWidget);
-      expect(find.text('Step 1 of 7'), findsOneWidget);
+      expect(find.text('Step 1 of 12'), findsOneWidget);
     },
   );
 

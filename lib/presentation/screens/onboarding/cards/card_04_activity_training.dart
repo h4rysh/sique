@@ -143,28 +143,30 @@ class _Card04ActivityTrainingState extends State<Card04ActivityTraining> {
               _buildActivityOption(
                 slug: 'sedentary',
                 title: 'Sedentary',
-                subtitle: 'Desk work, minimal steps (~1.20× BMR)',
+                subtitle:
+                    'Desk work, minimal steps (~1.20× resting burn / BMR)',
                 icon: Icons.chair_rounded,
               ),
               const SizedBox(height: 8),
               _buildActivityOption(
                 slug: 'light',
                 title: 'Lightly Active',
-                subtitle: '5,000–7,000 steps/day (~1.35× BMR)',
+                subtitle: '5,000–7,000 steps/day (~1.35× resting burn / BMR)',
                 icon: Icons.directions_walk_rounded,
               ),
               const SizedBox(height: 8),
               _buildActivityOption(
                 slug: 'moderate',
                 title: 'Moderately Active',
-                subtitle: '8,000–12,000 steps/day (~1.50× BMR)',
+                subtitle: '8,000–12,000 steps/day (~1.50× resting burn / BMR)',
                 icon: Icons.directions_run_rounded,
               ),
               const SizedBox(height: 8),
               _buildActivityOption(
                 slug: 'very_active',
                 title: 'Very Active',
-                subtitle: 'Physical job, >12,000 steps (~1.70× BMR)',
+                subtitle:
+                    'Physical job, >12,000 steps (~1.70× resting burn / BMR)',
                 icon: Icons.bolt_rounded,
               ),
               const SizedBox(height: 22),
@@ -217,145 +219,170 @@ class _Card04ActivityTrainingState extends State<Card04ActivityTraining> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Quick count selector 0..7 (4x2 grid for >=44dp targets)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: List.generate(8, (i) {
-                        final isSelected = _workoutCount == i;
-                        return Semantics(
-                          button: true,
-                          selected: isSelected,
-                          label:
-                              '$i training ${i == 1 ? 'day' : 'days'} per week',
-                          excludeSemantics: true,
-                          onTap: () {
-                            AppHaptics.selectionClick();
-                            _setWorkoutCount(i);
-                          },
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () {
-                              AppHaptics.selectionClick();
-                              _setWorkoutCount(i);
-                            },
-                            child: AnimatedContainer(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 160),
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
+                    // Quick count selector 0..7 (4x2 grid for >=48dp targets)
+                    Column(
+                      children: [
+                        Row(
+                          children: List.generate(4, (i) {
+                            return Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(right: i == 3 ? 0 : 8),
+                                child: _buildWorkoutCountPill(i),
                               ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? context.sc.accent
-                                    : context.sc.cardElevated,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? context.sc.accent
-                                      : context.sc.cardBorder,
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: List.generate(4, (offset) {
+                            final i = offset + 4;
+                            return Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: offset == 3 ? 0 : 8,
                                 ),
+                                child: _buildWorkoutCountPill(i),
                               ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '$i',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: isSelected
-                                      ? context.sc.buttonText
-                                      : context.sc.textSecondary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
+                            );
+                          }),
+                        ),
+                      ],
                     ),
 
-                    // Inline Training Days Selector: ONLY REVEALED IF WORKOUTS > 0
-                    if (_workoutCount > 0) ...[
-                      const SizedBox(height: 16),
-                      Divider(color: context.sc.cardBorder, height: 1),
-                      const SizedBox(height: 14),
-                      Text(
-                        'Select Training Days',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: context.sc.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: List.generate(7, (idx) {
-                          final dayNum = idx + 1; // 1 = Mon, 7 = Sun
-                          final isTraining = _workoutDays.contains(dayNum);
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                left: idx == 0 ? 0 : 2,
-                                right: idx == 6 ? 0 : 2,
-                              ),
-                              child: SiqueBouncy(
-                                scaleDown: 0.90,
-                                onTap: () {
-                                  AppHaptics.selectionClick();
-                                  _toggleDay(dayNum);
-                                },
-                                child: AnimatedContainer(
-                                  duration:
-                                      MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 160),
-                                  constraints: const BoxConstraints(
-                                    minHeight: 48,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isTraining
-                                        ? context.sc.activeBlue.withValues(
-                                            alpha: 0.18,
-                                          )
-                                        : context.sc.cardElevated,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: isTraining
-                                          ? context.sc.activeBlue
-                                          : context.sc.cardBorder,
-                                      width: isTraining ? 1.5 : 1.0,
-                                    ),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      _dayNames[idx],
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: isTraining
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        color: isTraining
-                                            ? context.sc.activeBlue
-                                            : context.sc.textSecondary,
-                                      ),
-                                    ),
+                    // Inline Training Days Selector: smoothly revealed when workouts > 0
+                    AnimatedSize(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : AppMotion.fast,
+                      curve: AppMotion.easeOut,
+                      alignment: Alignment.topCenter,
+                      child: _workoutCount > 0
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 16),
+                                Divider(
+                                  color: context.sc.cardBorder,
+                                  height: 1,
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'Select Training Days',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.sc.textSecondary,
                                   ),
                                 ),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ],
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: List.generate(7, (idx) {
+                                    final dayNum = idx + 1; // 1 = Mon, 7 = Sun
+                                    final isTraining = _workoutDays.contains(
+                                      dayNum,
+                                    );
+                                    return Expanded(
+                                      child: Padding(
+                                        padding: EdgeInsets.only(
+                                          left: idx == 0 ? 0 : 2,
+                                          right: idx == 6 ? 0 : 2,
+                                        ),
+                                        child: SiqueBouncy(
+                                          scaleDown: 0.90,
+                                          onTap: () {
+                                            AppHaptics.selectionClick();
+                                            _toggleDay(dayNum);
+                                          },
+                                          child: AnimatedContainer(
+                                            duration:
+                                                MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                )
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 160,
+                                                  ),
+                                            constraints: const BoxConstraints(
+                                              minHeight: 48,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isTraining
+                                                  ? context.sc.activeBlue
+                                                        .withValues(alpha: 0.18)
+                                                  : context.sc.cardElevated,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: isTraining
+                                                    ? context.sc.activeBlue
+                                                    : context.sc.cardBorder,
+                                                width: isTraining ? 1.5 : 1.0,
+                                              ),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                AnimatedContainer(
+                                                  duration:
+                                                      MediaQuery.disableAnimationsOf(
+                                                        context,
+                                                      )
+                                                      ? Duration.zero
+                                                      : const Duration(
+                                                          milliseconds: 220,
+                                                        ),
+                                                  curve: Curves.easeOutBack,
+                                                  width: 4,
+                                                  height: isTraining ? 12 : 4,
+                                                  decoration: BoxDecoration(
+                                                    color: isTraining
+                                                        ? context.sc.activeBlue
+                                                        : context.sc.textMuted
+                                                              .withValues(
+                                                                alpha: 0.35,
+                                                              ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          999,
+                                                        ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Text(
+                                                    _dayNames[idx],
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: isTraining
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                      color: isTraining
+                                                          ? context
+                                                                .sc
+                                                                .activeBlue
+                                                          : context
+                                                                .sc
+                                                                .textSecondary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ],
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ],
                 ),
               ),
@@ -391,6 +418,50 @@ class _Card04ActivityTrainingState extends State<Card04ActivityTraining> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildWorkoutCountPill(int i) {
+    final isSelected = _workoutCount == i;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$i training ${i == 1 ? 'day' : 'days'} per week',
+      excludeSemantics: true,
+      onTap: () {
+        AppHaptics.selectionClick();
+        _setWorkoutCount(i);
+      },
+      child: SiqueBouncy(
+        scaleDown: 0.92,
+        haptic: SiqueHaptic.selection,
+        onTap: () => _setWorkoutCount(i),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 48),
+          decoration: BoxDecoration(
+            color: isSelected ? context.sc.accent : context.sc.cardElevated,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? context.sc.accent : context.sc.cardBorder,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            '$i',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: isSelected
+                  ? context.sc.buttonText
+                  : context.sc.textSecondary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

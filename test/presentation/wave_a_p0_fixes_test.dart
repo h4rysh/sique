@@ -10,11 +10,11 @@ import 'package:sique/presentation/theme/app_theme.dart';
 
 void main() {
   testWidgets(
-    'OnboardingCoordinator treats savedStep >= 7 as completed onboarding',
+    'OnboardingCoordinator treats savedStep >= 12 as completed onboarding',
     (tester) async {
       final db = AppDatabase.inMemory();
       addTearDown(db.close);
-      db.setSetting('onboarding_step', '7');
+      db.setSetting('onboarding_step', '12');
       db.setSetting('onboarding_completed', 'false');
 
       await tester.pumpWidget(

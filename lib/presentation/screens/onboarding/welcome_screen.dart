@@ -2,250 +2,152 @@ import 'package:flutter/material.dart';
 import 'package:sique/presentation/screens/onboarding/auth_gate_screen.dart';
 import 'package:sique/presentation/screens/onboarding/onboarding_flow_screen.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
-import 'package:sique/presentation/widgets/sique_entrance.dart';
-import 'package:sique/presentation/widgets/sique_frosted_chrome.dart';
-import 'package:sique/presentation/widgets/sique_logo_mark.dart';
-import 'package:sique/presentation/widgets/sique_tonal_card.dart';
+import 'package:sique/presentation/widgets/onboarding/welcome_metabolic_hero.dart';
+import 'package:sique/presentation/widgets/sique_bouncy.dart';
+import 'package:sique/presentation/widgets/sique_page_route.dart';
 
-/// First-launch Welcome Screen introducing Sique's Adherence-Neutral philosophy.
+/// Full-bleed Motion-Killer Welcome Screen introducing Sique's philosophy.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final heroTitle = Text(
-      'Smarter Nutrition.\nZero Guilt.',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        height: 1.15,
-        letterSpacing: -0.4,
-        color: context.sc.textPrimary,
-      ),
-    );
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final canvasBg = isLight
+        ? const Color(0xFFF7F7F9)
+        : const Color(0xFF000000);
+    final ctaBg = isLight ? const Color(0xFF111114) : const Color(0xFFF4F2EE);
+    final ctaFg = isLight ? const Color(0xFFF7F7F9) : const Color(0xFF111114);
 
-    final heroSubtitle = Text(
-      'Adaptive daily targets from your real weight trends and food logs.',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 15,
-        color: context.sc.textSecondary,
-        height: 1.35,
-      ),
-    );
-
-    final primaryCta = SiqueTonalCard(
-      key: const Key('welcome_configure_strategy_btn'),
-      semanticLabel: 'Build my strategy — 2 minutes',
-      onTap: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const OnboardingFlowScreen()));
-      },
-      backgroundColor: context.sc.buttonBackground,
-      borderRadius: BorderRadius.circular(AppRadii.pill),
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Build my strategy — 2 min',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: context.sc.buttonText,
-              ),
+    final primaryCta = Semantics(
+      button: true,
+      label: 'Build my strategy — 2 minutes',
+      child: SiqueBouncy(
+        key: const Key('welcome_configure_strategy_btn'),
+        onTap: () {
+          Navigator.of(context).push(
+            SiquePageRoute<void>.push(
+              builder: (_) => const OnboardingFlowScreen(),
             ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.arrow_forward_rounded,
-              color: context.sc.buttonText,
-              size: 20,
+          );
+        },
+        child: Container(
+          width: double.infinity,
+          height: 58,
+          decoration: BoxDecoration(
+            color: ctaBg,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+          ),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Build my strategy — 2 min',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                    color: ctaFg,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.arrow_forward_rounded, color: ctaFg, size: 19),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
-
-    final secondaryCta = TextButton(
-      onPressed: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AuthGateScreen()));
-      },
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-      ),
-      child: Text(
-        'Already have an account? Sign in',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: context.sc.textSecondary,
+          ),
         ),
       ),
     );
 
     return Scaffold(
-      backgroundColor: context.sc.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Scrollable feature highlights
-            Expanded(
-              child: ListView(
-                physics: const ClampingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                children: [
-                  const SizedBox(height: 36),
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: 24),
-                      child: SiqueLogoMark(size: 80, animated: true),
-                    ),
-                  ),
-                  heroTitle,
-                  const SizedBox(height: 12),
-                  heroSubtitle,
-                  const SizedBox(height: 32),
-
-                  // Feature 1
-                  SiqueEntrance(
-                    index: 0,
-                    interval: const Duration(milliseconds: 45),
-                    duration: AppMotion.normal,
-                    curve: AppMotion.easeOut,
-                    child: _FeatureTile(
-                      icon: Icons.favorite_border_rounded,
-                      iconColor: context.sc.accent,
-                      title: 'Adherence-Neutral',
-                      description: 'No streaks, red alerts, or guilt.',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Feature 2
-                  SiqueEntrance(
-                    index: 1,
-                    interval: const Duration(milliseconds: 45),
-                    duration: AppMotion.normal,
-                    curve: AppMotion.easeOut,
-                    child: _FeatureTile(
-                      icon: Icons.trending_up_rounded,
-                      iconColor: context.sc.accent,
-                      title: 'Adaptive Targets',
-                      description: 'Weekly updates from your real burn.',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Feature 3
-                  SiqueEntrance(
-                    index: 2,
-                    interval: const Duration(milliseconds: 45),
-                    duration: AppMotion.normal,
-                    curve: AppMotion.easeOut,
-                    child: _FeatureTile(
-                      icon: Icons.tune_rounded,
-                      iconColor: context.sc.accent,
-                      title: 'Calorie Shifting',
-                      description: 'Higher fuel on training days.',
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-
-            // Pinned Frosted Bottom Bar (CTA never scrolls away)
-            SiqueFrostedChrome(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(width: double.infinity, child: primaryCta),
-                  const SizedBox(height: 6),
-                  secondaryCta,
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FeatureTile extends StatelessWidget {
-  const _FeatureTile({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.description,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: context.sc.cardSurface,
-        borderRadius: AppRadii.lgBorderRadius,
-        border: Border.all(color: context.sc.cardBorder, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: context.sc.cardShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      backgroundColor: canvasBg,
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.12),
-              borderRadius: AppRadii.mdBorderRadius,
+          // Full-bleed edge-to-edge shader stage + editorial copy
+          const Positioned.fill(bottom: 132, child: WelcomeMetabolicHero()),
+
+          // Quiet editorial top wordmark floating over pure canvas
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'SIQUE',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 3.2,
+                        color: context.sc.textPrimary.withValues(alpha: 0.9),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF375F),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            child: Icon(icon, color: iconColor, size: 20),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: context.sc.textPrimary,
-                  ),
+
+          // Floating bottom pill CTA + subtle sign-in link
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    primaryCta,
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          SiquePageRoute<void>.push(
+                            builder: (_) => const AuthGateScreen(),
+                          ),
+                        );
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      child: Text(
+                        'Already have an account? Sign in',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: context.sc.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.sc.textSecondary,
-                    height: 1.25,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],

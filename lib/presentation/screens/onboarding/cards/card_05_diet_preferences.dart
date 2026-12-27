@@ -20,6 +20,7 @@ class Card05DietPreferences extends StatefulWidget {
     required this.onPreferencesChanged,
     this.onAllergiesChanged,
     required this.onNext,
+    this.onNextWithOrigin,
   });
 
   final String initialDietType;
@@ -37,6 +38,14 @@ class Card05DietPreferences extends StatefulWidget {
   onPreferencesChanged;
   final ValueChanged<Set<String>>? onAllergiesChanged;
   final VoidCallback onNext;
+  final ValueChanged<Offset?>? onNextWithOrigin;
+
+  static const Set<String> validDietTypes = {
+    'pure_veg',
+    'eggetarian',
+    'non_veg',
+    'vegan',
+  };
 
   @override
   State<Card05DietPreferences> createState() => _Card05DietPreferencesState();
@@ -52,7 +61,10 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
   @override
   void initState() {
     super.initState();
-    _dietType = widget.initialDietType;
+    _dietType =
+        Card05DietPreferences.validDietTypes.contains(widget.initialDietType)
+        ? widget.initialDietType
+        : 'non_veg';
     _staple = widget.initialStaple;
     _proteinPref = widget.initialProteinPref;
     _oilDefault = OilModifierDisplay.canonicalSlugFromSetting(
@@ -125,6 +137,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Pure Veg',
+                      iconData: Icons.eco_rounded,
                       isSelected: _dietType == 'pure_veg',
                       onTap: () {
                         setState(() => _dietType = 'pure_veg');
@@ -136,6 +149,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Eggetarian',
+                      iconData: Icons.egg_alt_rounded,
                       isSelected: _dietType == 'eggetarian',
                       onTap: () {
                         setState(() => _dietType = 'eggetarian');
@@ -151,6 +165,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Non-Veg',
+                      iconData: Icons.restaurant_rounded,
                       isSelected: _dietType == 'non_veg',
                       onTap: () {
                         setState(() => _dietType = 'non_veg');
@@ -162,6 +177,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Vegan',
+                      iconData: Icons.spa_rounded,
                       isSelected: _dietType == 'vegan',
                       onTap: () {
                         setState(() => _dietType = 'vegan');
@@ -188,6 +204,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Balanced',
+                      iconData: Icons.balance_rounded,
                       isSelected: _staple == 'balanced',
                       onTap: () {
                         setState(() => _staple = 'balanced');
@@ -199,6 +216,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Roti Primary',
+                      iconData: Icons.bakery_dining_rounded,
                       isSelected: _staple == 'roti',
                       onTap: () {
                         setState(() => _staple = 'roti');
@@ -210,6 +228,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Rice Primary',
+                      iconData: Icons.rice_bowl_rounded,
                       isSelected: _staple == 'rice',
                       onTap: () {
                         setState(() => _staple = 'rice');
@@ -225,6 +244,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Millets (Jowar/Ragi)',
+                      iconData: Icons.grass_rounded,
                       isSelected: _staple == 'millet',
                       onTap: () {
                         setState(() => _staple = 'millet');
@@ -236,6 +256,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   Expanded(
                     child: _buildChoiceChip(
                       label: 'Poha / Upma',
+                      iconData: Icons.breakfast_dining_rounded,
                       isSelected: _staple == 'poha_upma',
                       onTap: () {
                         setState(() => _staple = 'poha_upma');
@@ -348,11 +369,11 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 1-line macro preview strip
+              // 1-line macro preview strip with live animated P/C/F ratio bar
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 7,
+                  vertical: 8,
                 ),
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(
@@ -360,78 +381,101 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                   borderRadius: AppRadii.mdBorderRadius,
                   border: Border.all(color: context.sc.cardBorder, width: 0.5),
                 ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      Text(
-                        'Protein: ${(widget.currentWeightKg * _proteinPref.gramsPerKg).round()}g/d',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: context.sc.protein,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Text(
+                            'Protein: ${(widget.currentWeightKg * _proteinPref.gramsPerKg).round()}g/d',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: context.sc.protein,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            ' • ',
+                            style: TextStyle(color: context.sc.textMuted),
+                          ),
+                          Text(
+                            'Staple: ${switch (_staple) {
+                              'poha_upma' => 'Poha / Upma',
+                              'roti' => 'Roti',
+                              'rice' => 'Rice',
+                              'idli_dosa' => 'Idli / Dosa',
+                              _ => _staple.replaceAll('_', ' ').split(' ').map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}').join(' '),
+                            }}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: context.sc.carbs,
+                            ),
+                          ),
+                          Text(
+                            ' • ',
+                            style: TextStyle(color: context.sc.textMuted),
+                          ),
+                          Text(
+                            'Oil: ${switch (_oilDefault) {
+                              'none' => 'None',
+                              'low' => 'Light',
+                              'standard' => 'Standard',
+                              'extra' => 'Heavy',
+                              _ => _oilDefault,
+                            }}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: context.sc.fat,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        ' • ',
-                        style: TextStyle(color: context.sc.textMuted),
-                      ),
-                      Text(
-                        'Staple: ${switch (_staple) {
-                          'poha_upma' => 'Poha / Upma',
-                          'roti' => 'Roti',
-                          'rice' => 'Rice',
-                          'idli_dosa' => 'Idli / Dosa',
-                          _ => _staple.replaceAll('_', ' ').split(' ').map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}').join(' '),
-                        }}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: context.sc.carbs,
-                        ),
-                      ),
-                      Text(
-                        ' • ',
-                        style: TextStyle(color: context.sc.textMuted),
-                      ),
-                      Text(
-                        'Oil: ${switch (_oilDefault) {
-                          'none' => 'None',
-                          'low' => 'Light',
-                          'standard' => 'Standard',
-                          'extra' => 'Heavy',
-                          _ => _oilDefault,
-                        }}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: context.sc.fat,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 6),
+                    _buildMacroRatioBar(),
+                  ],
                 ),
               ),
               SizedBox(
                 width: double.infinity,
-                child: SiqueTonalCard(
-                  key: const Key('onboarding_card_5_continue_btn'),
-                  onTap: () {
-                    _notifyUpdate();
-                    widget.onNext();
-                  },
-                  backgroundColor: context.sc.buttonBackground,
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: Text(
-                      'Reveal your blueprint',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: context.sc.buttonText,
+                child: Builder(
+                  builder: (btnCtx) => SiqueTonalCard(
+                    key: const Key('onboarding_card_5_continue_btn'),
+                    onTap: () {
+                      _notifyUpdate();
+                      final onWithOrigin = widget.onNextWithOrigin;
+                      if (onWithOrigin != null) {
+                        Offset? origin;
+                        final ro = btnCtx.findRenderObject();
+                        if (ro is RenderBox && ro.hasSize) {
+                          origin = ro.localToGlobal(
+                            ro.size.center(Offset.zero),
+                          );
+                        }
+                        onWithOrigin(origin);
+                      } else {
+                        widget.onNext();
+                      }
+                    },
+                    backgroundColor: context.sc.buttonBackground,
+                    borderRadius: BorderRadius.circular(AppRadii.lg),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: Text(
+                        'Reveal your blueprint',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: context.sc.buttonText,
+                        ),
                       ),
                     ),
                   ),
@@ -444,47 +488,126 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
     );
   }
 
+  Widget _buildMacroRatioBar() {
+    final pShare = switch (_proteinPref) {
+      ProteinPreference.moderate => 28,
+      ProteinPreference.high => 34,
+      ProteinPreference.extraHigh => 40,
+    };
+    final fShare = switch (_oilDefault) {
+      'none' => 20,
+      'low' => 24,
+      'extra' => 33,
+      _ => 28,
+    };
+    final cShare = (100 - pShare - fShare).clamp(15, 60);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 5,
+        child: Row(
+          children: [
+            Expanded(
+              flex: pShare,
+              child: ColoredBox(color: context.sc.protein),
+            ),
+            const SizedBox(width: 2),
+            Expanded(
+              flex: cShare,
+              child: ColoredBox(color: context.sc.carbs),
+            ),
+            const SizedBox(width: 2),
+            Expanded(
+              flex: fShare,
+              child: ColoredBox(color: context.sc.fat),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildChoiceChip({
     required String label,
+    IconData? iconData,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final animDuration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Semantics(
       button: true,
       selected: isSelected,
       excludeSemantics: true,
       label: label,
-      child: GestureDetector(
-        onTap: () {
-          AppHaptics.selectionClick();
-          onTap();
-        },
+      child: SiqueBouncy(
+        scaleDown: 0.96,
+        haptic: SiqueHaptic.selection,
+        onTap: onTap,
         child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 160),
+          duration: animDuration,
           constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
           decoration: BoxDecoration(
             color: isSelected
-                ? context.sc.activeBlue.withValues(alpha: 0.15)
+                ? context.sc.activeBlue.withValues(alpha: 0.14)
                 : context.sc.cardSurface,
             borderRadius: AppRadii.mdBorderRadius,
             border: Border.all(
               color: isSelected ? context.sc.activeBlue : context.sc.cardBorder,
-              width: isSelected ? 1.5 : 1.0,
+              width: isSelected ? 1.25 : 0.8,
             ),
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: isSelected
-                  ? context.sc.activeBlue
-                  : context.sc.textPrimary,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (iconData != null) ...[
+                Icon(
+                  iconData,
+                  size: 17,
+                  color: isSelected
+                      ? context.sc.activeBlue
+                      : context.sc.textSecondary,
+                ),
+                const SizedBox(width: 6),
+              ],
+              AnimatedOpacity(
+                opacity: isSelected ? 1.0 : 0.0,
+                duration: animDuration,
+                child: AnimatedScale(
+                  scale: isSelected ? 1.0 : 0.5,
+                  duration: animDuration,
+                  curve: Curves.easeOutBack,
+                  child: isSelected
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: 14,
+                            color: context.sc.activeBlue,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected
+                        ? context.sc.activeBlue
+                        : context.sc.textPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -256,66 +256,86 @@ class PlateOilModifierSelector extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: OilModifierDisplay.canonicalTiers.map((oil) {
-              final isSelected = selectedOil == oil;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Semantics(
-                  inMutuallyExclusiveGroup: true,
-                  selected: isSelected,
-                  button: true,
-                  label:
-                      '${OilModifierDisplay.getTierLabel(oil, isVegan: isVegan)} $fatLabel',
-                  child: SiqueBouncy(
-                    scaleDown: 0.94,
-                    haptic: SiqueHaptic.selection,
-                    onTap: () => onSelected(oil),
-                    child: AnimatedContainer(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : AppMotion.micro,
-                      curve: AppMotion.easeOut,
-                      constraints: const BoxConstraints(minHeight: 48),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? context.sc.activeBlue.withValues(alpha: 0.18)
-                            : context.sc.cardElevated,
-                        borderRadius: AppRadii.mdBorderRadius,
-                        border: Border.all(
-                          color: isSelected
-                              ? context.sc.activeBlue
-                              : context.sc.cardBorder,
-                          width: isSelected ? 1.4 : 1.0,
-                        ),
-                      ),
-                      child: Text(
-                        OilModifierDisplay.getTierLabel(oil, isVegan: isVegan),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: isSelected
-                              ? context.sc.textPrimary
-                              : context.sc.textSecondary,
-                        ),
-                      ),
+        Column(
+          children: [
+            for (
+              int i = 0;
+              i < OilModifierDisplay.canonicalTiers.length;
+              i += 2
+            ) ...[
+              if (i > 0) const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (int j = 0; j < 2; j++) ...[
+                    if (j > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: (i + j) < OilModifierDisplay.canonicalTiers.length
+                          ? _buildTierChip(
+                              context,
+                              OilModifierDisplay.canonicalTiers[i + j],
+                              fatLabel,
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+                  ],
+                ],
+              ),
+            ],
+          ],
         ),
       ],
+    );
+  }
+
+  Widget _buildTierChip(
+    BuildContext context,
+    OilModifier oil,
+    String fatLabel,
+  ) {
+    final isSelected = selectedOil == oil;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      selected: isSelected,
+      button: true,
+      label:
+          '${OilModifierDisplay.getTierLabel(oil, isVegan: isVegan)} $fatLabel',
+      child: SiqueBouncy(
+        scaleDown: 0.94,
+        haptic: SiqueHaptic.selection,
+        onTap: () => onSelected(oil),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.micro,
+          curve: AppMotion.easeOut,
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? context.sc.activeBlue.withValues(alpha: 0.18)
+                : context.sc.cardElevated,
+            borderRadius: AppRadii.mdBorderRadius,
+            border: Border.all(
+              color: isSelected ? context.sc.activeBlue : context.sc.cardBorder,
+              width: isSelected ? 1.4 : 1.0,
+            ),
+          ),
+          child: Text(
+            OilModifierDisplay.getTierLabel(oil, isVegan: isVegan),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected
+                  ? context.sc.textPrimary
+                  : context.sc.textSecondary,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

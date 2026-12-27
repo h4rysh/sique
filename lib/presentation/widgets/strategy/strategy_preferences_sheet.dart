@@ -166,6 +166,17 @@ class StrategyPreferencesSection extends ConsumerWidget {
     (slug: 'vegan', label: 'Vegan'),
   ];
 
+  static String normalizeDietSlug(String dietType) {
+    final normalized = dietType.trim().toLowerCase();
+    return switch (normalized) {
+      'pure_veg' || 'vegetarian' => 'pure_veg',
+      'eggetarian' => 'eggetarian',
+      'vegan' => 'vegan',
+      'non_veg' || 'standard' || 'balanced' || '' => 'non_veg',
+      _ => 'non_veg',
+    };
+  }
+
   static String dietDisplayName(String dietType) {
     final normalized = dietType.trim().toLowerCase();
     return switch (normalized) {
@@ -185,6 +196,11 @@ class StrategyPreferencesSection extends ConsumerWidget {
     ref.watch(challengeSettingsRevisionProvider);
 
     final uid = db.currentUserId;
+    final activeDietSlug = normalizeDietSlug(
+      profile.dietType.isNotEmpty
+          ? profile.dietType
+          : db.getSetting('dietary_preference', 'non_veg'),
+    );
     final extremeEnabled =
         db.settingsDao
             .getSetting(
@@ -223,44 +239,50 @@ class StrategyPreferencesSection extends ConsumerWidget {
             runSpacing: AppSpacing.sm,
             children: [
               for (final opt in _dietOptions)
-                SiqueBouncy(
-                  key: Key('strategy_diet_chip_${opt.slug}'),
-                  haptic: SiqueHaptic.selection,
-                  semanticLabel: '${opt.label} diet pattern',
-                  onTap: () {
-                    db.setSetting('dietary_preference', opt.slug);
-                    ref
-                        .read(userProfileProvider.notifier)
-                        .updateProfile(
-                          profile.copyWith(dietType: opt.slug),
-                          regenerateProgram: false,
-                        );
-                    ref.read(challengeSettingsRevisionProvider.notifier).bump();
-                  },
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: profile.dietType == opt.slug
-                          ? sc.activeBlue.withValues(alpha: 0.16)
-                          : sc.cardElevated,
-                      borderRadius: AppRadii.mdBorderRadius,
-                      border: Border.all(
-                        color: profile.dietType == opt.slug
-                            ? sc.activeBlue
-                            : sc.cardBorder,
-                        width: profile.dietType == opt.slug ? 1.5 : 1.0,
+                Semantics(
+                  button: true,
+                  selected: activeDietSlug == opt.slug,
+                  child: SiqueBouncy(
+                    key: Key('strategy_diet_chip_${opt.slug}'),
+                    haptic: SiqueHaptic.selection,
+                    semanticLabel: '${opt.label} diet pattern',
+                    onTap: () {
+                      db.setSetting('dietary_preference', opt.slug);
+                      ref
+                          .read(userProfileProvider.notifier)
+                          .updateProfile(
+                            profile.copyWith(dietType: opt.slug),
+                            regenerateProgram: false,
+                          );
+                      ref
+                          .read(challengeSettingsRevisionProvider.notifier)
+                          .bump();
+                    },
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: 10,
                       ),
-                    ),
-                    child: Text(
-                      opt.label,
-                      style: AppTypography.labelMedium.copyWith(
-                        color: profile.dietType == opt.slug
-                            ? sc.activeBlueText
-                            : sc.textSecondary,
+                      decoration: BoxDecoration(
+                        color: activeDietSlug == opt.slug
+                            ? sc.activeBlue.withValues(alpha: 0.16)
+                            : sc.cardElevated,
+                        borderRadius: AppRadii.mdBorderRadius,
+                        border: Border.all(
+                          color: activeDietSlug == opt.slug
+                              ? sc.activeBlue
+                              : sc.cardBorder,
+                          width: activeDietSlug == opt.slug ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Text(
+                        opt.label,
+                        style: AppTypography.labelMedium.copyWith(
+                          color: activeDietSlug == opt.slug
+                              ? sc.activeBlueText
+                              : sc.textSecondary,
+                        ),
                       ),
                     ),
                   ),

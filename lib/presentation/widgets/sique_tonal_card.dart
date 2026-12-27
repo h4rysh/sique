@@ -62,6 +62,11 @@ class SiqueTonalCard extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final effectiveBg =
         backgroundColor ?? (isElevated ? sc.cardElevated : sc.cardSurface);
+    final isCustomBg =
+        backgroundColor != null &&
+        backgroundColor != sc.cardSurface &&
+        backgroundColor != sc.cardElevated;
+    final isDarkBg = effectiveBg.computeLuminance() < 0.3;
     final effectiveBorder =
         border ??
         (borderColor != null
@@ -71,33 +76,58 @@ class SiqueTonalCard extends StatelessWidget {
                   : Border.all(color: sc.cardBorder, width: 0.9)));
     final effectiveRadius = borderRadius ?? BorderRadius.circular(22);
 
-    // Subtle top-lit dimensional gradient so cards carry tactile 3D weight
-    final surfaceGradient = isLight
-        ? LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0.0, 0.45, 1.0],
-            colors: [
-              effectiveBg,
-              Color.lerp(effectiveBg, sc.cardElevated, 0.45) ?? effectiveBg,
-              sc.cardElevated,
-            ],
-          )
-        : LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0.0, 0.35, 1.0],
-            colors: [
-              Color.lerp(
+    // Subtle top-lit dimensional gradient so cards carry tactile 3D weight.
+    // Custom button backgrounds derive their sheen from themselves rather than
+    // blending into porcelain cardElevated (which washed out Light Mode CTAs).
+    final surfaceGradient = isCustomBg
+        ? (isDarkBg
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.25, 1.0],
+                  colors: [
+                    Color.lerp(effectiveBg, Colors.white, 0.04) ?? effectiveBg,
                     effectiveBg,
-                    Colors.white,
-                    isElevated ? 0.075 : 0.055,
-                  ) ??
-                  effectiveBg,
-              effectiveBg,
-              Color.lerp(effectiveBg, Colors.black, 0.14) ?? effectiveBg,
-            ],
-          );
+                    effectiveBg,
+                  ],
+                )
+              : LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.75, 1.0],
+                  colors: [
+                    effectiveBg,
+                    effectiveBg,
+                    Color.lerp(effectiveBg, Colors.black, 0.04) ?? effectiveBg,
+                  ],
+                ))
+        : (isLight
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.45, 1.0],
+                  colors: [
+                    effectiveBg,
+                    Color.lerp(effectiveBg, sc.cardElevated, 0.45) ??
+                        effectiveBg,
+                    sc.cardElevated,
+                  ],
+                )
+              : LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.35, 1.0],
+                  colors: [
+                    Color.lerp(
+                          effectiveBg,
+                          Colors.white,
+                          isElevated ? 0.075 : 0.055,
+                        ) ??
+                        effectiveBg,
+                    effectiveBg,
+                    Color.lerp(effectiveBg, Colors.black, 0.14) ?? effectiveBg,
+                  ],
+                ));
 
     final effectiveShadows =
         boxShadow ??
@@ -133,6 +163,14 @@ class SiqueTonalCard extends StatelessWidget {
                 ),
               ]);
 
+    final specularTopColor = isCustomBg
+        ? (isDarkBg
+              ? Colors.white.withValues(alpha: 0.14)
+              : Colors.white.withValues(alpha: 0.65))
+        : (isLight
+              ? Colors.white.withValues(alpha: 0.92)
+              : sc.specularHighlightTop);
+
     final cardDecoration = BoxDecoration(
       gradient: surfaceGradient,
       borderRadius: effectiveRadius,
@@ -142,9 +180,7 @@ class SiqueTonalCard extends StatelessWidget {
     final cardInner = CustomPaint(
       foregroundPainter: _TopSpecularRimPainter(
         borderRadius: effectiveRadius,
-        topColor: isLight
-            ? Colors.white.withValues(alpha: 0.92)
-            : sc.specularHighlightTop,
+        topColor: specularTopColor,
         bottomColor: sc.specularHighlightBottom,
       ),
       child: Padding(padding: padding, child: child),

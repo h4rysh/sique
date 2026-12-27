@@ -33,11 +33,15 @@ class SiqueCarouselPageItem extends StatelessWidget {
               ? (controller.page ?? controller.initialPage.toDouble())
               : controller.initialPage.toDouble();
           final dist = (page - index).abs().clamp(0.0, 1.0);
-          final scale = 1.0 - (0.04 * dist);
-          final opacity = 1.0 - (0.18 * dist);
+          final scale = 1.0 - (0.045 * dist);
+          final dy = 16.0 * dist;
+          final opacity = (1.0 - (0.45 * dist)).clamp(0.0, 1.0);
           return Opacity(
             opacity: opacity,
-            child: Transform.scale(scale: scale, child: child),
+            child: Transform.translate(
+              offset: Offset(0, dy),
+              child: Transform.scale(scale: scale, child: child),
+            ),
           );
         },
       ),

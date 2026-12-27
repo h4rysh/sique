@@ -194,8 +194,22 @@ class Card01Goal extends StatelessWidget {
                   ],
                 ),
               ),
-              if (isSelected)
-                Icon(Icons.check_circle_rounded, color: color, size: 20),
+              AnimatedScale(
+                scale: isSelected ? 1.0 : 0.4,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                curve: Curves.easeOutBack,
+                child: AnimatedOpacity(
+                  opacity: isSelected ? 1.0 : 0.0,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  child: isSelected
+                      ? Icon(Icons.check_circle_rounded, color: color, size: 20)
+                      : const SizedBox.shrink(),
+                ),
+              ),
             ],
           ),
         ),

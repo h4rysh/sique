@@ -16,6 +16,7 @@ class SiqueWeightRuler extends StatefulWidget {
     required this.unitLabel,
     required this.onChanged,
     this.tickSpacing = 12.0,
+    this.fadeColor,
   });
 
   final double value;
@@ -24,13 +25,14 @@ class SiqueWeightRuler extends StatefulWidget {
   final String unitLabel;
   final ValueChanged<double> onChanged;
   final double tickSpacing;
+  final Color? fadeColor;
 
   @override
   State<SiqueWeightRuler> createState() => _SiqueWeightRulerState();
 }
 
 class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
-  static const double _rulerHeight = 68.0;
+  static const double _rulerHeight = 76.0;
   static const double _edgeFadeWidth = 44.0;
   static const double _snapEpsilon = 0.5;
 
@@ -41,6 +43,7 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
   late int _lastHapticTenth;
 
   bool _isExternalSync = false;
+  int? _pendingSyncTenth;
   int _snapToken = 0;
   int? _activeSnapToken;
 
@@ -65,6 +68,25 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
     _scrollController = ScrollController(
       initialScrollOffset: _offsetForTenth(initialTenth),
     );
+    _pendingSyncTenth = initialTenth;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _flushPendingSync();
+    });
+  }
+
+  void _flushPendingSync() {
+    final pending = _pendingSyncTenth;
+    if (pending == null || !_scrollController.hasClients) return;
+    final targetOffset = _offsetForTenth(pending);
+    _pendingSyncTenth = null;
+    if ((_scrollController.offset - targetOffset).abs() < _snapEpsilon) return;
+    _isExternalSync = true;
+    try {
+      _scrollController.jumpTo(targetOffset);
+    } finally {
+      _isExternalSync = false;
+    }
   }
 
   @override
@@ -93,9 +115,15 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
     _activeSnapToken = null;
 
     if (!_scrollController.hasClients) {
+      _pendingSyncTenth = tenth;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _flushPendingSync();
+      });
       return;
     }
 
+    _pendingSyncTenth = null;
     final targetOffset = _offsetForTenth(tenth);
     if ((_scrollController.offset - targetOffset).abs() < _snapEpsilon) {
       return;
@@ -269,7 +297,7 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
     final clampedTenth = _toClampedTenth(widget.value);
     final increasedTenth = (clampedTenth + 1).clamp(_minTenths, _maxTenths);
     final decreasedTenth = (clampedTenth - 1).clamp(_minTenths, _maxTenths);
-    final fadeColor = sc.cardSurface;
+    final fadeColor = widget.fadeColor ?? sc.cardSurface;
     final textScaler = MediaQuery.textScalerOf(context);
 
     return Semantics(
@@ -500,7 +528,7 @@ class _WeightRulerPainter extends CustomPainter {
           canvas,
           Offset(
             x - textPainter.width / 2,
-            baselineY - _majorTickHeight - textPainter.height - 4.0,
+            baselineY - _majorTickHeight - textPainter.height - 10.0,
           ),
         );
       } else if (mod == 5) {
@@ -552,12 +580,12 @@ class _CenterNeedlePainter extends CustomPainter {
 
     canvas.drawLine(
       Offset(centerX, baselineY + 2.0),
-      Offset(centerX, baselineY - 34.0),
+      Offset(centerX, baselineY - 28.0),
       needlePaint,
     );
 
     canvas.drawCircle(
-      Offset(centerX, baselineY - 36.0),
+      Offset(centerX, baselineY - 30.0),
       2.5,
       Paint()..color = color,
     );

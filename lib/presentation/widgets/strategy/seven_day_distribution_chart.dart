@@ -89,7 +89,6 @@ class _SevenDayDistributionChartState
     ];
     final scaleMax = max(allCalValues.fold<double>(0.0, max), 1.0);
 
-    final hasLoggedInWeek = summary.days.any((d) => d.loggedKcal > 0);
     final hasWildcardDay = summary.days.any(
       (d) => d.isCompletedWildcardBonusDay,
     );
@@ -151,8 +150,8 @@ class _SevenDayDistributionChartState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _LegendDot(
-                color: sc.accent.withValues(alpha: 0.30),
-                borderColor: sc.accent.withValues(alpha: 0.65),
+                color: sc.cardElevated,
+                borderColor: sc.accent.withValues(alpha: 0.55),
                 label: 'Planned',
               ),
               _LegendDot(color: sc.accent, label: 'Logged'),
@@ -318,23 +317,12 @@ class _SevenDayDistributionChartState
                                                           ? Duration.zero
                                                           : AppMotion.fast,
                                                       decoration: BoxDecoration(
-                                                        color: hasLoggedInWeek
-                                                            ? (isWorkout
-                                                                  ? sc.accent
-                                                                        .withValues(
-                                                                          alpha:
-                                                                              0.16,
-                                                                        )
-                                                                  : sc.cardElevated)
-                                                            : (isSelected
-                                                                  ? sc.accent
-                                                                  : isWorkout
-                                                                  ? sc.accent
-                                                                        .withValues(
-                                                                          alpha:
-                                                                              0.28,
-                                                                        )
-                                                                  : sc.cardElevated),
+                                                        color: isSelected
+                                                            ? sc.accent
+                                                                  .withValues(
+                                                                    alpha: 0.22,
+                                                                  )
+                                                            : sc.cardElevated,
                                                         borderRadius:
                                                             BorderRadius.circular(
                                                               8,
@@ -392,16 +380,13 @@ class _SevenDayDistributionChartState
                                                           border: Border.all(
                                                             color: isSelected
                                                                 ? sc.accent
-                                                                : hasLoggedInWeek
-                                                                ? sc.accent
+                                                                : sc.accent
                                                                       .withValues(
                                                                         alpha:
                                                                             0.32,
-                                                                      )
-                                                                : Colors
-                                                                      .transparent,
+                                                                      ),
                                                             width: isSelected
-                                                                ? 1.5
+                                                                ? 1.8
                                                                 : 1.0,
                                                           ),
                                                         ),
