@@ -124,7 +124,12 @@ void main() {
         expect(find.byType(DeleteAccountDialog), findsOneWidget);
         expect(find.text('Permanently Delete'), findsOneWidget);
 
-        // Confirm permanent deletion
+        // Confirm permanent deletion requires typing DELETE
+        await tester.enterText(
+          find.byKey(const Key('delete_account_confirm_input')),
+          'DELETE',
+        );
+        await tester.pump();
         await tester.tap(find.byKey(const Key('delete_account_confirm_btn')));
         await tester.pumpAndSettle();
 

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/sique_dialog_helper.dart';
 
-/// Prompts the user to select between AES-256-GCM encrypted `.sique.enc`
+/// Prompts the user to select between password-protected `.sique.enc`
 /// and unencrypted `.sique.json` backup formats.
 Future<String?> showBackupFormatDialog(BuildContext context) {
   return showSiqueDialog<String>(
@@ -15,18 +15,18 @@ Future<String?> showBackupFormatDialog(BuildContext context) {
         style: TextStyle(color: context.sc.textPrimary),
       ),
       content: Text(
-        'Protect your health data with an AES-256-GCM passphrase (.sique.enc) or export an unencrypted archive (.sique.json).',
+        'Choose a password-protected backup (Recommended) to keep your health data private, or save a plain unencrypted file.',
         style: TextStyle(fontSize: 13, color: context.sc.textSecondary),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop('plain'),
-          child: const Text('Unencrypted (.sique.json)'),
+          child: const Text('Plain backup file'),
         ),
         ElevatedButton.icon(
           onPressed: () => Navigator.of(ctx).pop('encrypted'),
           icon: const Icon(Icons.lock_rounded, size: 16),
-          label: const Text('Encrypted (.sique.enc)'),
+          label: const Text('Password-protected (Recommended)'),
           style: ElevatedButton.styleFrom(
             backgroundColor: context.sc.activeBlue,
             foregroundColor: context.sc.buttonText,
@@ -37,7 +37,8 @@ Future<String?> showBackupFormatDialog(BuildContext context) {
   );
 }
 
-/// Prompts the user for a backup encryption/decryption passphrase.
+/// Prompts the user for a backup encryption/decryption passphrase with
+/// show/hide visibility toggles, whitespace checks, and an unrecoverable warning.
 Future<String?> showBackupPassphraseDialog(
   BuildContext context, {
   required String title,
@@ -47,6 +48,8 @@ Future<String?> showBackupPassphraseDialog(
   final passCtrl = TextEditingController();
   final confirmCtrl = TextEditingController();
   String? errorMsg;
+  var obscurePrimary = true;
+  var obscureConfirm = true;
 
   try {
     return await showSiqueDialog<String>(
@@ -59,29 +62,76 @@ Future<String?> showBackupPassphraseDialog(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
                   key: const Key('backup_passphrase_input'),
                   controller: passCtrl,
-                  obscureText: true,
+                  obscureText: obscurePrimary,
                   autofocus: true,
                   inputFormatters: [LengthLimitingTextInputFormatter(128)],
                   style: TextStyle(color: context.sc.textPrimary),
                   decoration: InputDecoration(
                     labelText: hint,
                     labelStyle: TextStyle(color: context.sc.textSecondary),
+                    suffixIcon: IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      tooltip: obscurePrimary
+                          ? 'Show passphrase'
+                          : 'Hide passphrase',
+                      icon: Icon(
+                        obscurePrimary
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        color: context.sc.textSecondary,
+                      ),
+                      onPressed: () => setDialogState(
+                        () => obscurePrimary = !obscurePrimary,
+                      ),
+                    ),
                   ),
                 ),
                 if (confirmPassword) ...[
                   const SizedBox(height: 10),
                   TextField(
+                    key: const Key('backup_passphrase_confirm_input'),
                     controller: confirmCtrl,
-                    obscureText: true,
+                    obscureText: obscureConfirm,
                     inputFormatters: [LengthLimitingTextInputFormatter(128)],
                     style: TextStyle(color: context.sc.textPrimary),
                     decoration: InputDecoration(
                       labelText: 'Confirm passphrase',
                       labelStyle: TextStyle(color: context.sc.textSecondary),
+                      suffixIcon: IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        tooltip: obscureConfirm
+                            ? 'Show confirm passphrase'
+                            : 'Hide confirm passphrase',
+                        icon: Icon(
+                          obscureConfirm
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: context.sc.textSecondary,
+                        ),
+                        onPressed: () => setDialogState(
+                          () => obscureConfirm = !obscureConfirm,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Save this passphrase somewhere safe. If forgotten, your backup cannot be recovered.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.sc.textSecondary,
+                      height: 1.35,
                     ),
                   ),
                 ],
@@ -106,6 +156,13 @@ Future<String?> showBackupPassphraseDialog(
                 if (!confirmPassword && p.trim().isEmpty) {
                   setDialogState(
                     () => errorMsg = 'Enter your backup passphrase.',
+                  );
+                  return;
+                }
+                if (confirmPassword && p != p.trim()) {
+                  setDialogState(
+                    () => errorMsg =
+                        'Remove spaces at the start or end of your passphrase.',
                   );
                   return;
                 }
@@ -138,7 +195,78 @@ Future<String?> showBackupPassphraseDialog(
   }
 }
 
-/// Modal dialog allowing file picker selection or raw JSON/encrypted paste restore.
+/// Pre-restore confirmation summarizing the backup's contents and warning that
+/// current profile, settings, and matching-day water logs will be replaced.
+Future<bool?> showBackupRestoreConfirmDialog(
+  BuildContext context, {
+  required int foodLogsCount,
+  required int weightLogsCount,
+  required int recipesCount,
+  required int measurementsCount,
+}) {
+  return showSiqueDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: context.sc.cardSurface,
+      title: Text(
+        'Restore this backup?',
+        style: TextStyle(color: context.sc.textPrimary),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Found in backup:',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: context.sc.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '• $foodLogsCount food logs\n'
+            '• $weightLogsCount weigh-ins\n'
+            '• $recipesCount recipes\n'
+            '• $measurementsCount body measurements',
+            style: TextStyle(
+              fontSize: 13,
+              color: context.sc.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Restoring will replace your current profile, settings, and matching-day water logs on this device and sync to your cloud account.',
+            style: TextStyle(
+              fontSize: 13,
+              color: context.sc.textSecondary,
+              height: 1.38,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          key: const Key('restore_backup_final_confirm_btn'),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: context.sc.activeBlue,
+            foregroundColor: context.sc.buttonText,
+          ),
+          child: const Text('Restore Now'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Modal dialog allowing file picker selection or advanced backup text paste.
 void showBackupRestoreDialog(
   BuildContext context, {
   required VoidCallback onPickFile,
@@ -174,7 +302,7 @@ void showBackupRestoreDialog(
               ElevatedButton.icon(
                 key: const Key('choose_backup_file_btn'),
                 icon: const Icon(Icons.file_open_rounded, size: 18),
-                label: const Text('Choose .sique.enc or .json File'),
+                label: const Text('Choose Backup File'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: context.sc.activeBlue,
                   foregroundColor: context.sc.buttonText,
@@ -188,44 +316,42 @@ void showBackupRestoreDialog(
                   onPickFile();
                 },
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: Divider(color: context.sc.cardBorder)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      'OR PASTE JSON',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: context.sc.textMuted,
-                      ),
+              const SizedBox(height: 12),
+              Theme(
+                data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(top: 8),
+                  title: Text(
+                    'Advanced: Paste backup text',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: context.sc.textSecondary,
                     ),
                   ),
-                  Expanded(child: Divider(color: context.sc.cardBorder)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('restore_backup_json_input'),
-                controller: controller,
-                maxLines: 5,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontFamily: 'monospace',
-                  color: context.sc.textPrimary,
-                ),
-                decoration: InputDecoration(
-                  hintText:
-                      '{\n  "app": "Sique",\n  "schemaVersion": 8,\n  ...\n}',
-                  hintStyle: TextStyle(color: context.sc.textMuted),
-                  filled: true,
-                  fillColor: context.sc.cardElevated,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.sc.cardBorder),
-                  ),
+                  children: [
+                    TextField(
+                      key: const Key('restore_backup_json_input'),
+                      controller: controller,
+                      maxLines: 5,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                        color: context.sc.textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Paste backup text here',
+                        hintStyle: TextStyle(color: context.sc.textMuted),
+                        filled: true,
+                        fillColor: context.sc.cardElevated,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: context.sc.cardBorder),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -254,21 +380,18 @@ void showBackupRestoreDialog(
         ),
       ],
     ),
-  ).whenComplete(controller.dispose);
+  );
 }
 
-/// Shows a truncated scrollable preview of exported JSON or CSV content.
+/// Modal dialog showing a truncated monospace preview of exported JSON/CSV data.
 void showExportPreviewDialog(
   BuildContext context, {
   required String title,
   required String content,
-  int maxPreviewChars = 40 * 1024,
 }) {
-  final isTruncated = content.length > maxPreviewChars;
-  final displayContent = isTruncated
-      ? '${content.substring(0, maxPreviewChars)}\n\n--- [Preview truncated for performance. Full content: ${content.length} characters] ---'
-      : (content.isEmpty ? 'No entries found.' : content);
-
+  final preview = content.length > 2000
+      ? '${content.substring(0, 2000)}\n... (truncated for preview)'
+      : content;
   showSiqueDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -276,11 +399,14 @@ void showExportPreviewDialog(
       title: Text(title, style: TextStyle(color: context.sc.textPrimary)),
       content: SizedBox(
         width: double.maxFinite,
-        height: 320,
         child: SingleChildScrollView(
           child: Text(
-            displayContent,
-            style: TextStyle(fontSize: 12, color: context.sc.textSecondary),
+            preview,
+            style: TextStyle(
+              fontSize: 12,
+              fontFamily: 'monospace',
+              color: context.sc.textSecondary,
+            ),
           ),
         ),
       ),

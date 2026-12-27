@@ -60,83 +60,163 @@ class FirestoreUserHydrator {
     if (snapshot.isEmpty) return;
     final dbUid = userId ?? db.currentUserId;
 
+    final pendingDeletes = db.getPendingSyncDeleteMap(userId: dbUid);
+    final dirtyDays = db.getDirtyDays(userId: dbUid);
+
     db.rawDb.execute('BEGIN TRANSACTION;');
     try {
       final remappedFoodIds = _hydrateCustomFoods(
         db,
         snapshot.customFoods,
         userId: dbUid,
+        deletedCustomFoodIds: pendingDeletes['custom_food'] ?? const {},
       );
       _hydrateRootData(db, snapshot.rootData, dbUid);
-      _hydrateDailyLogs(db, snapshot.dailyLogs, remappedFoodIds, dbUid);
+      _hydrateDailyLogs(
+        db,
+        snapshot.dailyLogs,
+        remappedFoodIds,
+        dbUid,
+        dirtyDays: dirtyDays,
+      );
 
+      final deletedWeights = pendingDeletes['weight_log'] ?? const {};
       for (final m in snapshot.weightLogs) {
         if (m['date'] is String) {
-          final w = BackupCodec.weightFromMap(m);
-          final dateStr = BackupCodec.formatLocalDate(w.date);
-          db.weightDao.insertWeightLog(
-            dateStr,
-            w.weightKg,
-            w.note,
-            userId: dbUid,
-            source: w.source,
-          );
+          try {
+            final w = BackupCodec.weightFromMap(m);
+            final dateStr = BackupCodec.formatLocalDate(w.date);
+            if (deletedWeights.contains(dateStr)) continue;
+            db.weightDao.insertWeightLog(
+              dateStr,
+              w.weightKg,
+              w.note,
+              userId: dbUid,
+              source: w.source,
+            );
+          } catch (e, st) {
+            developer.log(
+              'Skipping malformed cloud weight_log doc',
+              name: 'FirestoreUserHydrator',
+              error: e,
+              stackTrace: st,
+            );
+          }
         }
       }
 
+      final deletedBody = pendingDeletes['body_measurement'] ?? const {};
       for (final m in snapshot.bodyMeasurements) {
         if (m['id'] is String && m['date'] is String) {
-          db.bodyMeasurementsDao.upsertMeasurement(
-            BackupCodec.bodyMeasurementFromMap(m),
-            userId: dbUid,
-          );
+          if (deletedBody.contains(m['id'] as String)) continue;
+          try {
+            db.bodyMeasurementsDao.upsertMeasurement(
+              BackupCodec.bodyMeasurementFromMap(m),
+              userId: dbUid,
+            );
+          } catch (e, st) {
+            developer.log(
+              'Skipping malformed cloud body_measurement doc',
+              name: 'FirestoreUserHydrator',
+              error: e,
+              stackTrace: st,
+            );
+          }
         }
       }
 
+      final deletedCheckIns = pendingDeletes['check_in'] ?? const {};
       for (final m in snapshot.checkIns) {
         if (m['id'] is String) {
-          db.insertCoachingCheckIn(CoachingCheckIn.fromJson(m), userId: dbUid);
+          if (deletedCheckIns.contains(m['id'] as String)) continue;
+          try {
+            db.insertCoachingCheckIn(
+              CoachingCheckIn.fromJson(m),
+              userId: dbUid,
+            );
+          } catch (e, st) {
+            developer.log(
+              'Skipping malformed cloud check_in doc',
+              name: 'FirestoreUserHydrator',
+              error: e,
+              stackTrace: st,
+            );
+          }
         }
       }
 
+      final deletedChallenges = pendingDeletes['weekly_challenge'] ?? const {};
       for (final m in snapshot.weeklyChallenges) {
         if (m['id'] is String) {
-          db.challengesDao.upsertChallenge(
-            BackupCodec.challengeFromMap(m),
-            userId: dbUid,
-          );
+          if (deletedChallenges.contains(m['id'] as String)) continue;
+          try {
+            db.challengesDao.upsertChallenge(
+              BackupCodec.challengeFromMap(m),
+              userId: dbUid,
+            );
+          } catch (e, st) {
+            developer.log(
+              'Skipping malformed cloud weekly_challenge doc',
+              name: 'FirestoreUserHydrator',
+              error: e,
+              stackTrace: st,
+            );
+          }
         }
       }
 
+      final deletedRecipes = pendingDeletes['custom_recipe'] ?? const {};
       for (final m in snapshot.customRecipes) {
         if (m['id'] is String && m['name'] is String) {
-          final recipe = BackupCodec.recipeFromMap(m);
-          final remappedIngredients = recipe.ingredients
-              .map(
-                (ing) => ing.copyWith(
-                  foodId: remappedFoodIds[ing.foodId] ?? ing.foodId,
-                ),
-              )
-              .toList(growable: false);
-          db.recipesDao.upsertRecipe(
-            recipe.copyWith(ingredients: remappedIngredients),
-            userId: dbUid,
-            manageTransaction: false,
-          );
+          if (deletedRecipes.contains(m['id'] as String)) continue;
+          try {
+            final recipe = BackupCodec.recipeFromMap(m);
+            final remappedIngredients = recipe.ingredients
+                .map(
+                  (ing) => ing.copyWith(
+                    foodId: remappedFoodIds[ing.foodId] ?? ing.foodId,
+                  ),
+                )
+                .toList(growable: false);
+            db.recipesDao.upsertRecipe(
+              recipe.copyWith(ingredients: remappedIngredients),
+              userId: dbUid,
+              manageTransaction: false,
+            );
+          } catch (e, st) {
+            developer.log(
+              'Skipping malformed cloud custom_recipe doc',
+              name: 'FirestoreUserHydrator',
+              error: e,
+              stackTrace: st,
+            );
+          }
         }
       }
 
+      final deletedRepeatItems = pendingDeletes['repeat_item'] ?? const {};
       for (final m in snapshot.repeatItems) {
         if (m['id'] is String && m['food_name'] is String) {
-          final item = BackupCodec.repeatItemFromMap(m);
-          final mappedFoodId = remappedFoodIds[item.foodId];
-          db.diaryToolsDao.upsertRepeatItem(
-            mappedFoodId != null ? item.copyWith(foodId: mappedFoodId) : item,
-            userId: dbUid,
-          );
+          if (deletedRepeatItems.contains(m['id'] as String)) continue;
+          try {
+            final item = BackupCodec.repeatItemFromMap(m);
+            final mappedFoodId = remappedFoodIds[item.foodId];
+            db.diaryToolsDao.upsertRepeatItem(
+              mappedFoodId != null ? item.copyWith(foodId: mappedFoodId) : item,
+              userId: dbUid,
+            );
+          } catch (e, st) {
+            developer.log(
+              'Skipping malformed cloud repeat_item doc',
+              name: 'FirestoreUserHydrator',
+              error: e,
+              stackTrace: st,
+            );
+          }
         }
       }
 
+      final deletedMicroGoals = pendingDeletes['micro_goal'] ?? const {};
       for (final m in snapshot.microGoals) {
         final nid = (m['nutrientId'] as num?)?.toInt();
         final target = (m['target'] as num?)?.toDouble();
@@ -146,6 +226,7 @@ class FirestoreUserHydrator {
             target.isFinite &&
             target > 0 &&
             target <= 100000) {
+          if (deletedMicroGoals.contains('$nid')) continue;
           db.diaryToolsDao.setCustomMicroGoal(nid, target, userId: dbUid);
         }
       }
@@ -170,6 +251,7 @@ class FirestoreUserHydrator {
     AppDatabase db,
     List<Map<String, dynamic>> rawFoods, {
     required String userId,
+    Set<String> deletedCustomFoodIds = const {},
   }) {
     const minSafeCustomId = -1000000000;
     // Scan ALL negative food IDs globally (foods.id is a shared PRIMARY KEY
@@ -198,12 +280,28 @@ class FirestoreUserHydrator {
     final parsedFoods = <FoodItem>[];
     for (final m in rawFoods) {
       if (m['id'] is num) {
-        final cf = BackupCodec.foodFromMap(m);
-        parsedFoods.add(cf);
-        if (cf.id < 0 &&
-            cf.id >= minSafeCustomId &&
-            cf.id <= nextSafeNegativeId) {
-          nextSafeNegativeId = cf.id - 1;
+        try {
+          final cf = BackupCodec.foodFromMap(m);
+          final candidateDocId = cf.uuid.isNotEmpty
+              ? cf.uuid.replaceAll('/', '_')
+              : 'custom_${cf.id.abs()}';
+          if (deletedCustomFoodIds.contains(candidateDocId) ||
+              deletedCustomFoodIds.contains('${cf.id}')) {
+            continue;
+          }
+          parsedFoods.add(cf);
+          if (cf.id < 0 &&
+              cf.id >= minSafeCustomId &&
+              cf.id <= nextSafeNegativeId) {
+            nextSafeNegativeId = cf.id - 1;
+          }
+        } catch (e, st) {
+          developer.log(
+            'Skipping malformed cloud custom_food doc',
+            name: 'FirestoreUserHydrator',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
     }
@@ -272,17 +370,37 @@ class FirestoreUserHydrator {
     if (rootData == null) return;
     final rawProfile = rootData['profile'];
     if (rawProfile is Map<String, dynamic>) {
-      db.profileDao.saveUserProfile(
-        BackupCodec.profileFromMap(rawProfile),
-        userId: dbUid,
-      );
+      try {
+        db.profileDao.saveUserProfile(
+          BackupCodec.profileFromMap(rawProfile),
+          userId: dbUid,
+        );
+      } catch (e, st) {
+        developer.log(
+          'Skipping malformed cloud profile payload',
+          name: 'FirestoreUserHydrator',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
 
     final rawSettings = rootData['settings'];
     if (rawSettings is Map) {
+      final dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
       rawSettings.forEach((k, v) {
-        if (k is String &&
-            v is String &&
+        if (k is! String || v is! String) return;
+        if (k.startsWith('day_note:')) {
+          final dateKey = k.substring('day_note:'.length).trim();
+          if (dateRe.hasMatch(dateKey) && v.trim().isNotEmpty) {
+            final safeNote = v.trim().length > 4000
+                ? v.trim().substring(0, 4000)
+                : v.trim();
+            db.diaryToolsDao.saveDayNote(dateKey, safeNote, userId: dbUid);
+          }
+          return;
+        }
+        if (v.length <= BackupCodec.maxSettingValueLength &&
             BackupExportRepository.isRestorableSettingKey(k)) {
           db.settingsDao.setSetting(k, v, userId: dbUid);
         }
@@ -300,10 +418,19 @@ class FirestoreUserHydrator {
 
     final rawProgram = rootData['activeProgram'];
     if (rawProgram is Map<String, dynamic>) {
-      db.saveCoachingProgram(
-        WeeklyMacroProgram.fromJson(rawProgram),
-        userId: dbUid,
-      );
+      try {
+        db.saveCoachingProgram(
+          WeeklyMacroProgram.fromJson(rawProgram),
+          userId: dbUid,
+        );
+      } catch (e, st) {
+        developer.log(
+          'Skipping malformed cloud activeProgram payload',
+          name: 'FirestoreUserHydrator',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
   }
 
@@ -311,8 +438,9 @@ class FirestoreUserHydrator {
     AppDatabase db,
     List<Map<String, dynamic>> dailyLogs,
     Map<int, int> remappedFoodIds,
-    String dbUid,
-  ) {
+    String dbUid, {
+    Set<String> dirtyDays = const {},
+  }) {
     final stepEntries = <({String date, int steps, String stepSource})>[];
     final workouts = <WorkoutSession>[];
 
@@ -340,7 +468,18 @@ class FirestoreUserHydrator {
         };
         for (final item in rawFoodLogs) {
           if (item is Map<String, dynamic>) {
-            final entry = BackupCodec.foodLogFromMap(item);
+            final FoodLogEntry entry;
+            try {
+              entry = BackupCodec.foodLogFromMap(item);
+            } catch (e, st) {
+              developer.log(
+                'Skipping malformed cloud food_log entry for $dateStr',
+                name: 'FirestoreUserHydrator',
+                error: e,
+                stackTrace: st,
+              );
+              continue;
+            }
             final remapped = remappedFoodIds[entry.foodId];
             final effectiveEntry = remapped != null
                 ? entry.copyWith(foodId: remapped)
@@ -441,7 +580,7 @@ class FirestoreUserHydrator {
       }
 
       final dayComplete = bucket['dayComplete'];
-      if (dayComplete is bool) {
+      if (dayComplete is bool && !dirtyDays.contains(dateStr)) {
         db.expenditureDao.setDayComplete(dateStr, dayComplete, userId: dbUid);
       }
 
@@ -465,10 +604,19 @@ class FirestoreUserHydrator {
       if (rawFasts is List) {
         for (final item in rawFasts) {
           if (item is Map<String, dynamic> && item['id'] is String) {
-            db.fastingDao.upsertFastingSession(
-              BackupCodec.fastingSessionFromMap(item),
-              userId: dbUid,
-            );
+            try {
+              db.fastingDao.upsertFastingSession(
+                BackupCodec.fastingSessionFromMap(item),
+                userId: dbUid,
+              );
+            } catch (e, st) {
+              developer.log(
+                'Skipping malformed cloud fasting session for $dateStr',
+                name: 'FirestoreUserHydrator',
+                error: e,
+                stackTrace: st,
+              );
+            }
           }
         }
       }
@@ -477,7 +625,16 @@ class FirestoreUserHydrator {
       if (rawWorkouts is List) {
         for (final item in rawWorkouts) {
           if (item is Map<String, dynamic>) {
-            workouts.add(WorkoutSession.fromMap(item));
+            try {
+              workouts.add(WorkoutSession.fromMap(item));
+            } catch (e, st) {
+              developer.log(
+                'Skipping malformed cloud workout entry for $dateStr',
+                name: 'FirestoreUserHydrator',
+                error: e,
+                stackTrace: st,
+              );
+            }
           }
         }
       }

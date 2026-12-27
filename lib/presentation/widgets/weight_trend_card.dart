@@ -236,7 +236,7 @@ class _WeightTrendCardState extends State<WeightTrendCard> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      hasWeight ? unit : '$unit · Log',
+                      unit,
                       style: AppTypography.bodySmall.copyWith(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -261,10 +261,10 @@ class _WeightTrendCardState extends State<WeightTrendCard> {
                   height: 28,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'No entries yet',
+                    'Tap to log',
                     style: AppTypography.bodySmall.copyWith(
-                      fontSize: 11,
-                      color: sc.textMuted,
+                      fontSize: 12,
+                      color: sc.textSecondary,
                     ),
                   ),
                 ),
@@ -476,7 +476,7 @@ class _WeightTrendCardState extends State<WeightTrendCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.numericCaption.copyWith(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: sc.textMuted,
                       ),
                     ),
@@ -502,7 +502,7 @@ class _WeightTrendCardState extends State<WeightTrendCard> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.numericCaption.copyWith(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: sc.textSecondary,
                         ),
                       ),

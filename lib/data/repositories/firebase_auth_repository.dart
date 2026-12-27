@@ -331,10 +331,9 @@ class FirebaseAuthRepository implements AuthRepository {
 
     if (fbUser != null) {
       await _ensureInitialized();
-      final lightweight = _googleSignIn.attemptLightweightAuthentication();
-      final googleUser =
-          (lightweight != null ? await lightweight : null) ??
-          await _googleSignIn.authenticate();
+      // Always require interactive re-authentication before permanent account
+      // and cloud data deletion; never allow silent lightweight auth.
+      final googleUser = await _googleSignIn.authenticate();
       final expectedEmail = fbUser.email?.trim().toLowerCase();
       final selectedEmail = googleUser.email.trim().toLowerCase();
       if (expectedEmail != null &&

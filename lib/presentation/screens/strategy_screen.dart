@@ -460,7 +460,7 @@ class StrategyScreen extends ConsumerWidget {
                     Text(
                       'DIET BREAK WEEK',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: sc.textSecondary,
                         letterSpacing: 0.8,
@@ -498,7 +498,7 @@ class StrategyScreen extends ConsumerWidget {
           Text(
             'REVERSE DIET PACING',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: sc.textSecondary,
               letterSpacing: 0.8,
@@ -519,7 +519,7 @@ class StrategyScreen extends ConsumerWidget {
                   label: Text(
                     opt.$2,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: profile.reverseDietPacing == opt.$1
                           ? sc.textPrimary
                           : sc.textSecondary,

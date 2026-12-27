@@ -172,6 +172,8 @@ class AppDatabase {
       'day_notes',
       'micro_goals',
       'daily_biometrics',
+      'pending_sync_deletes',
+      'pending_dirty_days',
     ];
 
     final db = _db;
@@ -256,6 +258,11 @@ class AppDatabase {
         }
       } finally {
         copySettingStmt.close();
+      }
+      if (defaultSettings.isNotEmpty) {
+        db.execute(
+          "DELETE FROM app_settings WHERE key LIKE 'default_user:%' AND key NOT LIKE '%seed%' AND key NOT LIKE '%catalog%';",
+        );
       }
       db.execute('COMMIT;');
       return true;
@@ -998,6 +1005,131 @@ class AppDatabase {
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'foods' LIMIT 1;",
       )
       .isNotEmpty;
+
+  // --- Offline sync tombstones & dirty day flags (v11) ---
+
+  /// Records a pending remote delete so pull-before-push hydration does not
+  /// resurrect an offline-deleted record.
+  void recordPendingSyncDelete({
+    required String entityType,
+    required String entityId,
+    String? userId,
+  }) {
+    if (entityType.isEmpty || entityId.isEmpty) return;
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare('''
+      INSERT OR REPLACE INTO pending_sync_deletes (user_id, entity_type, entity_id, deleted_at)
+      VALUES (?, ?, ?, ?);
+    ''');
+    try {
+      stmt.execute([
+        uid,
+        entityType,
+        entityId,
+        DateTime.now().toUtc().toIso8601String(),
+      ]);
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Clears a matching pending delete tombstone after remote deletion succeeds
+  /// or when the record is re-created locally with the same deterministic ID.
+  void clearPendingSyncDelete({
+    required String entityType,
+    required String entityId,
+    String? userId,
+  }) {
+    if (entityType.isEmpty || entityId.isEmpty) return;
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare(
+      'DELETE FROM pending_sync_deletes WHERE user_id = ? AND entity_type = ? AND entity_id = ?;',
+    );
+    try {
+      stmt.execute([uid, entityType, entityId]);
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Returns all queued remote deletes for [userId].
+  List<({String entityType, String entityId, String deletedAt})>
+  getPendingSyncDeletes({String? userId}) {
+    final uid = userId ?? _currentUserId;
+    final rows = _db.select(
+      'SELECT entity_type, entity_id, deleted_at FROM pending_sync_deletes WHERE user_id = ? ORDER BY deleted_at ASC;',
+      [uid],
+    );
+    return [
+      for (final row in rows)
+        (
+          entityType: row['entity_type'] as String,
+          entityId: row['entity_id'] as String,
+          deletedAt: row['deleted_at'] as String,
+        ),
+    ];
+  }
+
+  /// Returns pending delete entity IDs grouped by `entity_type` for fast lookup.
+  Map<String, Set<String>> getPendingSyncDeleteMap({String? userId}) {
+    final result = <String, Set<String>>{};
+    for (final row in getPendingSyncDeletes(userId: userId)) {
+      result.putIfAbsent(row.entityType, () => <String>{}).add(row.entityId);
+    }
+    return result;
+  }
+
+  /// Marks a day as having local `day_completions` changes not yet pushed to cloud.
+  void markDayDirty(String dateStr, {String? userId}) {
+    if (dateStr.isEmpty) return;
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare('''
+      INSERT OR REPLACE INTO pending_dirty_days (user_id, date, updated_at)
+      VALUES (?, ?, ?);
+    ''');
+    try {
+      stmt.execute([uid, dateStr, DateTime.now().toUtc().toIso8601String()]);
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Clears a dirty-day flag after a successful cloud upload.
+  void clearDirtyDay(String dateStr, {String? userId}) {
+    if (dateStr.isEmpty) return;
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare(
+      'DELETE FROM pending_dirty_days WHERE user_id = ? AND date = ?;',
+    );
+    try {
+      stmt.execute([uid, dateStr]);
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Clears all dirty-day flags for [userId] after a full local-to-cloud push.
+  void clearAllDirtyDays({String? userId}) {
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare(
+      'DELETE FROM pending_dirty_days WHERE user_id = ?;',
+    );
+    try {
+      stmt.execute([uid]);
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Returns all dates with unpushed local `day_completions` changes.
+  Set<String> getDirtyDays({String? userId}) {
+    final uid = userId ?? _currentUserId;
+    final rows = _db.select(
+      'SELECT date FROM pending_dirty_days WHERE user_id = ?;',
+      [uid],
+    );
+    return {for (final row in rows) row['date'] as String};
+  }
 
   /// Loads rolling 36-biomarker intake and RDA coverage for [windowDays].
   ({double coveragePct, List<BiomarkerSummary> items}) loadNutrientWindow({

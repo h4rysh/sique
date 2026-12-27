@@ -372,32 +372,33 @@ class HealthSyncNotifier extends Notifier<HealthSyncState> {
         if (_db.getSetting('hc_write_nutrition', 'false') == 'true') {
           final todayStr = DateFormat('yyyy-MM-dd').format(now);
           final todayLogs = _db.getFoodLogsForDate(todayStr);
-          if (todayLogs.isNotEmpty) {
-            final kcal = todayLogs.fold(0.0, (s, e) => s + e.calories);
-            final p = todayLogs.fold(0.0, (s, e) => s + e.protein);
-            final c = todayLogs.fold(0.0, (s, e) => s + e.carbs);
-            final f = todayLogs.fold(0.0, (s, e) => s + e.fat);
-            final fib = todayLogs.fold(0.0, (s, e) => s + e.fiber);
-            final sig =
-                '$todayStr:${kcal.toStringAsFixed(1)}:${p.toStringAsFixed(1)}:${c.toStringAsFixed(1)}:${f.toStringAsFixed(1)}:${fib.toStringAsFixed(1)}';
-            if (_db.getSetting('hc_last_written_nutrition', '') != sig) {
-              final dayStart = DateTime(now.year, now.month, now.day);
-              final minEndTime = dayStart.add(const Duration(minutes: 1));
-              final endTime = now.isAfter(minEndTime) ? now : minEndTime;
-              final wrote = await adapter.writeNutritionSummary(
-                startTime: dayStart,
-                endTime: endTime,
-                mealName: 'Sique Daily Intake',
-                calories: kcal,
-                protein: p,
-                carbs: c,
-                fat: f,
-                fiber: fib,
-              );
-              if (!ref.mounted) return false;
-              if (wrote) {
-                _db.setSetting('hc_last_written_nutrition', sig);
-              }
+          final kcal = todayLogs.fold(0.0, (s, e) => s + e.calories);
+          final p = todayLogs.fold(0.0, (s, e) => s + e.protein);
+          final c = todayLogs.fold(0.0, (s, e) => s + e.carbs);
+          final f = todayLogs.fold(0.0, (s, e) => s + e.fat);
+          final fib = todayLogs.fold(0.0, (s, e) => s + e.fiber);
+          final sig = todayLogs.isEmpty
+              ? '$todayStr:empty'
+              : '$todayStr:${kcal.toStringAsFixed(1)}:${p.toStringAsFixed(1)}:${c.toStringAsFixed(1)}:${f.toStringAsFixed(1)}:${fib.toStringAsFixed(1)}';
+          final lastSig = _db.getSetting('hc_last_written_nutrition', '');
+          if (lastSig != sig &&
+              (todayLogs.isNotEmpty || lastSig.startsWith('$todayStr:'))) {
+            final dayStart = DateTime(now.year, now.month, now.day);
+            final minEndTime = dayStart.add(const Duration(minutes: 1));
+            final endTime = now.isAfter(minEndTime) ? now : minEndTime;
+            final wrote = await adapter.writeNutritionSummary(
+              startTime: dayStart,
+              endTime: endTime,
+              mealName: 'Sique Daily Intake',
+              calories: kcal,
+              protein: p,
+              carbs: c,
+              fat: f,
+              fiber: fib,
+            );
+            if (!ref.mounted) return false;
+            if (wrote) {
+              _db.setSetting('hc_last_written_nutrition', sig);
             }
           }
         }

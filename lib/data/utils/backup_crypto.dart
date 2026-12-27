@@ -130,6 +130,19 @@ class BackupCrypto {
     required String envelopeJson,
     required String password,
   }) async {
+    final result = await decryptBackupWithVersion(
+      envelopeJson: envelopeJson,
+      password: password,
+    );
+    return result.plaintext;
+  }
+
+  /// Decrypts an `.sique.enc` JSON [envelopeJson] and returns both the decoded
+  /// plaintext and the envelope `version` so callers can warn on legacy v1 files.
+  static Future<({String plaintext, int version})> decryptBackupWithVersion({
+    required String envelopeJson,
+    required String password,
+  }) async {
     final normalizedPassword = password.trim();
     if (normalizedPassword.isEmpty) {
       throw const BackupCryptoException('Passphrase cannot be empty.');
@@ -141,7 +154,7 @@ class BackupCrypto {
     }
 
     try {
-      final clearBytes = await Isolate.run(() async {
+      final result = await Isolate.run(() async {
         final Map<String, dynamic> envelope;
         try {
           final decoded = jsonDecode(envelopeJson.trim());
@@ -221,13 +234,14 @@ class BackupCrypto {
                 nonceB64: nonceB64,
               )
             : const <int>[];
-        return cipher.decrypt(
+        final bytes = await cipher.decrypt(
           SecretBox(cipherText, nonce: nonce, mac: Mac(macBytes)),
           secretKey: derivedKey,
           aad: aad,
         );
+        return (bytes: bytes, version: version!);
       });
-      return utf8.decode(clearBytes);
+      return (plaintext: utf8.decode(result.bytes), version: result.version);
     } on SecretBoxAuthenticationError {
       throw const BackupCryptoException(
         'Incorrect passphrase or tampered backup file.',

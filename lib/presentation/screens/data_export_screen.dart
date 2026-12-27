@@ -13,7 +13,7 @@ import 'package:sique/data/utils/backup_crypto.dart';
 import 'package:sique/domain/constants/app_metadata.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
-import 'package:sique/presentation/providers/recipes_providers.dart';
+import 'package:sique/presentation/providers/user_provider_invalidation.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/data_export_dialogs.dart';
 import 'package:sique/presentation/widgets/export_card_tile.dart';
@@ -269,6 +269,7 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
         );
       }
       var jsonContent = rawContent;
+      var restoredLegacyV1 = false;
       final isEncrypted = await BackupCrypto.isEncryptedEnvelopeAsync(
         rawContent,
       );
@@ -276,19 +277,31 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
       if (isEncrypted) {
         final password = await showBackupPassphraseDialog(
           context,
-          title: 'Decrypt Backup (.sique.enc)',
+          title: 'Unlock Password-Protected Backup',
           hint: 'Enter backup passphrase',
         );
         if (password == null || !mounted) return;
-        jsonContent = await BackupCrypto.decryptBackup(
+        final decrypted = await BackupCrypto.decryptBackupWithVersion(
           envelopeJson: rawContent,
           password: password,
         );
+        jsonContent = decrypted.plaintext;
+        restoredLegacyV1 =
+            decrypted.version < BackupCrypto.currentEnvelopeVersion;
         if (!mounted) return;
       }
 
       final decoded = await BackupCodec.decodeAndValidateAsync(jsonContent);
       if (!mounted) return;
+      final confirmed = await showBackupRestoreConfirmDialog(
+        context,
+        foodLogsCount: decoded.foodLogs.length,
+        weightLogsCount: decoded.weightLogs.length,
+        recipesCount: decoded.customRecipes.length,
+        measurementsCount: decoded.bodyMeasurements.length,
+      );
+      if (confirmed != true || !mounted) return;
+
       final db = ref.read(databaseProvider);
       BackupExportRepository.restoreBackupIntoDatabase(
         db,
@@ -301,9 +314,11 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
       ref.read(cloudSyncStateProvider.notifier).syncAll();
 
       _showSnack(
-        'Backup restored: ${decoded.foodLogs.length} foods, ${decoded.weightLogs.length} weights, profile updated.',
-        color: context.sc.success,
-        duration: const Duration(seconds: 5),
+        restoredLegacyV1
+            ? 'Backup restored (${decoded.foodLogs.length} foods, ${decoded.weightLogs.length} weights). Tip: re-export to upgrade to stronger encryption.'
+            : 'Backup restored: ${decoded.foodLogs.length} foods, ${decoded.weightLogs.length} weights, profile updated.',
+        color: restoredLegacyV1 ? null : context.sc.success,
+        duration: Duration(seconds: restoredLegacyV1 ? 8 : 5),
       );
     } catch (e, st) {
       developer.log(
@@ -325,20 +340,8 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
     }
   }
 
-  void _invalidateUserProviders() {
-    ref.read(userDataEpochProvider.notifier).bump();
-    ref.read(foodLogSettingsRevisionProvider.notifier).bump();
-    ref.invalidate(useImperialUnitsProvider);
-    ref.invalidate(userProfileProvider);
-    ref.invalidate(weightLogsProvider);
-    ref.invalidate(dailyFoodLogsProvider);
-    ref.invalidate(dayCompletionsProvider);
-    ref.invalidate(workoutSessionsProvider);
-    ref.invalidate(bodyMeasurementsProvider);
-    ref.invalidate(weeklyChallengesProvider);
-    ref.invalidate(customRecipesProvider);
-    ref.invalidate(healthConnectSyncProvider);
-  }
+  void _invalidateUserProviders() =>
+      invalidateAllUserDataProvidersFromWidget(ref);
 
   Future<void> _pickAndRestoreFile() async {
     const maxEnvelopeChars = BackupCrypto.maxEnvelopeChars;
@@ -435,8 +438,9 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
                   actionKey: const Key('full_backup_card'),
                   icon: Icons.backup_rounded,
                   color: context.sc.calories,
-                  title: 'Full Backup & Recovery (.sique.enc / .json)',
-                  subtitle: 'Encrypted or plaintext snapshot of all app data.',
+                  title: 'Full Backup & Recovery',
+                  subtitle:
+                      'Password-protected or plain snapshot of all your data.',
                   badgeText: 'Full app backup',
                   primaryButtonLabel: 'Export Backup',
                   primaryButtonIcon: Icons.download_rounded,

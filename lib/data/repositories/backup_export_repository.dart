@@ -62,9 +62,6 @@ class BackupExportRepository {
     if (NotificationPreferences.allSettingKeys.contains(normalized)) {
       return true;
     }
-    if (normalized.startsWith('day_note:') && normalized.length <= 32) {
-      return true;
-    }
     return false;
   }
 

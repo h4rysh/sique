@@ -8,7 +8,7 @@ import 'database_schema.dart';
 class DatabaseMigrations {
   const DatabaseMigrations._();
 
-  static const int currentVersion = 10;
+  static const int currentVersion = 11;
   static const int busyTimeoutMs = 5000;
 
   /// Applies necessary schema migrations and performance pragmas to the database.
@@ -51,9 +51,9 @@ class DatabaseMigrations {
       return false;
     }
 
-    // 3. Fresh-install fast-path (avoids running v1..v9 DDL/rebuilds 3x)
+    // 3. Fresh-install fast-path (avoids running v1..v10 DDL/rebuilds 3x)
     if (currentDbVersion == 0) {
-      _runStep(db, currentVersion, _applyFreshV10Schema);
+      _runStep(db, currentVersion, _applyFreshV11Schema);
       return true;
     }
 
@@ -97,6 +97,10 @@ class DatabaseMigrations {
     if (currentDbVersion < 10) {
       _runStep(db, 10, _applyVersion10);
     }
+
+    if (currentDbVersion < 11) {
+      _runStep(db, 11, _applyVersion11);
+    }
     return true;
   }
 
@@ -123,6 +127,8 @@ class DatabaseMigrations {
         _runStep(db, 9, _applyVersion9);
       case 10:
         _runStep(db, 10, _applyVersion10);
+      case 11:
+        _runStep(db, 11, _applyVersion11);
       default:
         throw ArgumentError('Unknown migration target version: $targetVersion');
     }
@@ -168,22 +174,23 @@ class DatabaseMigrations {
     }
   }
 
-  /// Fresh-install schema fast-path creating the complete v10 schema in one transaction.
-  static void _applyFreshV10Schema(CommonDatabase db) {
+  /// Fresh-install schema fast-path creating the complete v11 schema in one transaction.
+  static void _applyFreshV11Schema(CommonDatabase db) {
     for (final statement in DatabaseSchema.allCreateStatements) {
       db.execute(statement);
     }
-    // Match v4 index cleanup so fresh DBs stay identical to incremental v1->v10 DBs.
+    // Match v4 index cleanup so fresh DBs stay identical to incremental v1->v11 DBs.
     db.execute('DROP INDEX IF EXISTS idx_food_logs_date;');
     db.execute('DROP INDEX IF EXISTS idx_weight_logs_date;');
     db.execute('DROP INDEX IF EXISTS idx_day_completions_date;');
     // Seed the 36 nutrient definitions (v6: 1-10, v7: 11-36) and ensure any
-    // v8/v9/v10 columns/indexes exist.
+    // v8/v9/v10/v11 columns/indexes/tables exist.
     _applyVersion6(db);
     _applyVersion7(db);
     _applyVersion8(db);
     _applyVersion9(db);
     _applyVersion10(db);
+    _applyVersion11(db);
   }
 
   static void _applyVersion1(CommonDatabase db) {
@@ -815,6 +822,11 @@ class DatabaseMigrations {
         db.execute('ALTER TABLE water_logs ADD COLUMN deleted_at TEXT;');
       }
     }
+  }
+
+  static void _applyVersion11(CommonDatabase db) {
+    db.execute(DatabaseSchema.createPendingSyncDeletesTable);
+    db.execute(DatabaseSchema.createPendingDirtyDaysTable);
   }
 
   static Set<String> _getTableColumns(CommonDatabase db, String tableName) {

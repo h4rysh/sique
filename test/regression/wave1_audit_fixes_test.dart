@@ -7,15 +7,15 @@ import 'package:sique/domain/models/food_models.dart';
 void main() {
   group('Wave 1 audit regression fixes', () {
     test(
-      'schema migrates to v10 with sync_uuid, updated_at, and deleted_at',
+      'schema migrates to v11 with sync_uuid, updated_at, deleted_at, and v11 sync tables',
       () {
         final db = AppDatabase.inMemory();
         addTearDown(db.close);
 
-        expect(DatabaseMigrations.currentVersion, 10);
+        expect(DatabaseMigrations.currentVersion, 11);
         final version =
             db.rawDb.select('PRAGMA user_version;').first.values.first as int;
-        expect(version, 10);
+        expect(version, 11);
 
         final foodLogCols = db.rawDb
             .select("PRAGMA table_info('food_logs');")

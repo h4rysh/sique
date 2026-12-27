@@ -25,8 +25,18 @@ class DeleteAccountDialog extends ConsumerStatefulWidget {
 }
 
 class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
+  final TextEditingController _confirmController = TextEditingController();
   bool _isLoading = false;
   String? _errorMessage;
+
+  bool get _isConfirmed =>
+      _confirmController.text.trim().toUpperCase() == 'DELETE';
+
+  @override
+  void dispose() {
+    _confirmController.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleDelete() async {
     setState(() {
@@ -102,11 +112,26 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Permanently delete your account (${widget.user.displayName}). All local nutrition, weight, and body measurement data will be permanently wiped. This cannot be undone. Only your personal logs and profile are cleared; the verified Indian food catalog is preserved.',
+                'Permanently delete your account (${widget.user.displayName})? All nutrition, weight, body measurement, and coaching data stored on this device and in your cloud backup will be permanently wiped. This cannot be undone. Only your personal logs and profile are cleared; the verified Indian food catalog is preserved.',
                 style: TextStyle(
                   fontSize: 14,
                   color: context.sc.textSecondary,
                   height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('delete_account_confirm_input'),
+                controller: _confirmController,
+                textCapitalization: TextCapitalization.characters,
+                enabled: !_isLoading,
+                onChanged: (_) => setState(() {}),
+                style: TextStyle(color: context.sc.textPrimary),
+                decoration: InputDecoration(
+                  labelText: 'Type DELETE to confirm',
+                  labelStyle: TextStyle(color: context.sc.textSecondary),
+                  hintText: 'DELETE',
+                  hintStyle: TextStyle(color: context.sc.textMuted),
                 ),
               ),
               if (_errorMessage != null) ...[
@@ -138,7 +163,7 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
         ),
         ElevatedButton(
           key: const Key('delete_account_confirm_btn'),
-          onPressed: _isLoading ? null : _handleDelete,
+          onPressed: (_isLoading || !_isConfirmed) ? null : _handleDelete,
           style: ElevatedButton.styleFrom(
             backgroundColor: context.sc.errorText,
             foregroundColor: context.sc.buttonText,

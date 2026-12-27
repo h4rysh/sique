@@ -42,14 +42,25 @@ abstract class NotificationPlatformClient {
 
 /// Resolves the persisted authenticated tenant ID (when present) before
 /// marking today complete in [db]. Used by the background notification isolate.
+///
+/// No-ops safely if no active profile or completed onboarding exists so a
+/// signed-out/wiped device never writes orphan `default_user` rows.
 @visibleForTesting
-void markNotificationDayComplete(AppDatabase db, {DateTime? now}) {
+bool markNotificationDayComplete(AppDatabase db, {DateTime? now}) {
   final session = db.getAccountSession();
   if (session != null && session.isAuthenticated && session.id.isNotEmpty) {
     db.setUserId(session.id);
   }
+  final hasProfile = db.getUserProfile() != null;
+  final onboardingDone =
+      db.getSetting('onboarding_completed', 'false') == 'true';
+  if (!hasProfile && !onboardingDone) {
+    return false;
+  }
   final todayStr = DateFormat('yyyy-MM-dd').format(now ?? DateTime.now());
   db.setDayComplete(todayStr, true);
+  db.markDayDirty(todayStr, userId: db.currentUserId);
+  return true;
 }
 
 /// Top-level background callback invoked by Android when the user taps a shade
@@ -182,7 +193,8 @@ class FlutterLocalNotificationsClient implements NotificationPlatformClient {
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
 
-  bool get _isSupportedPlatform => !kIsWeb && Platform.isAndroid;
+  bool get _isSupportedPlatform =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   @override
   Future<void> initialize({
@@ -191,8 +203,16 @@ class FlutterLocalNotificationsClient implements NotificationPlatformClient {
     if (!_isSupportedPlatform || _initialized) return;
     await _initTimezone();
     const androidInit = AndroidInitializationSettings('ic_stat_sique');
+    const darwinInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
     await _plugin.initialize(
-      settings: const InitializationSettings(android: androidInit),
+      settings: const InitializationSettings(
+        android: androidInit,
+        iOS: darwinInit,
+      ),
       onDidReceiveNotificationResponse: (response) {
         onResponse(response.payload, response.actionId);
       },
@@ -213,6 +233,18 @@ class FlutterLocalNotificationsClient implements NotificationPlatformClient {
       final granted = await android.requestNotificationsPermission();
       return granted ?? false;
     }
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios != null) {
+      final granted = await ios.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      return granted ?? false;
+    }
     return false;
   }
 
@@ -225,6 +257,14 @@ class FlutterLocalNotificationsClient implements NotificationPlatformClient {
         >();
     if (android != null) {
       return await android.areNotificationsEnabled() ?? false;
+    }
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios != null) {
+      final perms = await ios.checkPermissions();
+      return perms?.isEnabled ?? false;
     }
     return false;
   }
@@ -298,6 +338,9 @@ class LocalNotificationService {
 
   final NotificationPlatformClient _client;
   final void Function(String dateStr)? _onMarkDayCompleteForeground;
+
+  /// Cancels all scheduled notifications (used on sign-out and account deletion).
+  Future<void> cancelAll() => _client.cancelAll();
   final StreamController<SiqueNotificationRoute> _routeController =
       StreamController<SiqueNotificationRoute>.broadcast();
   SiqueNotificationRoute? _pendingRoute;

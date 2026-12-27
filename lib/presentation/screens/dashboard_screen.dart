@@ -738,7 +738,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 child: Text(
                   badgeText,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: badgeColor,
                   ),
@@ -824,7 +824,7 @@ class _StickyMacroDot extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             color: context.sc.textSecondary,
             fontFeatures: const [FontFeature.tabularFigures()],

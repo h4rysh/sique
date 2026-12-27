@@ -642,7 +642,7 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                       Text(
                         'RECENT & FREQUENT (1-TAP)',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: context.sc.textSecondary,
                           letterSpacing: 0.6,
@@ -837,7 +837,7 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                                   Text(
                                     'OTHER VARIATIONS',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: context.sc.textSecondary,
                                       letterSpacing: 0.7,

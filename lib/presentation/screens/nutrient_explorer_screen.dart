@@ -177,22 +177,28 @@ class _NutrientExplorerScreenState
               ),
             ),
             if (isOverUl)
-              Container(
-                margin: const EdgeInsets.only(right: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: context.sc.cardElevated,
-                  borderRadius: AppRadii.smBorderRadius,
-                  border: Border.all(
-                    color: context.sc.warning.withValues(alpha: 0.6),
+              Tooltip(
+                message: 'Above daily safe upper limit',
+                child: Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
                   ),
-                ),
-                child: Text(
-                  'Over UL',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: context.sc.warning,
+                  decoration: BoxDecoration(
+                    color: context.sc.cardElevated,
+                    borderRadius: AppRadii.smBorderRadius,
+                    border: Border.all(
+                      color: context.sc.warning.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Text(
+                    'Above safe limit',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: context.sc.warning,
+                    ),
                   ),
                 ),
               ),

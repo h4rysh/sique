@@ -180,7 +180,20 @@ service cloud.firestore {
         ])
         && (!('onboardingCompleted' in d) || d.onboardingCompleted is bool)
         && (!('settings' in d) || (d.settings is map && d.settings.size() <= 200))
-        && (!('profile' in d) || (d.profile is map && d.profile.size() <= 50))
+        && (!('profile' in d) || (
+          d.profile is map
+          && d.profile.size() <= 50
+          && isValidOptionalString(d.profile, 'name', 120)
+          && isValidOptionalNumber(d.profile, 'age', 13, 120)
+          && (!('isMale' in d.profile) || d.profile.isMale is bool)
+          && isValidOptionalNumber(d.profile, 'heightCm', 80, 260)
+          && isValidOptionalNumber(d.profile, 'currentWeightKg', 20, 350)
+          && isValidOptionalNumber(d.profile, 'targetWeightKg', 20, 350)
+          && isValidOptionalNumber(d.profile, 'calorieFloor', 400, 15000)
+          && isValidOptionalNumber(d.profile, 'baselineExpenditureKcal', 400, 15000)
+          && isValidOptionalString(d.profile, 'dietType', 40)
+          && isValidOptionalString(d.profile, 'goalType', 40)
+        ))
         && (!('activeProgram' in d) || (
           d.activeProgram is map
           && d.activeProgram.size() <= 50
@@ -356,6 +369,13 @@ service cloud.firestore {
         && isValidOptionalString(d, 'description', 1000)
         && isValidOptionalNullableString(d, 'unit', 32)
         && isValidOptionalNullableString(d, 'status', 32)
+        && isValidOptionalString(d, 'target_metric', 100)
+        && (!('week_start_date' in d) || (d.week_start_date is string && isValidDateDoc(d.week_start_date)))
+        && (!('week_end_date' in d) || (d.week_end_date is string && isValidDateDoc(d.week_end_date)))
+        && isValidOptionalNullableTimestampOrString(d, 'completed_at', 64)
+        && isValidOptionalNullableTimestampOrString(d, 'created_at', 64)
+        && isValidOptionalNullableString(d, 'rule_kind', 100)
+        && (!('is_wildcard' in d) || d.is_wildcard == null || d.is_wildcard is bool || (d.is_wildcard is int && d.is_wildcard >= 0 && d.is_wildcard <= 1))
         && isValidOptionalNullableString(d, 'template_id', 128)
         && isValidOptionalNullableStringOrMap(d, 'rule_payload', 4096, 50)
         && isValidOptionalNullableStringOrList(d, 'hint_food_ids', 1024, 50)
@@ -386,6 +406,8 @@ service cloud.firestore {
         && isValidOptionalNullableNumber(d, 'cooked_weight_g', 0, 50000)
         && isValidOptionalNullableString(d, 'prep_instructions', 4000)
         && isValidOptionalNullableString(d, 'source_url', 512)
+        && isValidOptionalNullableTimestampOrString(d, 'created_at', 64)
+        && isValidOptionalNullableTimestampOrString(d, 'updated_at', 64)
         && (!('ingredients' in d) || isValidList(d.ingredients, 200))
         && isValidOptionalUpdatedAt(d);
     }

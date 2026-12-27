@@ -39,7 +39,7 @@ abstract class UserCloudRepository {
     required int? steps,
     required String? stepSource,
     required List<FastingSession> fastingSessions,
-    required List<WorkoutSession> workouts,
+    List<WorkoutSession>? workouts,
   });
 
   Future<void> pushWeightLog({
@@ -216,7 +216,7 @@ class FirestoreUserRepository implements UserCloudRepository {
     required int? steps,
     required String? stepSource,
     required List<FastingSession> fastingSessions,
-    required List<WorkoutSession> workouts,
+    List<WorkoutSession>? workouts,
     Object? updatedAt,
   }) {
     return {
@@ -230,7 +230,7 @@ class FirestoreUserRepository implements UserCloudRepository {
       'fastingSessions': fastingSessions
           .map(BackupCodec.fastingSessionToMap)
           .toList(),
-      'workouts': workouts.map((w) => w.toMap()).toList(),
+      if (workouts != null) 'workouts': workouts.map((w) => w.toMap()).toList(),
       'updatedAt': updatedAt ?? DateTime.now().toUtc().toIso8601String(),
     };
   }
@@ -266,7 +266,7 @@ class FirestoreUserRepository implements UserCloudRepository {
     required int? steps,
     required String? stepSource,
     required List<FastingSession> fastingSessions,
-    required List<WorkoutSession> workouts,
+    List<WorkoutSession>? workouts,
   }) async {
     final fs = _firestore;
     if (fs == null) return;
@@ -848,7 +848,7 @@ class NoopUserCloudRepository implements UserCloudRepository {
     required int? steps,
     required String? stepSource,
     required List<FastingSession> fastingSessions,
-    required List<WorkoutSession> workouts,
+    List<WorkoutSession>? workouts,
   }) async {}
 
   @override

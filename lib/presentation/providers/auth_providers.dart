@@ -15,14 +15,8 @@ import 'package:sique/domain/models/user_account.dart';
 import 'package:sique/domain/repositories/auth_repository.dart';
 import 'package:sique/presentation/providers/cloud_sync_providers.dart';
 import 'package:sique/presentation/providers/core_providers.dart';
-import 'package:sique/presentation/providers/food_log_providers.dart';
-import 'package:sique/presentation/providers/health_sync_providers.dart';
-import 'package:sique/presentation/providers/plate_staging_provider.dart';
-import 'package:sique/presentation/providers/profile_providers.dart';
-import 'package:sique/presentation/providers/recipes_providers.dart';
-import 'package:sique/presentation/providers/strategy_providers.dart';
-import 'package:sique/presentation/providers/weight_providers.dart';
-import 'package:sique/presentation/providers/workout_providers.dart';
+import 'package:sique/presentation/providers/notification_providers.dart';
+import 'package:sique/presentation/providers/user_provider_invalidation.dart';
 
 /// Sealed state hierarchy representing authentication status.
 @immutable
@@ -185,12 +179,16 @@ class AuthNotifier extends Notifier<AuthState> {
             .read(cloudSyncStateProvider.notifier)
             .hydrateForSignIn(currentUser.id);
         if (!ref.mounted) return;
-        if (migratedGuestData) {
-          unawaited(ref.read(cloudSyncStateProvider.notifier).syncNow());
-        }
         unawaited(CrashlyticsTelemetry.bindUser(currentUser.id));
         CrashlyticsTelemetry.logBreadcrumb('auth:session_restored');
         state = AuthAuthenticated(currentUser);
+        if (migratedGuestData) {
+          unawaited(
+            ref
+                .read(cloudSyncStateProvider.notifier)
+                .pushLocalCacheForUser(currentUser.id),
+          );
+        }
       } else if (state.isAuthenticated && _authRepo.isConfigured) {
         ref.read(cloudSyncStateProvider.notifier).resetState();
         unawaited(CrashlyticsTelemetry.bindUser(null));
@@ -226,12 +224,16 @@ class AuthNotifier extends Notifier<AuthState> {
       _db.setUserId(user.id);
       await ref.read(cloudSyncStateProvider.notifier).hydrateForSignIn(user.id);
       if (!ref.mounted) return true;
-      if (migratedGuestData) {
-        unawaited(ref.read(cloudSyncStateProvider.notifier).syncNow());
-      }
       unawaited(CrashlyticsTelemetry.bindUser(user.id));
       CrashlyticsTelemetry.logBreadcrumb('auth:sign_in_ok');
       state = AuthAuthenticated(user);
+      if (migratedGuestData) {
+        unawaited(
+          ref
+              .read(cloudSyncStateProvider.notifier)
+              .pushLocalCacheForUser(user.id),
+        );
+      }
       return true;
     } catch (e) {
       if (!ref.mounted) return false;
@@ -313,10 +315,24 @@ class AuthNotifier extends Notifier<AuthState> {
       );
     }
     _invalidateUserDataProviders();
+    Future<void> cancelNotifications() async {
+      try {
+        await ref.read(notificationServiceProvider).cancelAll();
+      } catch (e, st) {
+        developer.log(
+          'Notification cancellation skipped during session reset',
+          name: 'AuthNotifier',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+
     try {
       await Future.wait([
         _wipeExportResidualFiles(),
         HomeWidgetSyncService.clearMacros(),
+        cancelNotifications(),
       ]).timeout(const Duration(milliseconds: 500));
     } on TimeoutException catch (e) {
       developer.log(
@@ -328,36 +344,10 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   void _invalidateUserDataProviders() {
+    invalidateAllUserDataProviders(ref);
     try {
-      ref.read(userDataEpochProvider.notifier).bump();
-      ref.invalidate(userProfileProvider);
-      ref.invalidate(dayCompletionsProvider);
-      ref.invalidate(foodLogsRevisionProvider);
-      ref.invalidate(foodLogSettingsRevisionProvider);
-      ref.invalidate(expenditureSettingsRevisionProvider);
-      ref.invalidate(biometricsRevisionProvider);
-      ref.invalidate(challengeSettingsRevisionProvider);
       ref.invalidate(selectedDateProvider);
-      ref.invalidate(weightLogsProvider);
-      ref.invalidate(workoutSessionsProvider);
-      ref.invalidate(healthConnectSyncProvider);
-      ref.invalidate(plateStagingProvider);
-      ref.invalidate(fastingSessionProvider);
-      ref.invalidate(weeklyMacroProgramProvider);
-      ref.invalidate(weeklyChallengesProvider);
-      ref.invalidate(bodyMeasurementsProvider);
-      ref.invalidate(customRecipesProvider);
-      ref.invalidate(useImperialUnitsProvider);
-      ref.invalidate(coachingCheckInHistoryProvider);
-      ref.invalidate(dailyMicronutrientsProvider);
-    } catch (e, st) {
-      developer.log(
-        'Provider invalidation notice',
-        name: 'AuthNotifier',
-        error: e,
-        stackTrace: st,
-      );
-    }
+    } catch (_) {}
   }
 
   Future<void> _wipeExportResidualFiles() async {

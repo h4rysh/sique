@@ -91,11 +91,16 @@ void main() {
         await tester.tap(find.byKey(const Key('profile_delete_account_btn')));
         await tester.pumpAndSettle();
 
-        // Confirm deletion directly (streamlined Google + Guest auth has no password input)
+        // Confirm deletion requires typing DELETE
         expect(
           find.byKey(const Key('delete_account_confirm_btn')),
           findsOneWidget,
         );
+        await tester.enterText(
+          find.byKey(const Key('delete_account_confirm_input')),
+          'DELETE',
+        );
+        await tester.pump();
         await tester.tap(find.byKey(const Key('delete_account_confirm_btn')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));

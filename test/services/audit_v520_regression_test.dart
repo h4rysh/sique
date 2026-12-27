@@ -37,6 +37,11 @@ void main() {
             isAuthenticated: true,
           ),
         );
+        db.settingsDao.setSetting(
+          'onboarding_completed',
+          'true',
+          userId: 'uid_signed_in',
+        );
         expect(db.currentUserId, equals('default_user'));
 
         markNotificationDayComplete(db, now: now);

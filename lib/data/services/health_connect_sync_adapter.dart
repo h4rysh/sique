@@ -399,6 +399,8 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
   }
 
   /// Two-way Health Connect write-back: writes logged meal macros to Health Connect NUTRITION.
+  /// When [calories] is `0`, clears any existing nutrition record for that day so
+  /// deleting all meals does not leave stale calories in Health Connect.
   Future<bool> writeNutritionSummary({
     required DateTime startTime,
     required DateTime endTime,
@@ -412,7 +414,7 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
     if (!_isAndroid ||
         !endTime.isAfter(startTime) ||
         !calories.isFinite ||
-        calories <= 0 ||
+        calories < 0 ||
         !protein.isFinite ||
         protein < 0 ||
         !carbs.isFinite ||
@@ -450,12 +452,14 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
         );
       } catch (e, st) {
         developer.log(
-          'Pre-write Health Connect nutrition delete failed; proceeding with write',
+          'Pre-write Health Connect nutrition delete failed; proceeding',
           name: 'HealthConnectSyncAdapter',
           error: e,
           stackTrace: st,
         );
+        if (calories <= 0) return false;
       }
+      if (calories <= 0) return true;
       return await _health.writeMeal(
         mealType: MealType.UNKNOWN,
         startTime: startTime,

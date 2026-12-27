@@ -247,7 +247,7 @@ class _TimelineFoodCardState extends State<TimelineFoodCard>
                       Text(
                         timeStr,
                         style: AppTypography.numericCaption.copyWith(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: context.sc.textSecondary,
                         ),

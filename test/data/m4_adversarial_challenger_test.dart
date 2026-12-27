@@ -248,7 +248,7 @@ void main() {
         () {
           final versionsToTest = [
             DatabaseMigrations.currentVersion + 1,
-            10,
+            DatabaseMigrations.currentVersion + 2,
             999999,
           ];
 

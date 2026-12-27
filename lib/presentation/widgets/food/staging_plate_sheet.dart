@@ -547,6 +547,34 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                                   ),
                                 ),
                                 Tooltip(
+                                  message: 'Remove item',
+                                  child: Semantics(
+                                    button: true,
+                                    label: 'Remove ${item.food.name}',
+                                    child: SiqueBouncy(
+                                      key: Key('staged_item_remove_${item.id}'),
+                                      scaleDown: 0.90,
+                                      haptic: SiqueHaptic.warning,
+                                      onTap: () {
+                                        AppFeedback.playPair(
+                                          haptic: SiqueHaptic.warning,
+                                          sound: SiqueSound.errorKnock,
+                                        );
+                                        notifier.removeItem(item.id);
+                                        _recordRemovedForUndo(item, index);
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(10),
+                                        child: Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 20,
+                                          color: context.sc.errorText,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Tooltip(
                                   message: 'Increase quantity',
                                   child: Semantics(
                                     button: true,

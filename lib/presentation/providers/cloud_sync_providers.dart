@@ -4,8 +4,7 @@ import 'dart:developer' as developer;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sique/data/local/app_database_coaching.dart';
-import 'package:sique/data/local/dao/diary_tools_dao.dart';
+import 'package:sique/data/local/app_database.dart';
 import 'package:sique/data/repositories/firestore_user_repository.dart';
 import 'package:sique/data/services/crashlytics_telemetry.dart';
 import 'package:sique/domain/models/body_measurement_entry.dart';
@@ -15,17 +14,9 @@ import 'package:sique/domain/models/macro_program.dart';
 import 'package:sique/domain/models/recipe_models.dart';
 import 'package:sique/domain/models/scale_weight_entry.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
-import 'package:sique/domain/models/workout_session.dart';
 import 'package:sique/presentation/providers/auth_providers.dart';
 import 'package:sique/presentation/providers/core_providers.dart';
-import 'package:sique/presentation/providers/food_log_providers.dart';
-import 'package:sique/presentation/providers/health_sync_providers.dart';
-import 'package:sique/presentation/providers/plate_staging_provider.dart';
-import 'package:sique/presentation/providers/profile_providers.dart';
-import 'package:sique/presentation/providers/recipes_providers.dart';
-import 'package:sique/presentation/providers/strategy_providers.dart';
-import 'package:sique/presentation/providers/weight_providers.dart';
-import 'package:sique/presentation/providers/workout_providers.dart';
+import 'package:sique/presentation/providers/user_provider_invalidation.dart';
 
 /// Operational status for Cloud Firestore synchronization.
 enum CloudSyncStatus { idle, syncing, synced, offline, error }
@@ -90,6 +81,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   Timer? _rootDebounce;
   final Map<String, Timer> _dailyDebounces = {};
   int _sessionEpoch = 0;
+  Future<bool>? _activeSyncFuture;
   static const Duration _debounceDelay = Duration(milliseconds: 350);
 
   @override
@@ -121,9 +113,88 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// Resets sync state and cancels pending debounced writes (e.g. on sign-out).
   void resetState() {
     _sessionEpoch++;
+    _activeSyncFuture = null;
     _cancelPendingTimers();
     if (ref.mounted) {
       state = const CloudSyncState();
+    }
+  }
+
+  Future<void> _replayPendingDeletes(String uid, AppDatabase db) async {
+    final pending = db.getPendingSyncDeletes(userId: uid);
+    for (final row in pending) {
+      try {
+        switch (row.entityType) {
+          case 'weight_log':
+            await _cloudRepo.deleteWeightLog(uid: uid, dateStr: row.entityId);
+          case 'body_measurement':
+            await _cloudRepo.deleteBodyMeasurement(uid: uid, id: row.entityId);
+          case 'check_in':
+            await _cloudRepo.deleteCheckIn(uid: uid, id: row.entityId);
+          case 'weekly_challenge':
+            await _cloudRepo.deleteWeeklyChallenge(uid: uid, id: row.entityId);
+          case 'custom_recipe':
+            await _cloudRepo.deleteCustomRecipe(uid: uid, id: row.entityId);
+          case 'custom_food':
+            await _cloudRepo.deleteCustomFood(uid: uid, docId: row.entityId);
+          case 'repeat_item':
+            await _cloudRepo.deleteRepeatItem(uid: uid, id: row.entityId);
+          case 'micro_goal':
+            final nid = int.tryParse(row.entityId);
+            if (nid != null && nid > 0) {
+              await _cloudRepo.deleteMicroGoal(uid: uid, nutrientId: nid);
+            }
+          default:
+            break;
+        }
+        db.clearPendingSyncDelete(
+          entityType: row.entityType,
+          entityId: row.entityId,
+          userId: uid,
+        );
+      } on FirebaseException catch (e) {
+        if (e.code == 'not-found') {
+          db.clearPendingSyncDelete(
+            entityType: row.entityType,
+            entityId: row.entityId,
+            userId: uid,
+          );
+        } else {
+          developer.log(
+            'Retaining pending delete ${row.entityType}/${row.entityId}: ${e.code}',
+            name: 'CloudSyncController',
+          );
+        }
+      } catch (e, st) {
+        developer.log(
+          'Retaining pending delete ${row.entityType}/${row.entityId}',
+          name: 'CloudSyncController',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+  }
+
+  /// Pushes local cache directly for [uid] without re-hydrating from cloud.
+  /// Used right after guest-to-Google migration so migrated records upload
+  /// immediately without double-fetching all 10 Firestore collections.
+  Future<bool> pushLocalCacheForUser(String uid) async {
+    if (uid.isEmpty || uid == 'guest') return false;
+    final epoch = _sessionEpoch;
+    try {
+      final db = ref.read(databaseProvider);
+      await _replayPendingDeletes(uid, db);
+      if (!ref.mounted || epoch != _sessionEpoch) return false;
+      await _cloudRepo.pushAllFromLocalCache(uid: uid, db: db);
+      if (!ref.mounted || epoch != _sessionEpoch) return false;
+      db.clearAllDirtyDays(userId: uid);
+      _markSynced();
+      return true;
+    } catch (e, st) {
+      if (!ref.mounted || epoch != _sessionEpoch) return false;
+      _handleSyncError('pushLocalCacheForUser', e, st);
+      return false;
     }
   }
 
@@ -137,6 +208,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     }
     try {
       final db = ref.read(databaseProvider);
+      await _replayPendingDeletes(uid, db);
+      if (!ref.mounted || epoch != _sessionEpoch) return;
       await _cloudRepo.hydrateLocalCache(uid: uid, db: db);
       if (!ref.mounted || epoch != _sessionEpoch) return;
       _invalidateHydratedProviders();
@@ -154,7 +227,21 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   }
 
   /// Manually pushes local cache and hydrates remote changes for the active user.
-  Future<bool> syncNow() async {
+  /// Coalesces concurrent calls via [_activeSyncFuture].
+  Future<bool> syncNow() {
+    final inFlight = _activeSyncFuture;
+    if (inFlight != null) return inFlight;
+    final future = _executeSyncNow();
+    _activeSyncFuture = future;
+    future.whenComplete(() {
+      if (identical(_activeSyncFuture, future)) {
+        _activeSyncFuture = null;
+      }
+    });
+    return future;
+  }
+
+  Future<bool> _executeSyncNow() async {
     final uid = _authenticatedUid;
     if (uid == null) return false;
     _cancelPendingTimers();
@@ -164,8 +251,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     }
     try {
       final db = ref.read(databaseProvider);
-      // Pull/hydrate remote state BEFORE pushing local cache so a fresh or stale
-      // device never overwrites newer remote meals on multi-device sync.
+      // Replay queued offline deletes BEFORE pulling remote state so deleted
+      // records cannot resurrect on multi-device sync.
+      await _replayPendingDeletes(uid, db);
+      if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
+        return false;
+      }
       await _cloudRepo.hydrateLocalCache(uid: uid, db: db);
       if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
         return false;
@@ -174,6 +265,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
         return false;
       }
+      db.clearAllDirtyDays(userId: uid);
       _invalidateHydratedProviders();
       if (ref.mounted) {
         state = state.copyWith(
@@ -257,9 +349,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       final bioList = db.biometricsDao.getStepsRange(dateStr, dateStr);
       final bio = bioList.isNotEmpty ? bioList.first : null;
       final fasts = db.fastingDao.getFastsForDate(dateStr);
-      // Workout tracking is retired; send an empty list to stay schema-compatible
-      // without scanning a dead SQLite table on every meal log save.
-      const workouts = <WorkoutSession>[];
+      // Omit `workouts` from daily bucket writes so merge:true never wipes
+      // historical remote workout records when logging a meal or glass of water.
       await _cloudRepo.pushDailyBucket(
         uid: uid,
         dateStr: dateStr,
@@ -270,9 +361,11 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         steps: bio?.steps,
         stepSource: bio?.stepSource,
         fastingSessions: fasts,
-        workouts: workouts,
       );
-      if (ref.mounted && epoch == _sessionEpoch) _markSynced();
+      if (ref.mounted && epoch == _sessionEpoch) {
+        db.clearDirtyDay(dateStr, userId: uid);
+        _markSynced();
+      }
     } catch (e, st) {
       if (!ref.mounted || epoch != _sessionEpoch) return;
       _handleSyncError('syncDailyBucket($dateStr)', e, st);
@@ -282,6 +375,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncWeightLog(ScaleWeightEntry entry) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    final dateStr =
+        '${entry.date.year.toString().padLeft(4, '0')}-${entry.date.month.toString().padLeft(2, '0')}-${entry.date.day.toString().padLeft(2, '0')}';
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'weight_log',
+          entityId: dateStr,
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncWeightLog',
@@ -294,9 +396,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null) return;
     unawaited(
-      _runWrite(
-        'deleteWeightLog',
-        () => _cloudRepo.deleteWeightLog(uid: uid, dateStr: dateStr),
+      _runTrackedDelete(
+        label: 'deleteWeightLog',
+        uid: uid,
+        entityType: 'weight_log',
+        entityId: dateStr,
+        action: () => _cloudRepo.deleteWeightLog(uid: uid, dateStr: dateStr),
       ),
     );
   }
@@ -304,6 +409,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncBodyMeasurement(BodyMeasurementEntry entry) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'body_measurement',
+          entityId: entry.id,
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncBodyMeasurement',
@@ -316,9 +428,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null) return;
     unawaited(
-      _runWrite(
-        'deleteBodyMeasurement',
-        () => _cloudRepo.deleteBodyMeasurement(uid: uid, id: id),
+      _runTrackedDelete(
+        label: 'deleteBodyMeasurement',
+        uid: uid,
+        entityType: 'body_measurement',
+        entityId: id,
+        action: () => _cloudRepo.deleteBodyMeasurement(uid: uid, id: id),
       ),
     );
   }
@@ -326,6 +441,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncCheckIn(CoachingCheckIn checkIn) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'check_in',
+          entityId: checkIn.id,
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncCheckIn',
@@ -338,9 +460,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null || id.isEmpty) return;
     unawaited(
-      _runWrite(
-        'deleteCheckIn',
-        () => _cloudRepo.deleteCheckIn(uid: uid, id: id),
+      _runTrackedDelete(
+        label: 'deleteCheckIn',
+        uid: uid,
+        entityType: 'check_in',
+        entityId: id,
+        action: () => _cloudRepo.deleteCheckIn(uid: uid, id: id),
       ),
     );
   }
@@ -348,6 +473,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncWeeklyChallenge(WeeklyChallengeModel challenge) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'weekly_challenge',
+          entityId: challenge.id,
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncWeeklyChallenge',
@@ -360,9 +492,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null || id.isEmpty) return;
     unawaited(
-      _runWrite(
-        'deleteWeeklyChallenge',
-        () => _cloudRepo.deleteWeeklyChallenge(uid: uid, id: id),
+      _runTrackedDelete(
+        label: 'deleteWeeklyChallenge',
+        uid: uid,
+        entityType: 'weekly_challenge',
+        entityId: id,
+        action: () => _cloudRepo.deleteWeeklyChallenge(uid: uid, id: id),
       ),
     );
   }
@@ -370,6 +505,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncCustomRecipe(CustomRecipe recipe) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'custom_recipe',
+          entityId: recipe.id,
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncCustomRecipe',
@@ -382,9 +524,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null) return;
     unawaited(
-      _runWrite(
-        'deleteCustomRecipe',
-        () => _cloudRepo.deleteCustomRecipe(uid: uid, id: id),
+      _runTrackedDelete(
+        label: 'deleteCustomRecipe',
+        uid: uid,
+        entityType: 'custom_recipe',
+        entityId: id,
+        action: () => _cloudRepo.deleteCustomRecipe(uid: uid, id: id),
       ),
     );
   }
@@ -392,6 +537,14 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncCustomFood(FoodItem food) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    final docId = FirestoreUserRepository.customFoodDocId(food);
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'custom_food',
+          entityId: docId,
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncCustomFood',
@@ -404,9 +557,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null || docId.isEmpty) return;
     unawaited(
-      _runWrite(
-        'deleteCustomFood',
-        () => _cloudRepo.deleteCustomFood(uid: uid, docId: docId),
+      _runTrackedDelete(
+        label: 'deleteCustomFood',
+        uid: uid,
+        entityType: 'custom_food',
+        entityId: docId.replaceAll('/', '_'),
+        action: () => _cloudRepo.deleteCustomFood(uid: uid, docId: docId),
       ),
     );
   }
@@ -414,6 +570,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncRepeatItem(RepeatItemRecord item) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'repeat_item',
+          entityId: item.id,
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncRepeatItem',
@@ -426,9 +589,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null || id.isEmpty) return;
     unawaited(
-      _runWrite(
-        'deleteRepeatItem',
-        () => _cloudRepo.deleteRepeatItem(uid: uid, id: id),
+      _runTrackedDelete(
+        label: 'deleteRepeatItem',
+        uid: uid,
+        entityType: 'repeat_item',
+        entityId: id,
+        action: () => _cloudRepo.deleteRepeatItem(uid: uid, id: id),
       ),
     );
   }
@@ -436,6 +602,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncMicroGoal(int nutrientId, double target) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .clearPendingSyncDelete(
+          entityType: 'micro_goal',
+          entityId: '$nutrientId',
+          userId: uid,
+        );
     unawaited(
       _runWrite(
         'syncMicroGoal',
@@ -452,11 +625,57 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final uid = _authenticatedUid;
     if (uid == null || nutrientId <= 0) return;
     unawaited(
-      _runWrite(
-        'deleteMicroGoal',
-        () => _cloudRepo.deleteMicroGoal(uid: uid, nutrientId: nutrientId),
+      _runTrackedDelete(
+        label: 'deleteMicroGoal',
+        uid: uid,
+        entityType: 'micro_goal',
+        entityId: '$nutrientId',
+        action: () =>
+            _cloudRepo.deleteMicroGoal(uid: uid, nutrientId: nutrientId),
       ),
     );
+  }
+
+  Future<void> _runTrackedDelete({
+    required String label,
+    required String uid,
+    required String entityType,
+    required String entityId,
+    required Future<void> Function() action,
+  }) async {
+    final db = ref.read(databaseProvider);
+    db.recordPendingSyncDelete(
+      entityType: entityType,
+      entityId: entityId,
+      userId: uid,
+    );
+    final epoch = _sessionEpoch;
+    try {
+      await action();
+      db.clearPendingSyncDelete(
+        entityType: entityType,
+        entityId: entityId,
+        userId: uid,
+      );
+      if (!ref.mounted || epoch != _sessionEpoch) return;
+      _markSynced();
+    } on FirebaseException catch (e, st) {
+      if (e.code == 'not-found') {
+        db.clearPendingSyncDelete(
+          entityType: entityType,
+          entityId: entityId,
+          userId: uid,
+        );
+        if (!ref.mounted || epoch != _sessionEpoch) return;
+        _markSynced();
+        return;
+      }
+      if (!ref.mounted || epoch != _sessionEpoch) return;
+      _handleSyncError(label, e, st);
+    } catch (e, st) {
+      if (!ref.mounted || epoch != _sessionEpoch) return;
+      _handleSyncError(label, e, st);
+    }
   }
 
   /// Pushes the entire local SQLite cache to Firestore (e.g. after backup restore).
@@ -505,7 +724,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         (e.code == 'unavailable' || e.code == 'deadline-exceeded')) {
       state = state.copyWith(
         status: CloudSyncStatus.offline,
-        errorMessage: 'Offline — changes queued locally',
+        errorMessage: 'Offline — saved on device. Syncs when you reconnect.',
       );
       return;
     }
@@ -527,37 +746,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     );
   }
 
-  void _invalidateHydratedProviders() {
-    try {
-      ref.read(userDataEpochProvider.notifier).bump();
-      ref.invalidate(userProfileProvider);
-      ref.invalidate(dayCompletionsProvider);
-      ref.invalidate(foodLogsRevisionProvider);
-      ref.invalidate(foodLogSettingsRevisionProvider);
-      ref.invalidate(expenditureSettingsRevisionProvider);
-      ref.invalidate(biometricsRevisionProvider);
-      ref.invalidate(challengeSettingsRevisionProvider);
-      ref.invalidate(weightLogsProvider);
-      ref.invalidate(workoutSessionsProvider);
-      ref.invalidate(healthConnectSyncProvider);
-      ref.invalidate(plateStagingProvider);
-      ref.invalidate(fastingSessionProvider);
-      ref.invalidate(weeklyMacroProgramProvider);
-      ref.invalidate(weeklyChallengesProvider);
-      ref.invalidate(bodyMeasurementsProvider);
-      ref.invalidate(customRecipesProvider);
-      ref.invalidate(useImperialUnitsProvider);
-      ref.invalidate(coachingCheckInHistoryProvider);
-      ref.invalidate(dailyMicronutrientsProvider);
-    } catch (e, st) {
-      developer.log(
-        'Provider invalidation notice after cloud hydration',
-        name: 'CloudSyncController',
-        error: e,
-        stackTrace: st,
-      );
-    }
-  }
+  void _invalidateHydratedProviders() => invalidateAllUserDataProviders(ref);
 }
 
 /// Riverpod provider for Cloud Firestore synchronization state & controller.

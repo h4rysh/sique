@@ -53,7 +53,7 @@ class _RecordingCloudRepository implements UserCloudRepository {
     required int? steps,
     required String? stepSource,
     required List<FastingSession> fastingSessions,
-    required List<WorkoutSession> workouts,
+    List<WorkoutSession>? workouts,
   }) async {
     pushDailyBucketCount++;
     lastDailyDate = dateStr;

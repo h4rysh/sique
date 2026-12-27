@@ -30,6 +30,7 @@ class BackupCodec {
   static const int maxCoachingCheckIns = 2000;
   static const int maxDayCompletions = 10000;
   static const int maxAppSettings = 200;
+  static const int maxSettingValueLength = 16384;
   static const int maxBodyMeasurements = 5000;
   static const int maxWeeklyChallenges = 1000;
   static const int maxWaterLogs = 50000;
@@ -39,6 +40,18 @@ class BackupCodec {
   static const int maxRepeatItems = 500;
   static const int maxDailyBiometrics = 10000;
   static const int maxCustomFoods = 5000;
+
+  static final RegExp _isoDateRegex = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  static bool _isValidIsoDate(Object? raw) =>
+      raw is String && _isoDateRegex.hasMatch(raw);
+
+  static num? _asNum(Object? raw) => raw is num ? raw : null;
+
+  static String _asRequiredString(Object? raw, String fieldName) {
+    if (raw is String && raw.isNotEmpty) return raw;
+    throw FormatException('Invalid or missing "$fieldName" field.');
+  }
 
   /// Formats a [DateTime] as a local calendar date (`yyyy-MM-dd`).
   static String formatLocalDate(DateTime date) {
@@ -218,30 +231,30 @@ class BackupCodec {
         );
       }
       for (final item in list) {
-        if (item is Map<String, dynamic>) {
+        if (item is Map<String, dynamic> && _isValidIsoDate(item['date'])) {
           expenditureHistory.add(
             ExpenditureRecord(
               date: item['date'] as String,
               expenditureKcal: _clampFinite(
-                item['expenditure_kcal'] as num?,
+                _asNum(item['expenditure_kcal']),
                 500.0,
                 15000.0,
                 fallback: 2000.0,
               ),
               trendWeightKg: _clampFinite(
-                item['trend_weight_kg'] as num?,
+                _asNum(item['trend_weight_kg']),
                 20.0,
                 350.0,
                 fallback: 70.0,
               ),
               variance: _clampFinite(
-                item['variance'] as num?,
+                _asNum(item['variance']),
                 0.0,
                 1000000.0,
                 fallback: 100.0,
               ),
               confidence: _clampFinite(
-                item['confidence'] as num?,
+                _asNum(item['confidence']),
                 0.0,
                 1.0,
                 fallback: 0.0,
@@ -276,20 +289,32 @@ class BackupCodec {
         );
       }
       rawMap.forEach((k, v) {
-        if (k is String && v is bool) {
-          dayCompletions[k] = v;
+        if (_isValidIsoDate(k) && v is bool) {
+          dayCompletions[k as String] = v;
         }
       });
     }
 
+    final migratedLegacyNotes = <String, String>{};
     final appSettings = <String, String>{};
     if (decoded['appSettings'] is Map) {
       final rawMap = decoded['appSettings'] as Map;
-      if (rawMap.length > maxAppSettings) {
-        throw const FormatException('Backup exceeds maximum app settings cap.');
-      }
       rawMap.forEach((k, v) {
-        if (k is String && v is String) {
+        if (k is! String || v is! String) return;
+        if (k.startsWith('day_note:')) {
+          final dateKey = k.substring('day_note:'.length).trim();
+          final noteVal = v.trim();
+          if (_isValidIsoDate(dateKey) &&
+              noteVal.isNotEmpty &&
+              migratedLegacyNotes.length < 10000) {
+            migratedLegacyNotes[dateKey] = noteVal.length > 1000
+                ? noteVal.substring(0, 1000)
+                : noteVal;
+          }
+          return;
+        }
+        if (v.length <= maxSettingValueLength &&
+            appSettings.length < maxAppSettings) {
           appSettings[k] = v;
         }
       });
@@ -381,19 +406,17 @@ class BackupCodec {
       }
     }
 
-    final dayNotes = <String, String>{};
+    final dayNotes = <String, String>{...migratedLegacyNotes};
     if (decoded['dayNotes'] is Map) {
-      final isoDateRegex = RegExp(r'^\d{4}-\d{2}-\d{2}$');
       (decoded['dayNotes'] as Map).forEach((k, v) {
-        if (k is String &&
-            isoDateRegex.hasMatch(k) &&
+        if (_isValidIsoDate(k) &&
             v is String &&
             v.trim().isNotEmpty &&
             dayNotes.length < 10000) {
           final safeNote = v.trim().length > 1000
               ? v.trim().substring(0, 1000)
               : v.trim();
-          dayNotes[k] = safeNote;
+          dayNotes[k as String] = safeNote;
         }
       });
     }
@@ -584,26 +607,38 @@ class BackupCodec {
       (m) => m.name == map['mealType'],
       orElse: () => MealType.lunch,
     );
-    final clampedCalories = _clampFinite(map['calories'] as num?, 0.0, 20000.0);
-    final clampedProtein = _clampFinite(map['protein'] as num?, 0.0, 2000.0);
-    final clampedCarbs = _clampFinite(map['carbs'] as num?, 0.0, 3000.0);
-    final clampedFat = _clampFinite(map['fat'] as num?, 0.0, 2000.0);
-    final clampedFiber = _clampFinite(map['fiber'] as num?, 0.0, 500.0);
-    final rawName = map['foodName'] as String? ?? 'Custom Food';
+    final clampedCalories = _clampFinite(_asNum(map['calories']), 0.0, 20000.0);
+    final clampedProtein = _clampFinite(_asNum(map['protein']), 0.0, 2000.0);
+    final clampedCarbs = _clampFinite(_asNum(map['carbs']), 0.0, 3000.0);
+    final clampedFat = _clampFinite(_asNum(map['fat']), 0.0, 2000.0);
+    final clampedFiber = _clampFinite(_asNum(map['fiber']), 0.0, 500.0);
+    final rawName = map['foodName'] is String
+        ? map['foodName'] as String
+        : 'Custom Food';
+    final rawDate = _asRequiredString(map['date'], 'foodLog.date');
+    if (!_isValidIsoDate(rawDate)) {
+      throw FormatException('Invalid foodLog.date format: "$rawDate".');
+    }
     return FoodLogEntry(
-      id: map['id'] as int?,
-      date: map['date'] as String,
+      id: map['id'] is int ? map['id'] as int : null,
+      date: rawDate,
       mealType: meal,
-      foodId: (map['foodId'] as num?)?.toInt() ?? 0,
+      foodId: _asNum(map['foodId'])?.toInt() ?? 0,
       foodName: rawName.length > 200 ? rawName.substring(0, 200) : rawName,
-      servingQuantity: ((map['servingQuantity'] as num).toDouble()).clamp(
+      servingQuantity: _clampFinite(
+        _asNum(map['servingQuantity']),
         0.01,
         500.0,
+        fallback: 1.0,
       ),
-      unitName: map['unitName'] as String? ?? 'serving',
-      gramWeight: (((map['gramWeight'] as num?)?.toDouble()) ?? 100.0).clamp(
+      unitName: map['unitName'] is String
+          ? map['unitName'] as String
+          : 'serving',
+      gramWeight: _clampFinite(
+        _asNum(map['gramWeight']),
         0.1,
         20000.0,
+        fallback: 100.0,
       ),
       calories: clampedCalories,
       protein: clampedProtein,
@@ -614,7 +649,7 @@ class BackupCodec {
       loggedAt:
           DateTime.tryParse(map['loggedAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      iconSvg: map['iconSvg'] as String? ?? 'i1.svg',
+      iconSvg: map['iconSvg'] is String ? map['iconSvg'] as String : 'i1.svg',
       syncUuid:
           map['syncUuid'] is String && (map['syncUuid'] as String).isNotEmpty
           ? map['syncUuid'] as String

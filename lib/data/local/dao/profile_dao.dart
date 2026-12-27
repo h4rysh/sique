@@ -369,6 +369,8 @@ class ProfileDao {
       _executeScopedDelete('day_notes', targetUserId);
       _executeScopedDelete('micro_goals', targetUserId);
       _executeScopedDelete('daily_biometrics', targetUserId);
+      _executeScopedDelete('pending_sync_deletes', targetUserId);
+      _executeScopedDelete('pending_dirty_days', targetUserId);
 
       final escapedUid = targetUserId
           .replaceAll(r'\', r'\\')
@@ -437,6 +439,8 @@ class ProfileDao {
       _db.execute('DELETE FROM day_notes;');
       _db.execute('DELETE FROM micro_goals;');
       _db.execute('DELETE FROM daily_biometrics;');
+      _db.execute('DELETE FROM pending_sync_deletes;');
+      _db.execute('DELETE FROM pending_dirty_days;');
       final hasFoods = _db
           .select(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'foods' LIMIT 1;",
