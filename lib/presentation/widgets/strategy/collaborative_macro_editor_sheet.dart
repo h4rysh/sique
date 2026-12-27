@@ -230,8 +230,10 @@ class _CollaborativeMacroEditorSheetState
                               pRaw < 30 ||
                               fRaw < 15 ||
                               cRaw < 0) {
-                            AppHaptics.warningFeedback();
-                            AppSounds.errorKnock();
+                            AppFeedback.playPair(
+                              haptic: SiqueHaptic.warning,
+                              sound: SiqueSound.errorKnock,
+                            );
                             setState(() {
                               _errorText =
                                   'Enter valid targets: 800–6500 kcal, >=30g P, >=15g F, >=0g C.';
@@ -269,8 +271,10 @@ class _CollaborativeMacroEditorSheetState
                           if (_errorText != null) {
                             setState(() => _errorText = null);
                           }
-                          AppHaptics.successFeedback();
-                          AppSounds.weightSettle();
+                          AppFeedback.playPair(
+                            haptic: SiqueHaptic.success,
+                            sound: SiqueSound.weightSettle,
+                          );
                           ref
                               .read(weeklyMacroProgramProvider.notifier)
                               .applyManualTargets(
@@ -280,8 +284,10 @@ class _CollaborativeMacroEditorSheetState
                                 fatGrams: fRaw.clamp(15.0, 400.0),
                               );
                         } else {
-                          AppHaptics.successFeedback();
-                          AppSounds.weightSettle();
+                          AppFeedback.playPair(
+                            haptic: SiqueHaptic.success,
+                            sound: SiqueSound.weightSettle,
+                          );
                           ref
                               .read(weeklyMacroProgramProvider.notifier)
                               .applyCollaborativeCustomization(

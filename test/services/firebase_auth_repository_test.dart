@@ -11,6 +11,7 @@ class _FakeGoogleSignInPlatform extends GoogleSignInPlatform {
   GoogleSignInUserData? mockUserData;
   Object? exceptionToThrow;
   bool shouldThrowOnDisconnect = false;
+  bool shouldThrowStateErrorOnSignOut = false;
   int initCount = 0;
   int authenticateCount = 0;
   int signOutCount = 0;
@@ -76,6 +77,9 @@ class _FakeGoogleSignInPlatform extends GoogleSignInPlatform {
   @override
   Future<void> signOut(SignOutParams params) async {
     signOutCount++;
+    if (shouldThrowStateErrorOnSignOut) {
+      throw StateError('GoogleSignIn not initialized');
+    }
     mockUserData = null;
   }
 
@@ -310,6 +314,44 @@ void main() {
         expect(fakePlatform.signOutCount, equals(1));
         expect(db.getAccountSession(), isNull);
         expect(await repo.getCurrentUser(), isNull);
+      },
+    );
+
+    test(
+      'cold-start signOut calls init and still clears local session when GoogleSignIn throws StateError',
+      () async {
+        final coldDb = AppDatabase.inMemory();
+        addTearDown(coldDb.close);
+        final now = DateTime.now();
+        coldDb.saveAccountSession(
+          UserAccount(
+            id: 'uid_cold',
+            googleUserId: 'gid_cold',
+            displayName: 'Cold User',
+            email: 'cold@sique.app',
+            authProvider: AuthProviderType.google,
+            createdAt: now,
+            updatedAt: now,
+            isAuthenticated: true,
+          ),
+        );
+        final coldRepo = FirebaseAuthRepository(
+          db: coldDb,
+          googleSignIn: GoogleSignIn.instance,
+          isConfigured: true,
+        );
+        addTearDown(coldRepo.dispose);
+
+        fakePlatform.initCount = 0;
+        fakePlatform.signOutCount = 0;
+        fakePlatform.shouldThrowStateErrorOnSignOut = true;
+
+        await coldRepo.signOut();
+
+        expect(fakePlatform.initCount, equals(1));
+        expect(fakePlatform.signOutCount, equals(1));
+        expect(coldDb.getAccountSession(), isNull);
+        expect(await coldRepo.getCurrentUser(), isNull);
       },
     );
   });

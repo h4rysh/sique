@@ -16,7 +16,6 @@ import '../widgets/food/batch_diary_toolbar.dart';
 import '../widgets/food/day_note_banner.dart';
 import '../widgets/food/quick_add_macros_sheet.dart';
 import '../widgets/nutrition_summary_banner.dart';
-import '../widgets/sique_container_route.dart';
 import '../widgets/sique_illustrations.dart';
 import '../widgets/sique_lottie.dart';
 import '../widgets/sique_origin_menu.dart';
@@ -640,47 +639,34 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 18),
-                                    Builder(
-                                      builder: (btnCtx) => ElevatedButton.icon(
-                                        onPressed: () {
-                                          Navigator.push(
-                                            context,
-                                            FoodSearchScreen.route(
-                                              mealType: MealType.forHour(
-                                                now.hour,
-                                              ),
-                                              initialLoggedAt:
-                                                  _selectedDateWithCurrentTime,
-                                              sourceRect:
-                                                  SiqueContainerRoute.rectOf(
-                                                    btnCtx,
-                                                  ),
-                                              sourceBorderRadius:
-                                                  BorderRadius.circular(
-                                                    AppRadii.pill,
-                                                  ),
-                                              sourceColor:
-                                                  context.sc.buttonBackground,
+                                    ElevatedButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          FoodSearchScreen.route(
+                                            mealType: MealType.forHour(
+                                              now.hour,
                                             ),
-                                          );
-                                        },
-                                        icon: const Icon(
-                                          Icons.add_rounded,
-                                          size: 18,
-                                        ),
-                                        label: const Text('Log Food'),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              context.sc.buttonBackground,
-                                          foregroundColor:
-                                              context.sc.buttonText,
-                                          elevation: 0,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 22,
-                                            vertical: 12,
+                                            initialLoggedAt:
+                                                _selectedDateWithCurrentTime,
                                           ),
-                                          shape: const StadiumBorder(),
+                                        );
+                                      },
+                                      icon: const Icon(
+                                        Icons.add_rounded,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Log Food'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            context.sc.buttonBackground,
+                                        foregroundColor: context.sc.buttonText,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 22,
+                                          vertical: 12,
                                         ),
+                                        shape: const StadiumBorder(),
                                       ),
                                     ),
                                     const SizedBox(height: 12),

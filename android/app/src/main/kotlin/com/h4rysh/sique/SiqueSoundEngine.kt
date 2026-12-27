@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * - Loads 3 round-robin takes for `detent` and `tick` plus subtle micro-variation
  *   (±2.5% rate, ±8% volume) to eliminate robotic repetition fatigue.
  * - Caches OS policy checks for 250ms: auto-mutes in Silent/Vibrate, DND,
- *   active calls, and TalkBack; ducks volume by 0.35x (-9 dB) when music is
+ *   active calls, and TalkBack; ducks volume by 0.50x (-6 dB) when music is
  *   playing; suppresses rapid `detent` audio on high-latency Bluetooth A2DP.
  */
 object SiqueSoundEngine {
@@ -81,9 +81,6 @@ object SiqueSoundEngine {
         "tick" to R.raw.sique_tick,
         "tick_2" to R.raw.sique_tick_2,
         "tick_3" to R.raw.sique_tick_3,
-        "nav" to R.raw.sique_nav,
-        "sheet_open" to R.raw.sique_sheet_open,
-        "sheet_close" to R.raw.sique_sheet_close,
         "log_food" to R.raw.sique_log_food,
         "barcode_lock" to R.raw.sique_barcode_lock,
         "weight_settle" to R.raw.sique_weight_settle,
@@ -101,9 +98,6 @@ object SiqueSoundEngine {
     private val tierGainMap: Map<String, Float> = mapOf(
         "detent" to 0.10f,
         "tick" to 0.14f,
-        "nav" to 0.14f,
-        "sheet_open" to 0.16f,
-        "sheet_close" to 0.16f,
         "theme_wipe" to 0.20f,
         "delete_undo" to 0.24f,
         "error_knock" to 0.24f,
@@ -116,9 +110,6 @@ object SiqueSoundEngine {
     private val priorityMap: Map<String, Int> = mapOf(
         "detent" to 1,
         "tick" to 1,
-        "nav" to 1,
-        "sheet_open" to 2,
-        "sheet_close" to 2,
         "theme_wipe" to 2,
         "log_food" to 3,
         "weight_settle" to 3,

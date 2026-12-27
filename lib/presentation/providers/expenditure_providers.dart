@@ -8,7 +8,6 @@ import 'package:sique/presentation/providers/food_log_providers.dart';
 import 'package:sique/presentation/providers/lifestyle_providers.dart';
 import 'package:sique/presentation/providers/profile_providers.dart';
 import 'package:sique/presentation/providers/weight_providers.dart';
-import 'package:sique/presentation/providers/workout_providers.dart';
 
 export 'package:sique/presentation/providers/expenditure_sync_service.dart'
     show ExpenditureComputationResult, ExpenditureSyncService;
@@ -23,7 +22,6 @@ final _expenditureComputationProvider = Provider<ExpenditureComputationResult>((
   ref.watch(foodLogsRevisionProvider);
   ref.watch(expenditureSettingsRevisionProvider);
   ref.watch(biometricsRevisionProvider);
-  ref.watch(workoutSessionsProvider);
   ref.watch(bodyMeasurementsProvider);
   ref.watch(fastingSessionProvider);
   final dayCompletions = ref.watch(dayCompletionsProvider);

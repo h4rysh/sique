@@ -580,91 +580,97 @@ class _RecipeBuilderSheetState extends ConsumerState<RecipeBuilderSheet> {
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, idx) {
                       final recipe = recipes[idx];
-                      return SiqueBouncy(
-                        onTap: () => _showLogRecipeOptions(recipe),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: context.sc.cardElevated,
-                            borderRadius: AppRadii.mdBorderRadius,
-                            border: Border.all(
-                              color: context.sc.cardBorder,
-                              width: 0.7,
+                      return Container(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                        decoration: BoxDecoration(
+                          color: context.sc.cardElevated,
+                          borderRadius: AppRadii.mdBorderRadius,
+                          border: Border.all(
+                            color: context.sc.cardBorder,
+                            width: 0.7,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SiqueBouncy(
+                                onTap: () => _showLogRecipeOptions(recipe),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        recipe.name,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.sc.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '${recipe.caloriesPerServing.round()} kcal / serving · ${recipe.proteinPerServing.toStringAsFixed(1)}g P · ${recipe.ingredients.length} items',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context.sc.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      recipe.name,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: context.sc.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '${recipe.caloriesPerServing.round()} kcal / serving · ${recipe.proteinPerServing.toStringAsFixed(1)}g P · ${recipe.ingredients.length} items',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: context.sc.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            IconButton(
+                              tooltip: 'Edit recipe & cooked weight',
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                size: 20,
+                                color: context.sc.activeBlue,
                               ),
-                              IconButton(
-                                tooltip: 'Edit recipe & cooked weight',
-                                icon: Icon(
-                                  Icons.edit_outlined,
-                                  size: 20,
-                                  color: context.sc.activeBlue,
-                                ),
-                                onPressed: () => _openEditRecipeDialog(recipe),
+                              onPressed: () => _openEditRecipeDialog(recipe),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete recipe',
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 20,
+                                color: context.sc.textSecondary,
                               ),
-                              IconButton(
-                                tooltip: 'Delete recipe',
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 20,
-                                  color: context.sc.textSecondary,
-                                ),
-                                onPressed: () async {
-                                  final confirmed = await showSiqueDialog<bool>(
-                                    context: context,
-                                    builder: (ctx) => AlertDialog(
-                                      backgroundColor: context.sc.cardSurface,
-                                      title: const Text('Delete recipe?'),
-                                      content: Text(
-                                        'Delete "${recipe.name}" permanently?',
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.of(ctx).pop(false),
-                                          child: const Text('Cancel'),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.of(ctx).pop(true),
-                                          child: const Text('Delete'),
-                                        ),
-                                      ],
+                              onPressed: () async {
+                                final confirmed = await showSiqueDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    backgroundColor: context.sc.cardSurface,
+                                    title: const Text('Delete recipe?'),
+                                    content: Text(
+                                      'Delete "${recipe.name}" permanently?',
                                     ),
-                                  );
-                                  if (confirmed == true && mounted) {
-                                    ref
-                                        .read(customRecipesProvider.notifier)
-                                        .deleteRecipe(recipe.id);
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(false),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(true),
+                                        child: const Text('Delete'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirmed == true && mounted) {
+                                  ref
+                                      .read(customRecipesProvider.notifier)
+                                      .deleteRecipe(recipe.id);
+                                }
+                              },
+                            ),
+                          ],
                         ),
                       );
                     },

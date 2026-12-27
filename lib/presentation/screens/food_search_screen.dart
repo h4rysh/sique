@@ -53,9 +53,6 @@ class FoodSearchScreen extends ConsumerStatefulWidget {
   static Route<void> route({
     MealType mealType = MealType.lunch,
     DateTime? initialLoggedAt,
-    Rect? sourceRect,
-    BorderRadius? sourceBorderRadius,
-    Color? sourceColor,
   }) {
     return SiquePageRoute.spatialRise<void>(
       builder: (_) => FoodSearchScreen(
@@ -333,7 +330,10 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
   }
 
   void _quickLogFood(FoodItem food) {
-    AppHaptics.mediumImpact();
+    AppFeedback.playPair(
+      haptic: SiqueHaptic.success,
+      sound: SiqueSound.logFood,
+    );
     final db = ref.read(databaseProvider);
     final portionUnits = db.getPortionUnits(food.id);
     final defaultUnit = OilModifierDisplay.resolveDefaultUnit(
@@ -652,7 +652,7 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                   ),
                 ),
                 SizedBox(
-                  height: 58,
+                  height: 62,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -660,71 +660,92 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
                       final food = recentFoods[index];
-                      return SiqueBouncy(
-                        scaleDown: 0.94,
-                        onTap: () => _openPlateSheet(food),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                      return Container(
+                        padding: const EdgeInsets.only(right: 4),
+                        decoration: BoxDecoration(
+                          color: context.sc.cardSurface,
+                          borderRadius: AppRadii.mdBorderRadius,
+                          border: Border.all(
+                            color: context.sc.cardBorder,
+                            width: 0.8,
                           ),
-                          decoration: BoxDecoration(
-                            color: context.sc.cardSurface,
-                            borderRadius: AppRadii.mdBorderRadius,
-                            border: Border.all(
-                              color: context.sc.cardBorder,
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FoodSvgIcon(iconName: food.iconName, size: 22),
-                              const SizedBox(width: 6),
-                              ConstrainedBox(
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SiqueBouncy(
+                              scaleDown: 0.94,
+                              onTap: () => _openPlateSheet(food),
+                              child: ConstrainedBox(
                                 constraints: const BoxConstraints(
-                                  maxWidth: 160,
+                                  minHeight: 48,
                                 ),
-                                child: Text(
-                                  food.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.sc.textPrimary,
+                                child: Center(
+                                  widthFactor: 1.0,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      10,
+                                      6,
+                                      4,
+                                      6,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        FoodSvgIcon(
+                                          iconName: food.iconName,
+                                          size: 22,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 160,
+                                          ),
+                                          child: Text(
+                                            food.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: context.sc.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Semantics(
-                                button: true,
-                                label: 'Quick log ${food.name}',
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => _quickLogFood(food),
-                                  child: SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Center(
-                                      child: Container(
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: BoxDecoration(
-                                          color: context.sc.accentSoft,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          Icons.add_rounded,
-                                          size: 16,
-                                          color: context.sc.accent,
-                                        ),
+                            ),
+                            const SizedBox(width: 2),
+                            Semantics(
+                              button: true,
+                              label: 'Quick log ${food.name}',
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _quickLogFood(food),
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: context.sc.accentSoft,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        Icons.add_rounded,
+                                        size: 16,
+                                        color: context.sc.accent,
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       );
                     },

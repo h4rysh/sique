@@ -10,9 +10,6 @@ enum SiqueSound {
   none,
   detent,
   tick,
-  nav,
-  sheetOpen,
-  sheetClose,
   logFood,
   barcodeLock,
   weightSettle,
@@ -52,9 +49,6 @@ class AppSounds {
   static const Map<String, int> _priorityTiers = {
     'detent': 1,
     'tick': 1,
-    'nav': 1,
-    'sheet_open': 2,
-    'sheet_close': 2,
     'theme_wipe': 2,
     'log_food': 3,
     'weight_settle': 3,
@@ -105,12 +99,6 @@ class AppSounds {
         return 'detent';
       case SiqueSound.tick:
         return 'tick';
-      case SiqueSound.nav:
-        return 'nav';
-      case SiqueSound.sheetOpen:
-        return 'sheet_open';
-      case SiqueSound.sheetClose:
-        return 'sheet_close';
       case SiqueSound.logFood:
         return 'log_food';
       case SiqueSound.barcodeLock:
@@ -161,12 +149,6 @@ class AppSounds {
     final tier = _priorityTiers[sound] ?? 1;
     final lastHigh = _lastTier3PlusMs;
 
-    // Suppress trailing sheet_close when a commit/delete/milestone sound just fired.
-    if (sound == 'sheet_close' &&
-        lastHigh != null &&
-        (nowMs - lastHigh) < 350) {
-      return false;
-    }
     // Suppress duplicate tier-3 action sounds within 160ms (e.g. logFood + weightSettle).
     if (tier == 3 && lastHigh != null && (nowMs - lastHigh) < 160) {
       return false;
@@ -232,15 +214,6 @@ class AppSounds {
   /// Crisp tactile tap for steppers, chips, and segmented controls.
   static Future<void> tick({double rate = 1.0}) =>
       _dispatch('tick', rate: rate);
-
-  /// Subtle dry muted tap for bottom navigation tab switches.
-  static Future<void> nav() => _dispatch('nav');
-
-  /// Airy upward silk brush when opening a bottom sheet.
-  static Future<void> sheetOpen() => _dispatch('sheet_open');
-
-  /// Soft downward settle when closing a bottom sheet.
-  static Future<void> sheetClose() => _dispatch('sheet_close');
 
   /// Tactile ceramic/marimba pop when logging food.
   static Future<void> logFood() => _dispatch('log_food');

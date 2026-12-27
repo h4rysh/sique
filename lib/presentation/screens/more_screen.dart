@@ -12,12 +12,13 @@ import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/auth_legal_footer.dart';
 import 'package:sique/presentation/widgets/profile_avatar_button.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
+import 'package:sique/presentation/widgets/sique_page_route.dart';
 import 'package:sique/presentation/widgets/sique_sliding_segment.dart';
 import 'package:sique/presentation/widgets/sique_tonal_card.dart';
 import 'package:sique/presentation/widgets/sique_theme_wipe.dart';
 
 /// Hub screen for the "More" bottom navigation destination.
-/// Grouped into Apple Health inset cards:
+/// Grouped into Matte Obsidian inset cards:
 /// 1. Account & Profile
 /// 2. Coaching & Logging
 /// 3. Data & Integrations
@@ -488,7 +489,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         haptic: SiqueHaptic.light,
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute<void>(
+            SiquePageRoute<void>.push(
               builder: (_) => const AccountProfileScreen(),
             ),
           );
@@ -553,7 +554,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         onTap: () {
           Navigator.of(
             context,
-          ).push(MaterialPageRoute<void>(builder: (_) => destination));
+          ).push(SiquePageRoute<void>.push(builder: (_) => destination));
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),

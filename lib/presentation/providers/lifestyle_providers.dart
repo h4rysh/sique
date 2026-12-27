@@ -15,7 +15,6 @@ import 'package:sique/presentation/providers/food_log_providers.dart';
 import 'package:sique/presentation/providers/profile_providers.dart';
 import 'package:sique/presentation/providers/strategy_providers.dart';
 import 'package:sique/presentation/providers/weight_providers.dart';
-import 'package:sique/presentation/providers/workout_providers.dart';
 
 // ============================================================================
 // Intermittent Fasting Providers
@@ -153,7 +152,6 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
     ref.watch(databaseProvider);
     ref.listen<int>(foodLogsRevisionProvider, (_, __) => syncFromLogs());
     ref.listen(weightLogsProvider, (_, __) => syncFromLogs());
-    ref.listen(workoutSessionsProvider, (_, __) => syncFromLogs());
     ref.listen(bodyMeasurementsProvider, (_, __) => syncFromLogs());
     ref.listen(fastingSessionProvider, (_, __) => syncFromLogs());
     ref.listen<int>(biometricsRevisionProvider, (_, __) => syncFromLogs());
@@ -164,19 +162,15 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
     );
     ref.listen(userProfileProvider, (_, __) => syncFromLogs());
     ref.listen(weeklyMacroProgramProvider, (_, __) => syncFromLogs());
-    state = const [];
-    _initChallenges();
-    return state;
-  }
 
-  void _initChallenges() {
     final db = ref.read(databaseProvider);
     var active = db.challengesDao.getActiveChallenges();
 
     if (_consumeSuppressChallengeInitSync(db, db.currentUserId)) {
-      state = List.unmodifiable(active);
-      return;
+      return List.unmodifiable(active);
     }
+
+    final toCloudSync = <String, WeeklyChallengeModel>{};
 
     // Check if existing challenges expired (> 7 days since start)
     final now = ref.read(clockProvider)();
@@ -191,6 +185,7 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
               ? ChallengeStatus.completed
               : ChallengeStatus.failed;
           db.challengesDao.updateChallengeStatus(ch.id, status);
+          toCloudSync[ch.id] = ch.copyWith(status: status);
         }
       }
 
@@ -203,6 +198,7 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
 
       for (final ch in newChallenges) {
         db.challengesDao.upsertChallenge(ch);
+        toCloudSync[ch.id] = ch;
       }
       active = newChallenges;
     } else if (active.length < 3) {
@@ -239,6 +235,7 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
         }
         db.challengesDao.upsertChallenge(candidate);
         toppedUp.add(candidate);
+        toCloudSync[candidate.id] = candidate;
         existingIds.add(candidate.id);
         if (candidate.templateId != null) {
           existingTemplateIds.add(candidate.templateId!);
@@ -247,8 +244,30 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
       active = toppedUp;
     }
 
-    state = active;
-    syncFromLogs();
+    final syncRes = _syncChallengesList(active);
+    for (final ch in syncRes.changed) {
+      toCloudSync[ch.id] = ch;
+    }
+    if (syncRes.dayCompletionsUpdated) {
+      Future<void>.microtask(() {
+        if (!ref.mounted) return;
+        if (ref.read(dayCompletionsProvider.exists)) {
+          ref.read(dayCompletionsProvider.notifier).refresh();
+        }
+      });
+    }
+    if (toCloudSync.isNotEmpty) {
+      final pending = toCloudSync.values.toList(growable: false);
+      Future<void>.microtask(() {
+        if (!ref.mounted) return;
+        final cloud = ref.read(cloudSyncStateProvider.notifier);
+        for (final ch in pending) {
+          cloud.syncWeeklyChallenge(ch);
+        }
+      });
+    }
+
+    return List.unmodifiable(syncRes.list);
   }
 
   /// Reloads active challenges from SQLite (e.g., after check-in rollover).
@@ -300,61 +319,81 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
     return state;
   }
 
+  ({
+    List<WeeklyChallengeModel> list,
+    List<WeeklyChallengeModel> changed,
+    bool dayCompletionsUpdated,
+  })
+  _syncChallengesList(List<WeeklyChallengeModel> current) {
+    if (current.isEmpty) {
+      return (list: current, changed: const [], dayCompletionsUpdated: false);
+    }
+    final db = ref.read(databaseProvider);
+    final profile = ref.read(userProfileProvider);
+    final program = db.getCoachingProgram(userId: db.currentUserId);
+    final now = ref.read(clockProvider)();
+    final pTarget =
+        (profile.programMode == ProgramMode.manual &&
+            profile.customProteinGrams != null)
+        ? profile.customProteinGrams!
+        : profile.proteinPreference.gramsPerKg * profile.currentWeightKg;
+
+    var dayCompletionsUpdated = false;
+    final syncedList = <WeeklyChallengeModel>[];
+    final changedList = <WeeklyChallengeModel>[];
+    for (final ch in current) {
+      final res = db.challengesDao.syncChallengeWithLogsDetailed(
+        ch,
+        proteinTargetG: pTarget,
+        dailyCalorieTargetKcal:
+            program?.dailyAverageCalories ?? profile.customCalories,
+        scheduledWorkoutWeekdays: program?.workoutDays,
+        referenceDate: now,
+      );
+      if (res.dayCompletionsUpdated) {
+        dayCompletionsUpdated = true;
+      }
+      final newVal = res.syncedValue;
+      final isFulfilled = newVal >= ch.targetValue;
+      final nextStatus = isFulfilled
+          ? ChallengeStatus.completed
+          : (ch.status == ChallengeStatus.completed
+                ? ChallengeStatus.active
+                : ch.status);
+      if (newVal != ch.currentValue || nextStatus != ch.status) {
+        final updated = ch.copyWith(
+          currentValue: newVal,
+          status: nextStatus,
+          completedAt: isFulfilled ? (ch.completedAt ?? now) : null,
+          clearCompletedAt: !isFulfilled,
+        );
+        syncedList.add(updated);
+        changedList.add(updated);
+      } else {
+        syncedList.add(ch);
+      }
+    }
+    return (
+      list: syncedList,
+      changed: changedList,
+      dayCompletionsUpdated: dayCompletionsUpdated,
+    );
+  }
+
   /// Automatically synchronizes active challenge progress against SQLite logs.
   void syncFromLogs() {
     if (_isSyncing || state.isEmpty) return;
     _isSyncing = true;
     try {
-      final db = ref.read(databaseProvider);
-      final profile = ref.read(userProfileProvider);
-      final program = db.getCoachingProgram(userId: db.currentUserId);
-      final now = ref.read(clockProvider)();
-      final pTarget =
-          (profile.programMode == ProgramMode.manual &&
-              profile.customProteinGrams != null)
-          ? profile.customProteinGrams!
-          : profile.proteinPreference.gramsPerKg * profile.currentWeightKg;
-
-      var changed = false;
-      var dayCompletionsUpdated = false;
-      final syncedList = <WeeklyChallengeModel>[];
-      for (final ch in state) {
-        final res = db.challengesDao.syncChallengeWithLogsDetailed(
-          ch,
-          proteinTargetG: pTarget,
-          dailyCalorieTargetKcal:
-              program?.dailyAverageCalories ?? profile.customCalories,
-          scheduledWorkoutWeekdays: program?.workoutDays,
-          referenceDate: now,
-        );
-        if (res.dayCompletionsUpdated) {
-          dayCompletionsUpdated = true;
-        }
-        final newVal = res.syncedValue;
-        final isFulfilled = newVal >= ch.targetValue;
-        final nextStatus = isFulfilled
-            ? ChallengeStatus.completed
-            : (ch.status == ChallengeStatus.completed
-                  ? ChallengeStatus.active
-                  : ch.status);
-        if (newVal != ch.currentValue || nextStatus != ch.status) {
-          changed = true;
-          syncedList.add(
-            ch.copyWith(
-              currentValue: newVal,
-              status: nextStatus,
-              completedAt: isFulfilled ? (ch.completedAt ?? now) : null,
-              clearCompletedAt: !isFulfilled,
-            ),
-          );
-        } else {
-          syncedList.add(ch);
+      final res = _syncChallengesList(state);
+      if (res.changed.isNotEmpty) {
+        state = res.list;
+        final cloud = ref.read(cloudSyncStateProvider.notifier);
+        for (final ch in res.changed) {
+          cloud.syncWeeklyChallenge(ch);
         }
       }
-      if (changed) {
-        state = syncedList;
-      }
-      if (dayCompletionsUpdated) {
+      if (res.dayCompletionsUpdated) {
         Future<void>.microtask(() {
           if (!ref.mounted) return;
           if (ref.read(dayCompletionsProvider.exists)) {

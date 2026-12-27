@@ -8,6 +8,7 @@ import 'package:sique/presentation/screens/health_sync_settings_screen.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/google_account_card.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
+import 'package:sique/presentation/widgets/sique_page_route.dart';
 import 'package:sique/presentation/widgets/sique_snackbar_helper.dart';
 
 /// Unified Account, Sync, Export & Data Hub.
@@ -141,7 +142,7 @@ class AccountProfileScreen extends ConsumerWidget {
         onTap: () {
           Navigator.of(
             context,
-          ).push(MaterialPageRoute<void>(builder: (_) => destination));
+          ).push(SiquePageRoute<void>.push(builder: (_) => destination));
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),

@@ -148,11 +148,11 @@ class AppDatabase {
   ///
   /// Only runs when [targetUserId] has no `user_profile` row and no
   /// `onboarding_completed` setting yet, preventing cross-tenant leakage.
-  void migrateDefaultUserDataTo(String targetUserId) {
+  bool migrateDefaultUserDataTo(String targetUserId) {
     if (targetUserId.isEmpty ||
         targetUserId == 'default_user' ||
         targetUserId == 'guest') {
-      return;
+      return false;
     }
 
     const tenantTables = <String>[
@@ -183,7 +183,7 @@ class AppDatabase {
       'SELECT 1 FROM app_settings WHERE key = ? LIMIT 1;',
       ['$targetUserId:onboarding_completed'],
     ).isNotEmpty;
-    if (hasTargetProfile || hasTargetOnboarding) return;
+    if (hasTargetProfile || hasTargetOnboarding) return false;
 
     var hasDefaultData = false;
     for (final table in tenantTables) {
@@ -200,10 +200,21 @@ class AppDatabase {
         break;
       }
     }
+    final hasFoodsTable = db
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name = 'foods';",
+        )
+        .isNotEmpty;
+    if (!hasDefaultData && hasFoodsTable) {
+      hasDefaultData = db.select(
+        'SELECT 1 FROM foods WHERE created_by_user_id = ? LIMIT 1;',
+        ['default_user'],
+      ).isNotEmpty;
+    }
     final defaultSettings = db.select(
       "SELECT key, value FROM app_settings WHERE key LIKE 'default_user:%';",
     );
-    if (!hasDefaultData && defaultSettings.isEmpty) return;
+    if (!hasDefaultData && defaultSettings.isEmpty) return false;
 
     db.execute('BEGIN TRANSACTION;');
     try {
@@ -222,6 +233,16 @@ class AppDatabase {
           stmt.close();
         }
       }
+      if (hasFoodsTable) {
+        final migrateFoodsStmt = db.prepare(
+          'UPDATE foods SET created_by_user_id = ? WHERE created_by_user_id = ?;',
+        );
+        try {
+          migrateFoodsStmt.execute([targetUserId, 'default_user']);
+        } finally {
+          migrateFoodsStmt.close();
+        }
+      }
       final copySettingStmt = db.prepare('''
         INSERT OR IGNORE INTO app_settings (key, value)
         VALUES (?, ?);
@@ -237,6 +258,7 @@ class AppDatabase {
         copySettingStmt.close();
       }
       db.execute('COMMIT;');
+      return true;
     } catch (e, st) {
       try {
         db.execute('ROLLBACK;');

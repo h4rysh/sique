@@ -236,7 +236,8 @@ class GoogleAccountCard extends ConsumerWidget {
                     );
                     if (confirm == true && context.mounted) {
                       await ref.read(authNotifierProvider.notifier).signOut();
-                      if (context.mounted) {
+                      if (context.mounted &&
+                          !ref.read(authNotifierProvider).isAuthenticated) {
                         Navigator.of(
                           context,
                           rootNavigator: true,

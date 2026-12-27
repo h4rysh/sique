@@ -381,9 +381,12 @@ class HealthSyncNotifier extends Notifier<HealthSyncState> {
             final sig =
                 '$todayStr:${kcal.toStringAsFixed(1)}:${p.toStringAsFixed(1)}:${c.toStringAsFixed(1)}:${f.toStringAsFixed(1)}:${fib.toStringAsFixed(1)}';
             if (_db.getSetting('hc_last_written_nutrition', '') != sig) {
+              final dayStart = DateTime(now.year, now.month, now.day);
+              final minEndTime = dayStart.add(const Duration(minutes: 1));
+              final endTime = now.isAfter(minEndTime) ? now : minEndTime;
               final wrote = await adapter.writeNutritionSummary(
-                startTime: DateTime(now.year, now.month, now.day, 8, 0),
-                endTime: now,
+                startTime: dayStart,
+                endTime: endTime,
                 mealName: 'Sique Daily Intake',
                 calories: kcal,
                 protein: p,
@@ -475,7 +478,7 @@ final healthSyncAdapterProvider = Provider<HealthSyncAdapter>((ref) {
   return HealthConnectSyncAdapter();
 });
 
-/// Riverpod StateNotifierProvider for Health Connect synchronization.
+/// Riverpod NotifierProvider for Health Connect synchronization.
 final healthConnectSyncProvider =
     NotifierProvider<HealthSyncNotifier, HealthSyncState>(
       HealthSyncNotifier.new,

@@ -6,8 +6,19 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sique/data/local/app_database.dart';
+import 'package:sique/data/services/crashlytics_telemetry.dart';
 import 'package:sique/domain/models/user_account.dart';
 import 'package:sique/domain/repositories/auth_repository.dart';
+
+/// Exception thrown for user-facing authentication failures such as missing
+/// identity tokens or misconfigured sign-in credentials.
+class AuthException implements Exception {
+  const AuthException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 /// Production implementation of [AuthRepository] combining Google OAuth,
 /// Firebase Authentication, and local SQLite session persistence.
@@ -202,8 +213,26 @@ class FirebaseAuthRepository implements AuthRepository {
       }
       final UserAccount user;
       if (auth != null) {
+        final idToken = googleAuth.idToken;
+        if (idToken == null || idToken.isEmpty) {
+          CrashlyticsTelemetry.logBreadcrumb('auth:missing_id_token_sign_in');
+          try {
+            await _googleSignIn.signOut();
+          } catch (e, st) {
+            developer.log(
+              'Google sign-out rollback failed after missing idToken',
+              name: 'FirebaseAuthRepository',
+              error: e,
+              stackTrace: st,
+            );
+          }
+          throw const AuthException(
+            'Google Sign-In did not return an identity token. '
+            'Please try again or verify your Google account.',
+          );
+        }
         final credential = fb_auth.GoogleAuthProvider.credential(
-          idToken: googleAuth.idToken,
+          idToken: idToken,
         );
         final userCredential = await auth.signInWithCredential(credential);
         final fbUser = userCredential.user;
@@ -316,8 +345,16 @@ class FirebaseAuthRepository implements AuthRepository {
         );
       }
       final googleAuth = googleUser.authentication;
+      final idToken = googleAuth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        CrashlyticsTelemetry.logBreadcrumb('auth:missing_id_token_reauth');
+        throw const AuthException(
+          'Google re-authentication did not return an identity token. '
+          'Please try again.',
+        );
+      }
       final credential = fb_auth.GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
+        idToken: idToken,
       );
       await fbUser.reauthenticateWithCredential(credential);
       if (beforeDelete != null) {
@@ -332,6 +369,7 @@ class FirebaseAuthRepository implements AuthRepository {
         (_currentCachedUser != null &&
             _currentCachedUser!.authProvider == AuthProviderType.google)) {
       try {
+        await _ensureInitialized();
         await _googleSignIn.disconnect();
       } catch (e, st) {
         developer.log(
@@ -362,9 +400,9 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     try {
       await _firebaseAuth?.signOut();
-    } on Exception catch (e, st) {
+    } catch (e, st) {
       developer.log(
-        'Exception during FirebaseAuth.signOut',
+        'Error during FirebaseAuth.signOut',
         name: 'FirebaseAuthRepository',
         error: e,
         stackTrace: st,
@@ -372,17 +410,11 @@ class FirebaseAuthRepository implements AuthRepository {
     }
 
     try {
+      await _ensureInitialized();
       await _googleSignIn.signOut();
-    } on PlatformException catch (e, st) {
+    } catch (e, st) {
       developer.log(
-        'PlatformException during GoogleSignIn.signOut',
-        name: 'FirebaseAuthRepository',
-        error: e,
-        stackTrace: st,
-      );
-    } on Exception catch (e, st) {
-      developer.log(
-        'Exception during GoogleSignIn.signOut',
+        'Error during GoogleSignIn.signOut',
         name: 'FirebaseAuthRepository',
         error: e,
         stackTrace: st,

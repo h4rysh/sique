@@ -21,7 +21,6 @@ import 'package:sique/presentation/providers/food_log_providers.dart';
 import 'package:sique/presentation/providers/lifestyle_providers.dart';
 import 'package:sique/presentation/providers/profile_providers.dart';
 import 'package:sique/presentation/providers/weight_providers.dart';
-import 'package:sique/presentation/providers/workout_providers.dart';
 
 export 'lifestyle_providers.dart';
 
@@ -446,8 +445,12 @@ class WeeklyMacroProgramNotifier extends Notifier<WeeklyMacroProgram> {
     final cloud = ref.read(cloudSyncStateProvider.notifier);
     cloud.syncCheckIn(checkIn);
     cloud.syncRootState();
-    if (replaceChallenges && ref.read(weeklyChallengesProvider.exists)) {
-      for (final ch in ref.read(weeklyChallengesProvider)) {
+    if (replaceChallenges) {
+      final activeChallenges =
+          (nextChallenges != null && nextChallenges.isNotEmpty)
+          ? nextChallenges
+          : db.challengesDao.getActiveChallenges(userId: uid);
+      for (final ch in activeChallenges) {
         cloud.syncWeeklyChallenge(ch);
       }
     }
@@ -538,6 +541,7 @@ class WeeklyMacroProgramNotifier extends Notifier<WeeklyMacroProgram> {
     // never raises a CircularDependencyError while reverting inside this notifier.
     final container = ref.container;
     Future.microtask(() {
+      if (!ref.mounted) return;
       container.invalidate(weeklyChallengesProvider);
     });
     ref.invalidate(coachingCheckInHistoryProvider);
@@ -700,7 +704,6 @@ final checkInRecommendationV2Provider = Provider<CheckInRecommendationV2>((
   final driverSummary = ref.watch(expenditureDriverSummaryProvider);
   ref.watch(foodLogsRevisionProvider);
   ref.watch(weightLogsProvider);
-  ref.watch(workoutSessionsProvider);
   ref.watch(bodyMeasurementsProvider);
   ref.watch(fastingSessionProvider);
   ref.watch(dayCompletionsProvider);

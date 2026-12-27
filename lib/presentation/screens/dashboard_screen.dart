@@ -103,20 +103,41 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: SiquePullToSync(
           onRefresh: () async {
             final currentSync = ref.read(healthConnectSyncProvider);
+            final isAuthenticated = ref
+                .read(authNotifierProvider)
+                .user
+                .isAuthenticated;
+            final cloudFuture = isAuthenticated
+                ? ref
+                      .read(cloudSyncStateProvider.notifier)
+                      .syncNow()
+                      .timeout(
+                        const Duration(seconds: 6),
+                        onTimeout: () => false,
+                      )
+                : null;
             if (!currentSync.hasPermissions) {
               ref.read(weightLogsProvider.notifier).refresh();
               ref.read(foodLogsRevisionProvider.notifier).bump();
-              await Future<void>.delayed(const Duration(milliseconds: 220));
+              if (cloudFuture != null) {
+                await cloudFuture;
+              } else {
+                await Future<void>.delayed(const Duration(milliseconds: 220));
+              }
               return;
             }
             final lastSync = currentSync.lastSyncedAt;
             final days = lastSync == null
                 ? 14
                 : (now.difference(lastSync).inDays + 2).clamp(3, 14);
-            await ref
+            final healthFuture = ref
                 .read(healthConnectSyncProvider.notifier)
                 .syncNow(trailingDays: days)
                 .timeout(const Duration(seconds: 6), onTimeout: () => false);
+            await Future.wait<bool>([
+              healthFuture,
+              if (cloudFuture != null) cloudFuture,
+            ]);
             if (!context.mounted) return;
             final after = ref.read(healthConnectSyncProvider);
             if (after.errorMessage != null) {
@@ -144,7 +165,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    // 1. Crisp Apple Health SliverAppBar with scroll-linked title compression
+                    // 1. Crisp Matte Obsidian SliverAppBar with scroll-linked title compression
                     SliverAppBar(
                       backgroundColor: sc.background,
                       surfaceTintColor: Colors.transparent,
@@ -291,30 +312,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           // Primary CTA (+ Log Food) — Weight & Quick Add live in the center '+' FAB
                           SiqueEntrance(
                             index: 1,
-                            child: Builder(
-                              builder: (btnCtx) => _buildActionPill(
-                                context: context,
-                                sc: sc,
-                                icon: Icons.add_rounded,
-                                label: 'Log Food',
-                                isPrimary: true,
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    FoodSearchScreen.route(
-                                      mealType: MealType.forHour(now.hour),
-                                      initialLoggedAt: selectedDateWithTime,
-                                      sourceRect: SiqueContainerRoute.rectOf(
-                                        btnCtx,
-                                      ),
-                                      sourceBorderRadius: BorderRadius.circular(
-                                        AppRadii.pill,
-                                      ),
-                                      sourceColor: sc.buttonBackground,
-                                    ),
-                                  );
-                                },
-                              ),
+                            child: _buildActionPill(
+                              context: context,
+                              sc: sc,
+                              icon: Icons.add_rounded,
+                              label: 'Log Food',
+                              isPrimary: true,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  FoodSearchScreen.route(
+                                    mealType: MealType.forHour(now.hour),
+                                    initialLoggedAt: selectedDateWithTime,
+                                  ),
+                                );
+                              },
                             ),
                           ),
                           AnimatedSize(

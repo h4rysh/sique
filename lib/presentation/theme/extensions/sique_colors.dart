@@ -123,7 +123,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     dockBorder: Color(0xFFD2D6DF),
   );
 
-  /// Apple Health OLED dark theme — Monochrome Ink + Vitality Coral-Red.
+  /// Matte Obsidian OLED dark theme — Monochrome Ink + Vitality Coral-Red.
   static const SiqueColors dark = SiqueColors(
     background: Color(0xFF09090B),
     surface: Color(0xFF1C1C1E),

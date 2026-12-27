@@ -20,7 +20,7 @@ void main() {
 
   group('AppSounds', () {
     test(
-      'trigger dispatches all 12 active sound names and skips none',
+      'trigger dispatches all 9 active sound names and skips none',
       () async {
         final played = <String>[];
         AppSounds.testHook = played.add;
@@ -33,10 +33,6 @@ void main() {
               sound == SiqueSound.errorKnock) {
             await Future<void>.delayed(const Duration(milliseconds: 170));
           }
-          if (sound == SiqueSound.sheetClose) {
-            await AppSounds.trigger(sound);
-            continue;
-          }
           await AppSounds.trigger(sound);
         }
 
@@ -45,9 +41,6 @@ void main() {
           equals([
             'detent',
             'tick',
-            'nav',
-            'sheet_open',
-            'sheet_close',
             'log_food',
             'barcode_lock',
             'weight_settle',
@@ -88,14 +81,13 @@ void main() {
     );
 
     test(
-      'arbiter suppresses trailing sheet_close and duplicate tier-3 cues',
+      'arbiter suppresses duplicate tier-3 cues while allowing tier 4',
       () async {
         final played = <String>[];
         AppSounds.testHook = played.add;
 
         await AppSounds.logFood();
         await AppSounds.weightSettle(); // suppressed (< 160ms after tier 3)
-        await AppSounds.sheetClose(); // suppressed (< 350ms after tier 3)
         await AppSounds.milestone(); // tier 4 always plays
 
         expect(played, equals(['log_food', 'milestone']));

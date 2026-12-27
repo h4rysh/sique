@@ -28,6 +28,7 @@ class BackupExportRepository {
     'exp_step_prior_enabled',
     'expenditure_sensitivity',
     'goal_started_at',
+    'haptics_enabled',
     'hc_sync_enabled',
     'hc_trailing_days',
     'hc_write_nutrition',

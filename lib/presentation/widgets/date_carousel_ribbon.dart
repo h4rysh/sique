@@ -96,7 +96,7 @@ class _DateCarouselRibbonState extends State<DateCarouselRibbon> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Apple Health Top Navigation Bar:
+        // Matte Obsidian Top Navigation Bar:
         // Today ▾                                    [ ••• ]
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

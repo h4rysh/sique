@@ -76,9 +76,16 @@ jobs:
           fi
 
       - name: Build Android Slim Split-per-ABI APKs & App Bundle
+        env:
+          GOOGLE_SERVER_CLIENT_ID: ${{ secrets.GOOGLE_SERVER_CLIENT_ID }}
         run: |
-          flutter build apk --release --split-per-abi
-          flutter build appbundle --release
+          if [ -z "$GOOGLE_SERVER_CLIENT_ID" ]; then
+            echo "::warning::GOOGLE_SERVER_CLIENT_ID secret is not set; Credential Manager will rely on google-services.json fallback."
+          fi
+          flutter build apk --release --split-per-abi \
+            --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
+          flutter build appbundle --release \
+            --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
 
       - name: Cleanup Signing & Firebase Secrets from Runner
         if: always()

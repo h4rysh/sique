@@ -21,6 +21,80 @@ class FakeHealth extends Health {
   bool shouldThrow;
   List<HealthDataType>? lastHasPermissionsTypes;
   List<HealthDataType>? lastRequestAuthTypes;
+  final List<String> nutritionCallLog = [];
+  DateTime? lastDeletedStart;
+  DateTime? lastDeletedEnd;
+  DateTime? lastWriteStart;
+  DateTime? lastWriteEnd;
+
+  @override
+  Future<bool> delete({
+    required HealthDataType type,
+    required DateTime startTime,
+    DateTime? endTime,
+  }) async {
+    nutritionCallLog.add('delete:${type.name}');
+    lastDeletedStart = startTime;
+    lastDeletedEnd = endTime;
+    return true;
+  }
+
+  @override
+  Future<bool> writeMeal({
+    required MealType mealType,
+    required DateTime startTime,
+    required DateTime endTime,
+    double? caloriesConsumed,
+    double? carbohydrates,
+    double? protein,
+    double? fatTotal,
+    String? name,
+    double? caffeine,
+    double? calcium,
+    double? vitaminA,
+    double? b1Thiamin,
+    double? b2Riboflavin,
+    double? b3Niacin,
+    double? b5PantothenicAcid,
+    double? b6Pyridoxine,
+    double? b7Biotin,
+    double? b9Folate,
+    double? b12Cobalamin,
+    double? cholesterol,
+    double? chloride,
+    double? chromium,
+    String? clientRecordId,
+    double? clientRecordVersion,
+    double? copper,
+    double? fatUnsaturated,
+    double? fatMonounsaturated,
+    double? fatPolyunsaturated,
+    double? fatSaturated,
+    double? fatTransMonoenoic,
+    double? fiber,
+    double? iodine,
+    double? iron,
+    double? magnesium,
+    double? manganese,
+    double? molybdenum,
+    double? phosphorus,
+    double? potassium,
+    double? selenium,
+    double? sodium,
+    double? sugar,
+    double? vitaminC,
+    double? vitaminD,
+    double? vitaminE,
+    double? vitaminK,
+    double? water,
+    double? zinc,
+    RecordingMethod recordingMethod = RecordingMethod.automatic,
+  }) async {
+    nutritionCallLog.add('writeMeal');
+    lastWriteStart = startTime;
+    lastWriteEnd = endTime;
+    return true;
+  }
 
   @override
   Future<void> configure() async {
@@ -460,5 +534,57 @@ void main() {
         );
       },
     );
+
+    test(
+      'writeNutritionSummary deletes existing day records before writing and allows pre-08:00 windows',
+      () async {
+        final fakeHealth = FakeHealth();
+        final adapter = HealthConnectSyncAdapter(
+          health: fakeHealth,
+          isAndroidOverride: true,
+        );
+
+        final wrote = await adapter.writeNutritionSummary(
+          startTime: DateTime(2026, 12, 27, 0, 0),
+          endTime: DateTime(2026, 12, 27, 6, 30),
+          mealName: 'Sique Daily Intake',
+          calories: 520,
+          protein: 32,
+          carbs: 58,
+          fat: 16,
+        );
+
+        expect(wrote, isTrue);
+        expect(
+          fakeHealth.nutritionCallLog,
+          equals(['delete:NUTRITION', 'writeMeal']),
+        );
+        expect(fakeHealth.lastDeletedStart, equals(DateTime(2026, 12, 27)));
+        expect(fakeHealth.lastDeletedEnd, equals(DateTime(2026, 12, 28)));
+        expect(fakeHealth.lastWriteStart, equals(DateTime(2026, 12, 27, 0, 0)));
+        expect(fakeHealth.lastWriteEnd, equals(DateTime(2026, 12, 27, 6, 30)));
+      },
+    );
+
+    test('writeNutritionSummary rejects endTime <= startTime', () async {
+      final fakeHealth = FakeHealth();
+      final adapter = HealthConnectSyncAdapter(
+        health: fakeHealth,
+        isAndroidOverride: true,
+      );
+
+      final wrote = await adapter.writeNutritionSummary(
+        startTime: DateTime(2026, 12, 27, 8, 0),
+        endTime: DateTime(2026, 12, 27, 6, 30),
+        mealName: 'Sique Daily Intake',
+        calories: 520,
+        protein: 32,
+        carbs: 58,
+        fat: 16,
+      );
+
+      expect(wrote, isFalse);
+      expect(fakeHealth.nutritionCallLog, isEmpty);
+    });
   });
 }

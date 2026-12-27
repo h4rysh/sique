@@ -57,10 +57,12 @@ class _AuthGateScreenState extends ConsumerState<AuthGateScreen> {
       if (success) {
         _proceed();
       } else {
-        showSiqueSnackBar(
-          context,
-          'Google Sign-In was cancelled or incomplete.',
-        );
+        final authState = ref.read(authNotifierProvider);
+        final message =
+            authState is AuthError && authState.message.trim().isNotEmpty
+            ? authState.message
+            : 'Google Sign-In was cancelled or incomplete.';
+        showSiqueSnackBar(context, message);
       }
     } catch (e, st) {
       developer.log(

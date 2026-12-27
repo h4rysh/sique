@@ -40,6 +40,18 @@ abstract class NotificationPlatformClient {
   Future<SiqueNotificationRoute?> getLaunchRoute();
 }
 
+/// Resolves the persisted authenticated tenant ID (when present) before
+/// marking today complete in [db]. Used by the background notification isolate.
+@visibleForTesting
+void markNotificationDayComplete(AppDatabase db, {DateTime? now}) {
+  final session = db.getAccountSession();
+  if (session != null && session.isAuthenticated && session.id.isNotEmpty) {
+    db.setUserId(session.id);
+  }
+  final todayStr = DateFormat('yyyy-MM-dd').format(now ?? DateTime.now());
+  db.setDayComplete(todayStr, true);
+}
+
 /// Top-level background callback invoked by Android when the user taps a shade
 /// action button while the app isolate is backgrounded or terminated.
 @pragma('vm:entry-point')
@@ -88,8 +100,7 @@ Future<void> siqueNotificationBackgroundHandler(
     AppDatabase? db;
     try {
       db = await AppDatabase.open();
-      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      db.setDayComplete(todayStr, true);
+      markNotificationDayComplete(db);
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.cancel(id: kNotifEodWrap);
     } catch (e, st) {

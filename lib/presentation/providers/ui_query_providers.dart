@@ -13,7 +13,6 @@ import 'package:sique/presentation/providers/food_log_providers.dart';
 import 'package:sique/presentation/providers/profile_providers.dart';
 import 'package:sique/presentation/providers/strategy_providers.dart';
 import 'package:sique/presentation/providers/weight_providers.dart';
-import 'package:sique/presentation/providers/workout_providers.dart';
 
 /// Bumped whenever strategy settings (such as `strategy_program_finalized`)
 /// change so UI banners reactively rebuild.
@@ -108,7 +107,6 @@ final challengeCompletionDotsProvider =
       ref.watch(foodLogsRevisionProvider);
       ref.watch(biometricsRevisionProvider);
       ref.watch(weightLogsProvider);
-      ref.watch(workoutSessionsProvider);
       final db = ref.watch(databaseProvider);
       final profile = ref.watch(userProfileProvider);
       final pTarget =

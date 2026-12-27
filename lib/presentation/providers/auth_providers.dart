@@ -179,14 +179,17 @@ class AuthNotifier extends Notifier<AuthState> {
       if (!ref.mounted) return;
       if (currentUser != null) {
         _db.saveAccountSession(currentUser);
-        _db.migrateDefaultUserDataTo(currentUser.id);
+        final migratedGuestData = _db.migrateDefaultUserDataTo(currentUser.id);
         _db.setUserId(currentUser.id);
         await ref
             .read(cloudSyncStateProvider.notifier)
             .hydrateForSignIn(currentUser.id);
+        if (!ref.mounted) return;
+        if (migratedGuestData) {
+          unawaited(ref.read(cloudSyncStateProvider.notifier).syncNow());
+        }
         unawaited(CrashlyticsTelemetry.bindUser(currentUser.id));
         CrashlyticsTelemetry.logBreadcrumb('auth:session_restored');
-        if (!ref.mounted) return;
         state = AuthAuthenticated(currentUser);
       } else if (state.isAuthenticated && _authRepo.isConfigured) {
         ref.read(cloudSyncStateProvider.notifier).resetState();
@@ -219,18 +222,21 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       final user = await _authRepo.signInWithGoogle();
       _db.saveAccountSession(user);
-      _db.migrateDefaultUserDataTo(user.id);
+      final migratedGuestData = _db.migrateDefaultUserDataTo(user.id);
       _db.setUserId(user.id);
       await ref.read(cloudSyncStateProvider.notifier).hydrateForSignIn(user.id);
+      if (!ref.mounted) return true;
+      if (migratedGuestData) {
+        unawaited(ref.read(cloudSyncStateProvider.notifier).syncNow());
+      }
       unawaited(CrashlyticsTelemetry.bindUser(user.id));
       CrashlyticsTelemetry.logBreadcrumb('auth:sign_in_ok');
-      if (!ref.mounted) return true;
       state = AuthAuthenticated(user);
       return true;
     } catch (e) {
       if (!ref.mounted) return false;
       final cleanMessage = e.toString().replaceFirst(
-        RegExp(r'^(Exception|StateError):\s*'),
+        RegExp(r'^(Exception|AuthException|ArgumentError|StateError):\s*'),
         '',
       );
       state = AuthError(
@@ -277,7 +283,7 @@ class AuthNotifier extends Notifier<AuthState> {
     } catch (e) {
       if (!ref.mounted) return false;
       final cleanMessage = e.toString().replaceFirst(
-        RegExp(r'^(Exception|ArgumentError|StateError):\s*'),
+        RegExp(r'^(Exception|AuthException|ArgumentError|StateError):\s*'),
         '',
       );
       state = AuthError(
@@ -423,14 +429,7 @@ class AuthNotifier extends Notifier<AuthState> {
     ref.read(cloudSyncStateProvider.notifier).resetState();
     try {
       await _authRepo.signOut();
-    } on PlatformException catch (e, st) {
-      developer.log(
-        'Platform error during remote signOut',
-        name: 'AuthProviders',
-        error: e,
-        stackTrace: st,
-      );
-    } on Exception catch (e, st) {
+    } catch (e, st) {
       developer.log(
         'Error during remote signOut',
         name: 'AuthProviders',
@@ -526,7 +525,7 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return repo;
 });
 
-/// Riverpod StateNotifierProvider for authentication state.
+/// Riverpod NotifierProvider for authentication state.
 final authNotifierProvider = NotifierProvider<AuthNotifier, AuthState>(
   AuthNotifier.new,
 );

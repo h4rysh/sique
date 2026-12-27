@@ -410,6 +410,7 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
     double fiber = 0.0,
   }) async {
     if (!_isAndroid ||
+        !endTime.isAfter(startTime) ||
         !calories.isFinite ||
         calories <= 0 ||
         !protein.isFinite ||
@@ -434,6 +435,26 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
           permissions: const [HealthDataAccess.WRITE],
         );
         if (!granted) return false;
+      }
+      final dayStart = DateTime(startTime.year, startTime.month, startTime.day);
+      final dayEnd = DateTime(
+        startTime.year,
+        startTime.month,
+        startTime.day + 1,
+      );
+      try {
+        await _health.delete(
+          type: HealthDataType.NUTRITION,
+          startTime: dayStart,
+          endTime: dayEnd,
+        );
+      } catch (e, st) {
+        developer.log(
+          'Pre-write Health Connect nutrition delete failed; proceeding with write',
+          name: 'HealthConnectSyncAdapter',
+          error: e,
+          stackTrace: st,
+        );
       }
       return await _health.writeMeal(
         mealType: MealType.UNKNOWN,

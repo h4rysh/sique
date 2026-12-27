@@ -59,8 +59,12 @@ class _NutritionLabelOcrSheetState extends State<NutritionLabelOcrSheet> {
       setState(() => _preview = null);
       return;
     }
+    final trimmedBarcode = widget.barcode.trim();
+    final fallbackName = trimmedBarcode.isNotEmpty
+        ? 'Packaged Item ($trimmedBarcode)'
+        : 'Packaged Item';
     final name = _nameCtrl.text.trim().isEmpty
-        ? 'Packaged Item (${widget.barcode})'
+        ? fallbackName
         : _nameCtrl.text.trim();
     final parsed = NutritionLabelOcrParser.parse(raw, fallbackName: name);
     final hasAnyNutrition =

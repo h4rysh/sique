@@ -55,7 +55,7 @@ class OpenFoodFactsService {
             .listen((_) {})
             .cancel()
             .timeout(const Duration(seconds: 2), onTimeout: () {});
-        return null;
+        return cached;
       }
       final contentLength = streamed.contentLength;
       if (contentLength != null && contentLength > _maxResponseBytes) {
@@ -63,7 +63,7 @@ class OpenFoodFactsService {
             .listen((_) {})
             .cancel()
             .timeout(const Duration(seconds: 2), onTimeout: () {});
-        return null;
+        return cached;
       }
 
       final bytes = <int>[];
@@ -71,17 +71,17 @@ class OpenFoodFactsService {
       await for (final chunk in streamed.stream.timeout(_requestTimeout)) {
         if (deadline.elapsed > _requestTimeout ||
             bytes.length + chunk.length > _maxResponseBytes) {
-          return null;
+          return cached;
         }
         bytes.addAll(chunk);
       }
 
       final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map<String, dynamic>) return null;
+      if (decoded is! Map<String, dynamic>) return cached;
       if (decoded['status'] != 1) return null;
 
       final productMap = decoded['product'];
-      if (productMap is! Map<String, dynamic>) return null;
+      if (productMap is! Map<String, dynamic>) return cached;
 
       final rawName = (productMap['product_name'] as String?)?.trim() ?? '';
       if (rawName.isEmpty) return null;
@@ -152,7 +152,7 @@ class OpenFoodFactsService {
         name: 'OpenFoodFactsService',
         error: e,
       );
-      return null;
+      return cached;
     } catch (e, st) {
       developer.log(
         'OpenFoodFacts lookup failed (offline or invalid payload)',
@@ -160,7 +160,7 @@ class OpenFoodFactsService {
         error: e,
         stackTrace: st,
       );
-      return null;
+      return cached;
     }
   }
 

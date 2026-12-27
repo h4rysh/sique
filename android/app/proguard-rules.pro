@@ -16,6 +16,8 @@
 # Google Sign-In & Firebase Auth / Core
 -keep class io.flutter.plugins.googlesignin.** { *; }
 -keep class com.google.android.gms.auth.api.signin.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
 -keep class io.flutter.plugins.firebase.** { *; }
 -keep class com.google.firebase.FirebaseApp { *; }
 -keep class com.google.firebase.auth.** { *; }
