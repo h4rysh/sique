@@ -6,6 +6,7 @@ import 'package:sique/data/local/app_database.dart';
 import 'package:sique/domain/models/food_models.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
+import 'package:sique/presentation/providers/plate_staging_provider.dart';
 import 'package:sique/presentation/screens/food_log_screen.dart';
 import 'package:sique/presentation/screens/food_search_screen.dart';
 import 'package:sique/presentation/screens/plate_serving_sheet.dart';
@@ -545,7 +546,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify header and chips are visible
-      expect(find.text('RECENT & FREQUENT (1-TAP)'), findsOneWidget);
+      expect(find.text('RECENT & FREQUENT'), findsOneWidget);
       expect(find.text('Paneer Tikka'), findsWidgets);
       expect(find.text('Dal Makhani'), findsWidgets);
 
@@ -554,7 +555,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Recent chips header should be hidden
-      expect(find.text('RECENT & FREQUENT (1-TAP)'), findsNothing);
+      expect(find.text('RECENT & FREQUENT'), findsNothing);
       expect(find.text('Paneer Tikka'), findsNothing);
 
       // Clear search query
@@ -562,7 +563,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Recent chips should reappear
-      expect(find.text('RECENT & FREQUENT (1-TAP)'), findsOneWidget);
+      expect(find.text('RECENT & FREQUENT'), findsOneWidget);
       expect(find.text('Paneer Tikka'), findsWidgets);
     });
 
@@ -606,7 +607,7 @@ void main() {
       expect(find.byType(PlateServingSheet), findsOneWidget);
     });
 
-    testWidgets('1-tap + icon logs food directly to Plate with SnackBar', (
+    testWidgets('recent chip + icon stages food onto Staging Plate', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(393, 852);
@@ -624,12 +625,17 @@ void main() {
         ),
       );
 
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedClock),
+        ],
+      );
+      addTearDown(container.dispose);
+
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            clockProvider.overrideWithValue(() => fixedClock),
-          ],
+        UncontrolledProviderScope(
+          container: container,
           child: MaterialApp(
             theme: AppTheme.darkTheme,
             home: const FoodSearchScreen(mealType: MealType.lunch),
@@ -638,15 +644,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Find the add icon button inside the recent chip
       final addIcon = find.byIcon(Icons.add_rounded);
       expect(addIcon, findsWidgets);
 
       await tester.tap(addIcon.first);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      // Verify SnackBar appears
-      expect(find.text('Logged 100g Roti to Plate'), findsOneWidget);
+      // Search stays open and item is staged on plate instead of logging immediately.
+      expect(find.byType(FoodSearchScreen), findsOneWidget);
+      expect(container.read(plateStagingProvider), hasLength(1));
+      expect(container.read(plateStagingProvider).first.food.name, 'Roti');
     });
   });
 }

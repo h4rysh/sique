@@ -184,7 +184,7 @@ class WeeklyProgramBuilder {
             : math.max(safeFloor, rawDayCals);
         macros = MacroAllocationService.computeDayMacros(
           calories: cals,
-          weightKg: profile.currentWeightKg,
+          weightKg: profile.proteinReferenceWeightKg,
           style: style,
           proteinPref: profile.proteinPreference,
           carbShareOverride: carbShareOverride,
@@ -415,7 +415,7 @@ class WeeklyProgramBuilder {
         final dayCals = remainingCalorieMap[i] ?? safeRemainingDaily;
         final macros = MacroAllocationService.computeDayMacros(
           calories: dayCals,
-          weightKg: profile.currentWeightKg,
+          weightKg: profile.proteinReferenceWeightKg,
           style: currentProgram.style,
           proteinPref: profile.proteinPreference,
           carbShareOverride: collabOverride,

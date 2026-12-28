@@ -26,9 +26,9 @@ enum ProgramMode {
 
 /// Protein target recommendation tier.
 enum ProteinPreference {
-  moderate('Moderate (1.6 g/kg)', 1.6),
-  high('High (2.0 g/kg)', 2.0),
-  extraHigh('Extra High (2.4 g/kg)', 2.4);
+  moderate('Moderate (1.4 g/kg)', 1.4),
+  high('High (1.8 g/kg)', 1.8),
+  extraHigh('Extra High (2.2 g/kg)', 2.2);
 
   const ProteinPreference(this.displayName, this.gramsPerKg);
   final String displayName;
@@ -144,6 +144,30 @@ class UserProfile {
     return const {};
   }
 
+  static double resolveProteinReferenceWeightKg({
+    required GoalType goalType,
+    required double currentWeightKg,
+    required double targetWeightKg,
+  }) {
+    final safeCurrent = (currentWeightKg.isFinite && currentWeightKg > 0)
+        ? currentWeightKg
+        : 70.0;
+    if (goalType == GoalType.fatLoss &&
+        targetWeightKg.isFinite &&
+        targetWeightKg > 0) {
+      return math.min(safeCurrent, targetWeightKg).clamp(30.0, 300.0);
+    }
+    return safeCurrent.clamp(30.0, 300.0);
+  }
+
+  /// Reference weight used for protein targets: goal weight during fat loss
+  /// (capped at current weight), current weight for maintenance/muscle gain.
+  double get proteinReferenceWeightKg => resolveProteinReferenceWeightKg(
+    goalType: goalType,
+    currentWeightKg: currentWeightKg,
+    targetWeightKg: targetWeightKg,
+  );
+
   /// Serializes user allergies deterministically for SQLite `user_profile.allergies`.
   static String serializeAllergiesForDb(Set<String> allergies) {
     if (allergies.isEmpty) return '';
@@ -209,7 +233,8 @@ class UserProfile {
       final totalCals = customCalories!.clamp(400.0, 10000.0).roundToDouble();
       var pG =
           customProteinGrams ??
-          (proteinPreference.gramsPerKg * safeWeightKg).roundToDouble();
+          (proteinPreference.gramsPerKg * proteinReferenceWeightKg)
+              .roundToDouble();
       final lowerFatBound = totalCals * 0.25 / 9.0;
       final upperFatBound = math.max(
         lowerFatBound,
@@ -281,9 +306,10 @@ class UserProfile {
       math.max(effectiveFloor, 6000.0),
     );
 
-    // Protein Target: gramsPerKg * currentWeightKg
-    final proteinGrams = (proteinPreference.gramsPerKg * currentWeightKg)
-        .roundToDouble();
+    // Protein Target: gramsPerKg * proteinReferenceWeightKg
+    final proteinGrams =
+        (proteinPreference.gramsPerKg * proteinReferenceWeightKg)
+            .roundToDouble();
     final proteinCalories = proteinGrams * 4.0;
 
     // Fat minimum: 25% of total calories, or 0.7g/kg minimum.

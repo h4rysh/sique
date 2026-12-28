@@ -632,11 +632,12 @@ class _Card02BiometricsState extends State<Card02Biometrics> {
                 ),
                 const SizedBox(height: 6),
                 SiqueWeightRuler(
-                  value: _heightCm.clamp(100.0, 250.0),
+                  value: _heightCm.roundToDouble().clamp(100.0, 250.0),
                   minValue: 100.0,
                   maxValue: 250.0,
                   unitLabel: 'cm',
-                  tickSpacing: 8.0,
+                  stepSize: 1.0,
+                  tickSpacing: 14.0,
                   onChanged: (newVal) {
                     final rounded = newVal.roundToDouble().clamp(100.0, 250.0);
                     setState(() {

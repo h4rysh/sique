@@ -336,7 +336,8 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
         (profile.programMode == ProgramMode.manual &&
             profile.customProteinGrams != null)
         ? profile.customProteinGrams!
-        : profile.proteinPreference.gramsPerKg * profile.currentWeightKg;
+        : profile.proteinPreference.gramsPerKg *
+              profile.proteinReferenceWeightKg;
 
     var dayCompletionsUpdated = false;
     final syncedList = <WeeklyChallengeModel>[];

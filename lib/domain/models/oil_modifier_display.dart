@@ -14,6 +14,15 @@ class OilModifierDisplay {
     OilModifier.twoTbsp, // Rich (+240 kcal)
   ];
 
+  /// 4 tiers for deep-fried dishes where Air-Fried / 0 Oil subtracts frying
+  /// oil (-80 kcal / 100g) and Standard keeps the DB deep-fried baseline.
+  static const List<OilModifier> deepFriedTiers = [
+    OilModifier.lowOil, // Air-Fried / 0 Oil (-80 kcal / 100g)
+    OilModifier.standard, // Standard deep-fried recipe (0 kcal adjustment)
+    OilModifier.oneTsp, // Light (+40 kcal)
+    OilModifier.oneTbsp, // Home (+120 kcal)
+  ];
+
   /// Returns whether the specified diet type is vegan.
   static bool isVegan(String? dietType) =>
       dietType?.trim().toLowerCase() == 'vegan';
@@ -31,7 +40,15 @@ class OilModifierDisplay {
   /// - Light (+40 kcal)
   /// - Home (+120 kcal)
   /// - Rich (+240 kcal)
-  static String getTierLabel(OilModifier modifier, {bool isVegan = false}) {
+  static String getTierLabel(
+    OilModifier modifier, {
+    bool isVegan = false,
+    bool isDeepFried = false,
+  }) {
+    if (isDeepFried) {
+      if (modifier == OilModifier.lowOil) return 'Air-Fried / 0 Oil';
+      if (modifier == OilModifier.standard) return 'Standard (0 kcal)';
+    }
     switch (modifier) {
       case OilModifier.lowOil:
         return 'Low Oil (-30 kcal)';
@@ -48,7 +65,19 @@ class OilModifierDisplay {
   }
 
   /// Detailed subtitle or description of the tier
-  static String getTierSubtitle(OilModifier modifier, {bool isVegan = false}) {
+  static String getTierSubtitle(
+    OilModifier modifier, {
+    bool isVegan = false,
+    bool isDeepFried = false,
+  }) {
+    if (isDeepFried) {
+      if (modifier == OilModifier.lowOil) {
+        return 'Air-fried or zero added frying oil (-80 kcal / 100g)';
+      }
+      if (modifier == OilModifier.standard) {
+        return 'Standard deep-fried recipe baseline (0 kcal adjustment)';
+      }
+    }
     final fat = isVegan ? 'oil' : 'oil or ghee';
     switch (modifier) {
       case OilModifier.lowOil:
@@ -66,7 +95,14 @@ class OilModifierDisplay {
   }
 
   /// Compact badge text for logged food timeline cards
-  static String getTimelineBadge(OilModifier modifier, {bool isVegan = false}) {
+  static String getTimelineBadge(
+    OilModifier modifier, {
+    bool isVegan = false,
+    bool isDeepFried = false,
+  }) {
+    if (isDeepFried && modifier == OilModifier.lowOil) {
+      return 'Air-Fried';
+    }
     final fat = isVegan ? 'Oil' : 'Ghee';
     switch (modifier) {
       case OilModifier.lowOil:

@@ -717,7 +717,7 @@ final checkInRecommendationV2Provider = Provider<CheckInRecommendationV2>((
   ).aggregate(userId: db.currentUserId, asOfDate: now);
   final proteinTargetG =
       snapshot.proteinTargetG ??
-      (profile.proteinPreference.gramsPerKg * profile.currentWeightKg);
+      (profile.proteinPreference.gramsPerKg * profile.proteinReferenceWeightKg);
   final mined = db.challengesDao.mineDeficitMetricsV2(
     userId: db.currentUserId,
     proteinTargetG: proteinTargetG,

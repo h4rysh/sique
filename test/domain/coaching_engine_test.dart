@@ -98,15 +98,15 @@ void main() {
         calories: calories,
         weightKg: weightKg,
         style: MacroProgramStyle.balanced,
-        proteinPref: ProteinPreference.high, // 2.0 g/kg
+        proteinPref: ProteinPreference.high, // 1.8 g/kg
       );
 
-      // Protein: 70 * 2.0 = 140g (560 kcal)
-      expect(target.proteinGrams, 140.0);
+      // Protein: 70 * 1.8 = 126g (504 kcal)
+      expect(target.proteinGrams, 126.0);
       // Fat: 2000 * 0.28 = 560 kcal / 9 = 62.2g -> 62g (558 kcal)
       expect(target.fatGrams, closeTo(62.0, 1.0));
-      // Remaining for carbs: 2000 - 560 - 558 = 882 kcal / 4 = 220.5g -> 221g
-      expect(target.carbsGrams, closeTo(221.0, 2.0));
+      // Remaining for carbs: 2000 - 504 - 558 = 938 kcal / 4 = 234.5g -> 235g
+      expect(target.carbsGrams, closeTo(235.0, 2.0));
 
       final totalMacroCals =
           (target.proteinGrams * 4) +
@@ -120,14 +120,14 @@ void main() {
         calories: calories,
         weightKg: weightKg,
         style: MacroProgramStyle.lowFat,
-        proteinPref: ProteinPreference.moderate, // 1.6 g/kg -> 112g
+        proteinPref: ProteinPreference.moderate, // 1.4 g/kg -> 98g
       );
 
-      expect(target.proteinGrams, 112.0);
+      expect(target.proteinGrams, 98.0);
       // Fat ~18%: 2000 * 0.18 = 360 kcal / 9 = 40g
       expect(target.fatGrams, closeTo(40.0, 1.0));
-      // Carbs receives the bulk: (2000 - 448 - 360) / 4 = 298g
-      expect(target.carbsGrams, closeTo(298.0, 2.0));
+      // Carbs receives the bulk: (2000 - 392 - 360) / 4 = 312g
+      expect(target.carbsGrams, closeTo(312.0, 2.0));
     });
 
     test(
@@ -137,14 +137,14 @@ void main() {
           calories: calories,
           weightKg: weightKg,
           style: MacroProgramStyle.lowCarb,
-          proteinPref: ProteinPreference.high, // 140g
+          proteinPref: ProteinPreference.high, // 126g
         );
 
-        expect(target.proteinGrams, 140.0);
+        expect(target.proteinGrams, 126.0);
         // Carbs ~20%: 2000 * 0.20 = 400 kcal / 4 = 100g
         expect(target.carbsGrams, closeTo(100.0, 1.0));
-        // Fat takes remaining: (2000 - 560 - 400) / 9 = 115.5g -> 116g
-        expect(target.fatGrams, closeTo(116.0, 1.0));
+        // Fat takes remaining: (2000 - 504 - 400) / 9 = 121.8g -> 122g
+        expect(target.fatGrams, closeTo(122.0, 1.0));
       },
     );
 
@@ -153,17 +153,17 @@ void main() {
         calories: calories,
         weightKg: weightKg,
         style: MacroProgramStyle.keto,
-        proteinPref: ProteinPreference.high, // 140g
+        proteinPref: ProteinPreference.high, // 126g
       );
 
-      expect(target.proteinGrams, 140.0);
+      expect(target.proteinGrams, 126.0);
       // Carbs <= 45g
       expect(target.carbsGrams, inInclusiveRange(25.0, 45.0));
-      // Fat takes ~75%: (2000 - 560 - 100) / 9 ~ 148g
+      // Fat takes ~75%: (2000 - 504 - 100) / 9 ~ 155g
       expect(target.fatGrams, greaterThan(135.0));
     });
 
-    test('High Protein style elevates protein (2.4 - 2.8 g/kg)', () {
+    test('High Protein style elevates protein (2.0 - 2.5 g/kg)', () {
       final target = CoachingEngine.computeDayMacros(
         calories: calories,
         weightKg: weightKg,
@@ -171,8 +171,8 @@ void main() {
         proteinPref: ProteinPreference.high,
       );
 
-      // High protein factor: (2.0 * 1.25).clamp(2.4, 2.8) = 2.5 g/kg -> 175g
-      expect(target.proteinGrams, 175.0);
+      // High protein factor: (1.8 * 1.20).clamp(2.0, 2.5) = 2.16 g/kg -> 151g
+      expect(target.proteinGrams, 151.0);
       // Fat ~25%: 500 kcal / 9 = 56g
       expect(target.fatGrams, closeTo(56.0, 2.0));
       expect(target.carbsGrams, greaterThan(100.0));

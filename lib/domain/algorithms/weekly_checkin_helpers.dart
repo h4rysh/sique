@@ -179,7 +179,9 @@ class WeeklyCheckInHelpers {
           '${currentRateAbs.toStringAsFixed(2)}%/wk target. Rate and calories '
           'were left unchanged — verify food log completeness and weigh-in '
           'consistency.';
-      final bumpedProtein = profile.proteinPreference.gramsPerKg < 2.0
+      final bumpedProtein =
+          profile.proteinPreference.gramsPerKg <
+              ProteinPreference.high.gramsPerKg
           ? ProteinPreference.high
           : null;
       return (

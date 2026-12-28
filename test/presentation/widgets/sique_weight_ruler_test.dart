@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sique/presentation/screens/onboarding/steps/onboarding_question_steps.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/sique_weight_ruler.dart';
 
@@ -21,6 +22,7 @@ void main() {
     String unitLabel = 'kg',
     required ValueChanged<double> onChanged,
     double tickSpacing = 12.0,
+    double stepSize = 0.1,
     bool disableAnimations = false,
   }) {
     return MaterialApp(
@@ -37,6 +39,7 @@ void main() {
                 maxValue: maxValue,
                 unitLabel: unitLabel,
                 tickSpacing: tickSpacing,
+                stepSize: stepSize,
                 onChanged: onChanged,
               ),
             ),
@@ -280,6 +283,76 @@ void main() {
       } finally {
         handle.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'integer stepSize=1.0 advances smoothly on small drags without snapping back',
+    (tester) async {
+      final emitted = <double>[];
+      double current = 175.0;
+
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            return buildHarness(
+              value: current,
+              minValue: 120.0,
+              maxValue: 230.0,
+              unitLabel: 'cm',
+              stepSize: 1.0,
+              tickSpacing: 14.0,
+              onChanged: (val) {
+                emitted.add(val);
+                setState(() => current = val);
+              },
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Drag left by 2 ticks (28px) — should move smoothly from 175 to 177.
+      await tester.drag(find.byType(SiqueWeightRuler), const Offset(-28, 0));
+      await tester.pumpAndSettle();
+
+      expect(emitted, isNotEmpty);
+      expect(current, greaterThanOrEqualTo(176.0));
+      expect(current, current.roundToDouble());
+    },
+  );
+
+  testWidgets(
+    'Step04Height gentle drag changes height instead of locking at 175 cm',
+    (tester) async {
+      double height = 175.0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: Step04Height(
+              initialHeightCm: 175.0,
+              onHeightChanged: (val) => height = val,
+              onNext: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Simulate a gentle drag (small incremental offset that previously locked).
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(SiqueWeightRuler)),
+      );
+      for (var i = 0; i < 6; i++) {
+        await gesture.moveBy(const Offset(-14, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(height, greaterThan(175.0));
+      expect(find.text('${height.round()}'), findsOneWidget);
     },
   );
 }

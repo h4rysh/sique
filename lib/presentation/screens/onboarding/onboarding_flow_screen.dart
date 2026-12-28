@@ -43,6 +43,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
   // Onboarding Profile State
   String _name = 'Athlete';
   bool _isMale = true;
+  bool _useImperial = false;
   int _age = 28;
   double _heightCm = 175.0;
   double _currentWeightKg = 75.0;
@@ -132,6 +133,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
     // Only preserve explicit custom TDEE override if onboarding was already completed
     // or user has a custom baseline distinct from factory 2350 default.
     final db = ref.read(databaseProvider);
+    _useImperial = ref.read(useImperialUnitsProvider);
     final isOnboardingDone =
         db.getSetting('onboarding_completed', 'false').toLowerCase() == 'true';
     _customTdeeOverride =
@@ -271,6 +273,11 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
     );
   }
 
+  void _setUseImperial(bool value) {
+    setState(() => _useImperial = value);
+    ref.read(useImperialUnitsProvider.notifier).setImperial(value);
+  }
+
   void _persistCurrentProfile({bool regenerateProgram = true}) {
     double floorCalories;
     if (_calorieFloorType == 'aggressive') {
@@ -322,6 +329,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
       'default_oil_modifier',
       OilModifierDisplay.canonicalSlugFromSetting(_oilDefault),
     );
+    ref.read(useImperialUnitsProvider.notifier).setImperial(_useImperial);
   }
 
   void _buildAndActivateProgram() {
@@ -429,7 +437,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
     );
     final previewMacros = MacroAllocationService.computeDayMacros(
       calories: targetCals,
-      weightKg: _currentWeightKg,
+      weightKg: previewProfile.proteinReferenceWeightKg,
       style: _programStyle,
       proteinPref: _proteinPref,
     );
@@ -569,6 +577,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   index: 3,
                   child: Step04Height(
                     initialHeightCm: _heightCm,
+                    useImperial: _useImperial,
+                    onUnitSystemChanged: _setUseImperial,
                     onHeightChanged: (val) => setState(() => _heightCm = val),
                     onNext: _nextStep,
                   ),
@@ -578,6 +588,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   index: 4,
                   child: Step05CurrentWeight(
                     initialWeightKg: _currentWeightKg,
+                    useImperial: _useImperial,
+                    onUnitSystemChanged: _setUseImperial,
                     onWeightChanged: (val) => setState(() {
                       _currentWeightKg = val;
                       if (_goalType == GoalType.maintenance) {
@@ -595,6 +607,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                     currentWeightKg: _currentWeightKg,
                     heightCm: _heightCm,
                     initialTargetWeightKg: _targetWeightKg,
+                    useImperial: _useImperial,
+                    onUnitSystemChanged: _setUseImperial,
                     onTargetWeightChanged: (val) =>
                         setState(() => _targetWeightKg = val),
                     onNext: _nextStep,
@@ -658,6 +672,8 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   index: 9,
                   child: Step10Protein(
                     currentWeightKg: _currentWeightKg,
+                    goalType: _goalType,
+                    targetWeightKg: _targetWeightKg,
                     proteinPreference: _proteinPref,
                     onProteinSelected: (pref) =>
                         setState(() => _proteinPref = pref),

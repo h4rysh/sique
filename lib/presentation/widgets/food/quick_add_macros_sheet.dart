@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sique/domain/models/food_models.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
+import 'package:sique/presentation/widgets/sique_bouncy.dart';
 import 'package:sique/presentation/widgets/sique_sheet_grabber.dart';
 import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 
@@ -55,6 +56,9 @@ class _QuickAddMacrosSheetState extends ConsumerState<QuickAddMacrosSheet> {
   final _carbCtrl = TextEditingController();
   final _fatCtrl = TextEditingController();
   late MealType _selectedMeal;
+  late DateTime _loggedAt;
+  bool _hasCustomTime = false;
+  bool _hasCustomMeal = false;
   bool _userEditedCalories = false;
   String? _validationError;
 
@@ -62,6 +66,48 @@ class _QuickAddMacrosSheetState extends ConsumerState<QuickAddMacrosSheet> {
   void initState() {
     super.initState();
     _selectedMeal = widget.mealType;
+    _loggedAt = widget.loggedAt;
+  }
+
+  String _formatTime(DateTime dt) {
+    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final mins = dt.minute.toString().padLeft(2, '0');
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$hour12:$mins $period';
+  }
+
+  void _selectMeal(MealType meal) {
+    AppHaptics.selectionClick();
+    setState(() {
+      _selectedMeal = meal;
+      _hasCustomMeal = true;
+      if (!_hasCustomTime) {
+        _loggedAt = meal.defaultLoggedAtForDate(_loggedAt);
+      }
+    });
+  }
+
+  Future<void> _pickTime() async {
+    AppHaptics.selectionClick();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_loggedAt),
+    );
+    if (picked == null || !mounted) return;
+    AppHaptics.selectionClick();
+    setState(() {
+      _loggedAt = DateTime(
+        _loggedAt.year,
+        _loggedAt.month,
+        _loggedAt.day,
+        picked.hour,
+        picked.minute,
+      );
+      _hasCustomTime = true;
+      if (!_hasCustomMeal) {
+        _selectedMeal = MealType.forHour(picked.hour);
+      }
+    });
   }
 
   @override
@@ -173,7 +219,7 @@ class _QuickAddMacrosSheetState extends ConsumerState<QuickAddMacrosSheet> {
           quantity: 1.0,
           mealType: _selectedMeal,
           oilModifier: OilModifier.none,
-          loggedAt: widget.loggedAt,
+          loggedAt: _loggedAt,
         );
     AppFeedback.playPair(
       haptic: SiqueHaptic.success,
@@ -199,13 +245,72 @@ class _QuickAddMacrosSheetState extends ConsumerState<QuickAddMacrosSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SiqueSheetGrabber(margin: EdgeInsets.only(bottom: 10)),
-              Text(
-                'Quick Add Macros',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: context.sc.textPrimary,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Quick Add Macros',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: context.sc.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    label:
+                        'Change log time, currently ${_formatTime(_loggedAt)}',
+                    child: SiqueBouncy(
+                      key: const Key('quick_add_time_picker_btn'),
+                      scaleDown: 0.95,
+                      onTap: _pickTime,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 40),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.sc.cardElevated,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            border: Border.all(
+                              color: _hasCustomTime
+                                  ? context.sc.accent.withValues(alpha: 0.6)
+                                  : context.sc.cardBorder,
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.schedule_rounded,
+                                size: 14,
+                                color: _hasCustomTime
+                                    ? context.sc.accent
+                                    : context.sc.textSecondary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _formatTime(_loggedAt),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.sc.textPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (_validationError != null) ...[
                 const SizedBox(height: 8),
@@ -235,10 +340,7 @@ class _QuickAddMacrosSheetState extends ConsumerState<QuickAddMacrosSheet> {
                           : context.sc.textPrimary,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
-                    onSelected: (_) {
-                      AppHaptics.selectionClick();
-                      setState(() => _selectedMeal = meal);
-                    },
+                    onSelected: (_) => _selectMeal(meal),
                   );
                 }).toList(),
               ),

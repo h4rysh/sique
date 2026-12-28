@@ -54,14 +54,66 @@ class StagingPlateSheet extends ConsumerStatefulWidget {
 }
 
 class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
+  late MealType _selectedMeal;
+  late DateTime _loggedAt;
+  bool _hasCustomTime = false;
+  bool _hasCustomMeal = false;
   StagedPlateItem? _lastRemovedItem;
   int? _lastRemovedIndex;
   Timer? _undoTimer;
 
   @override
+  void initState() {
+    super.initState();
+    _selectedMeal = widget.mealType;
+    _loggedAt = widget.loggedAt;
+  }
+
+  @override
   void dispose() {
     _undoTimer?.cancel();
     super.dispose();
+  }
+
+  String _formatTime(DateTime dt) {
+    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final mins = dt.minute.toString().padLeft(2, '0');
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$hour12:$mins $period';
+  }
+
+  void _selectMeal(MealType meal) {
+    AppHaptics.selectionClick();
+    setState(() {
+      _selectedMeal = meal;
+      _hasCustomMeal = true;
+      if (!_hasCustomTime) {
+        _loggedAt = meal.defaultLoggedAtForDate(_loggedAt);
+      }
+    });
+  }
+
+  Future<void> _pickTime() async {
+    AppHaptics.selectionClick();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_loggedAt),
+    );
+    if (picked == null || !mounted) return;
+    AppHaptics.selectionClick();
+    setState(() {
+      _loggedAt = DateTime(
+        _loggedAt.year,
+        _loggedAt.month,
+        _loggedAt.day,
+        picked.hour,
+        picked.minute,
+      );
+      _hasCustomTime = true;
+      if (!_hasCustomMeal) {
+        _selectedMeal = MealType.forHour(picked.hour);
+      }
+    });
   }
 
   void _recordRemovedForUndo(StagedPlateItem item, int index) {
@@ -110,8 +162,9 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
       food: sheetFood,
       portionUnits: portionUnits,
       macroTargets: macroTargets,
-      initialLoggedAt: widget.loggedAt,
-      initialMealType: widget.mealType,
+      initialLoggedAt: _loggedAt,
+      initialMealType: _selectedMeal,
+      showMealTimeControls: false,
       initialQuantity: item.quantity,
       initialUnit: item.portionUnit,
       initialOilModifier: item.oilModifier,
@@ -332,6 +385,130 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                 ],
               ),
               const SizedBox(height: 6),
+              // Compact single-row meal slot pills + tappable log time picker
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label:
+                          'Change log time, currently ${_formatTime(_loggedAt)}',
+                      child: SiqueBouncy(
+                        key: const Key('staging_plate_time_picker_btn'),
+                        scaleDown: 0.95,
+                        onTap: _pickTime,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 38),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.sc.cardElevated,
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.pill,
+                              ),
+                              border: Border.all(
+                                color: _hasCustomTime
+                                    ? context.sc.accent.withValues(alpha: 0.6)
+                                    : context.sc.cardBorder,
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  size: 14,
+                                  color: _hasCustomTime
+                                      ? context.sc.accent
+                                      : context.sc.textSecondary,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  _formatTime(_loggedAt),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.sc.textPrimary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 1,
+                      height: 20,
+                      color: context.sc.cardBorder,
+                    ),
+                    const SizedBox(width: 8),
+                    for (final meal in MealType.orderedSlots) ...[
+                      Semantics(
+                        button: true,
+                        selected: _selectedMeal == meal,
+                        label: 'Log as ${meal.displayName}',
+                        child: SiqueBouncy(
+                          key: Key('staging_meal_pill_${meal.name}'),
+                          scaleDown: 0.94,
+                          onTap: () => _selectMeal(meal),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 38),
+                            child: AnimatedContainer(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : AppMotion.fast,
+                              curve: AppMotion.easeOut,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _selectedMeal == meal
+                                    ? context.sc.accent.withValues(alpha: 0.16)
+                                    : context.sc.cardElevated,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.pill,
+                                ),
+                                border: Border.all(
+                                  color: _selectedMeal == meal
+                                      ? context.sc.accent
+                                      : context.sc.cardBorder,
+                                  width: _selectedMeal == meal ? 1.2 : 0.8,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                meal.shortLabel,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: _selectedMeal == meal
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: _selectedMeal == meal
+                                      ? context.sc.accent
+                                      : context.sc.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -666,8 +843,8 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                             sound: SiqueSound.logFood,
                           );
                           final count = notifier.commitToLog(
-                            mealType: widget.mealType,
-                            loggedAt: widget.loggedAt,
+                            mealType: _selectedMeal,
+                            loggedAt: _loggedAt,
                           );
                           Navigator.of(context).pop();
                           widget.onCommitted?.call(count);

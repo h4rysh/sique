@@ -246,7 +246,8 @@ class CoachingDataAggregator {
           );
       final protG =
           profile.customProteinGrams ??
-          (profile.proteinPreference.gramsPerKg * profile.currentWeightKg);
+          (profile.proteinPreference.gramsPerKg *
+              profile.proteinReferenceWeightKg);
       return (avgCals, protG);
     }
     return (null, null);

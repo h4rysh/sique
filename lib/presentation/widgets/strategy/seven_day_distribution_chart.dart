@@ -457,20 +457,20 @@ class _SevenDayDistributionChartState
           ),
           const SizedBox(height: AppSpacing.lg),
 
-          // Compact Single-Line Readout for Selected Day
+          // Compact Readout for Selected Day (full-width macro line avoids clipping)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: sc.cardElevated,
               borderRadius: AppRadii.mdBorderRadius,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
                         spacing: AppSpacing.sm,
                         runSpacing: AppSpacing.xs,
                         crossAxisAlignment: WrapCrossAlignment.center,
@@ -503,48 +503,52 @@ class _SevenDayDistributionChartState
                             ),
                         ],
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${selectedDay.proteinGrams.round()}g P · ${selectedDay.carbsGrams.round()}g C · ${selectedDay.fatGrams.round()}g F',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: sc.textSecondary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      if (selectedDayStats.loggedKcal > 0) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          'Logged ${selectedDayStats.loggedKcal.round()} kcal',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelSmall.copyWith(
-                            color: sc.textMuted,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: AnimatedCountText(
+                          value: selectedDay.calories,
+                          duration: AppMotion.micro,
+                          formatter: (v) =>
+                              '${_formatWithCommas(v.round())} kcal',
+                          style: AppTypography.titleMedium.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: sc.activeBlueText,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: AnimatedCountText(
-                      value: selectedDay.calories,
-                      duration: AppMotion.micro,
-                      formatter: (v) => '${_formatWithCommas(v.round())} kcal',
-                      style: AppTypography.titleMedium.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: sc.activeBlueText,
-                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${selectedDay.proteinGrams.round()}g P · ${selectedDay.carbsGrams.round()}g C · ${selectedDay.fatGrams.round()}g F',
+                    maxLines: 1,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: sc.textSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
+                if (selectedDayStats.loggedKcal > 0) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Logged ${_formatWithCommas(selectedDayStats.loggedKcal.round())} kcal',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelSmall.copyWith(
+                      color: sc.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

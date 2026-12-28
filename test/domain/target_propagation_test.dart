@@ -61,7 +61,7 @@ void main() {
       'Updating protein preference immediately recalculates protein targets',
       () {
         final initialProfile = container.read(userProfileProvider);
-        // Change from high (2.0 g/kg) to moderate (1.6 g/kg)
+        // Change from high (1.8 g/kg) to moderate (1.4 g/kg)
         final updatedProfile = initialProfile.copyWith(
           proteinPreference: ProteinPreference.moderate,
         );
@@ -72,8 +72,12 @@ void main() {
 
         final newProgram = container.read(weeklyMacroProgramProvider);
         final monday = newProgram.days.firstWhere((d) => d.dayOfWeek == 1);
-        // Moderate protein preference is 1.6 g/kg * 75kg = 120g
-        expect(monday.proteinGrams, equals(120.0));
+        // Moderate protein preference uses proteinReferenceWeightKg (75kg for default)
+        final expected =
+            (updatedProfile.proteinReferenceWeightKg *
+                    ProteinPreference.moderate.gramsPerKg)
+                .roundToDouble();
+        expect(monday.proteinGrams, equals(expected));
       },
     );
 

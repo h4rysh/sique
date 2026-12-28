@@ -132,9 +132,9 @@ class MacroAllocationService {
               calories - (proteinGrams * 4.0) - (carbsGrams * 4.0);
           fatGrams = (remForFat / 9.0).roundToDouble();
         case MacroProgramStyle.highProtein:
-          final elevatedFactor = (proteinPref.gramsPerKg * 1.25).clamp(
-            2.4,
-            2.8,
+          final elevatedFactor = (proteinPref.gramsPerKg * 1.20).clamp(
+            2.0,
+            2.5,
           );
           proteinGrams = (elevatedFactor * weightKg).roundToDouble();
           fatGrams = ((calories * 0.25) / 9.0).roundToDouble();

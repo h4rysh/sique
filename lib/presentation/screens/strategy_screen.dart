@@ -322,17 +322,17 @@ class StrategyScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 18),
 
-                // 2. 7-Day Calorie Split
+                // 2. Weekly Focus Challenges (2+1) — promoted above 7-day split
                 SiqueEntrance(
                   index: isFinalized ? 1 : 2,
-                  child: const SevenDayDistributionChart(),
+                  child: const WeeklyChallengesSection(),
                 ),
                 const SizedBox(height: 18),
 
-                // 3. Weekly Focus Challenges (2+1)
+                // 3. 7-Day Calorie Split
                 SiqueEntrance(
                   index: isFinalized ? 2 : 3,
-                  child: const WeeklyChallengesSection(),
+                  child: const SevenDayDistributionChart(),
                 ),
                 SizedBox(height: 100 + MediaQuery.paddingOf(context).bottom),
               ],

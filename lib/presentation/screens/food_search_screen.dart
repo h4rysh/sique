@@ -329,50 +329,6 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
     );
   }
 
-  void _quickLogFood(FoodItem food) {
-    AppFeedback.playPair(
-      haptic: SiqueHaptic.success,
-      sound: SiqueSound.logFood,
-    );
-    final db = ref.read(databaseProvider);
-    final portionUnits = db.getPortionUnits(food.id);
-    final defaultUnit = OilModifierDisplay.resolveDefaultUnit(
-      portionUnits,
-      db.getSetting('default_portion_unit', 'Smart (Food Default)'),
-      food.defaultPortionUnit,
-    );
-    final defaultOil = PortionConversionService.isEligibleForOilModifier(food)
-        ? OilModifierDisplay.fromPreferenceSetting(
-            db.getSetting('default_oil_modifier', 'none'),
-          )
-        : OilModifier.none;
-
-    final isGramUnit =
-        defaultUnit.unitName.toLowerCase().contains('gram') ||
-        defaultUnit.gramsPerUnit <= 1.0;
-    ref
-        .read(dailyFoodLogsProvider.notifier)
-        .addEntry(
-          food: food,
-          portionUnit: defaultUnit,
-          quantity: isGramUnit ? 100.0 : 1.0,
-          mealType: widget.mealType,
-          oilModifier: defaultOil,
-          loggedAt: _resolvedLoggedAt,
-        );
-
-    showSiqueLogCelebration(context, label: 'Logged');
-    showSiqueSnackBar(
-      context,
-      'Logged ${isGramUnit ? '100g' : '1×'} ${food.name} to Plate',
-      aboveDock: true,
-      backgroundColor: context.sc.cardElevated,
-      duration: const Duration(seconds: 2),
-    );
-
-    Navigator.pop(context);
-  }
-
   @override
   Widget build(BuildContext context) {
     final recentFoods = ref.watch(recentLoggedFoodsProvider);
@@ -640,7 +596,7 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'RECENT & FREQUENT (1-TAP)',
+                        'RECENT & FREQUENT',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -721,10 +677,10 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                             const SizedBox(width: 2),
                             Semantics(
                               button: true,
-                              label: 'Quick log ${food.name}',
+                              label: 'Stage ${food.name} on plate',
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: () => _quickLogFood(food),
+                                onTap: () => _quickAddFromSearch(food),
                                 child: SizedBox(
                                   width: 48,
                                   height: 48,

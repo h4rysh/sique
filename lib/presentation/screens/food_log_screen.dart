@@ -244,6 +244,31 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     );
   }
 
+  /// Copies the full previous day while preserving every entry's original
+  /// meal slot and timestamp.
+  void _copyAllFromYesterday(String yesterdayStr) {
+    final insertedIds = ref
+        .read(dailyFoodLogsProvider.notifier)
+        .copyFromDateReturningIds(yesterdayStr);
+    if (insertedIds.isEmpty) return;
+    unawaited(AppSounds.logFood());
+
+    final count = insertedIds.length;
+    showSiqueSnackBar(
+      context,
+      'Copied $count ${count == 1 ? 'item' : 'items'} from yesterday',
+      aboveDock: true,
+      duration: const Duration(seconds: 5),
+      action: SnackBarAction(
+        label: 'Undo',
+        textColor: context.sc.activeBlueText,
+        onPressed: () {
+          ref.read(dailyFoodLogsProvider.notifier).removeEntries(insertedIds);
+        },
+      ),
+    );
+  }
+
   /// Copies entries from yesterday's same hour slot to the current selected date.
   void _copyYesterdayEntries(
     List<DailyFoodLogEntry> yesterdayEntries,
@@ -678,10 +703,8 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                                         if (yesterdayLogs.isNotEmpty)
                                           TextButton.icon(
                                             onPressed: () =>
-                                                _copyYesterdayEntries(
-                                                  yesterdayLogs,
-                                                  selectedDate,
-                                                  now.hour,
+                                                _copyAllFromYesterday(
+                                                  yesterdayStr,
                                                 ),
                                             icon: const Icon(
                                               Icons.content_copy_rounded,

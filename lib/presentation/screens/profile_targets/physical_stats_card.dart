@@ -179,6 +179,7 @@ class PhysicalStatsCard extends ConsumerWidget {
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: context.sc.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),

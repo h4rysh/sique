@@ -122,6 +122,13 @@ class TimelineHourSlot extends StatelessWidget {
                         ),
                       ),
                     if (entries.isNotEmpty) ...[
+                      for (final mealLabel in {
+                        for (final e in entries) e.mealType.shortLabel,
+                      })
+                        _HourStatChip(
+                          label: mealLabel,
+                          textColor: context.sc.textSecondary,
+                        ),
                       _HourStatChip(
                         label: '${totalCalories.round()} kcal',
                         textColor: context.sc.textPrimary,

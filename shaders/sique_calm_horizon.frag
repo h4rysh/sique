@@ -30,83 +30,86 @@ float fb(vec2 p) {
   float a = 0.5;
   float s = 0.0;
   mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 4; i++) {
     s += a * ns(p);
-    p = rot * p * 2.03 + 7.1;
+    p = rot * p * 2.02 + 5.7;
     a *= 0.5;
   }
   return s;
 }
 
 void main() {
-  vec2 uv = FlutterFragCoord().xy;
-  vec2 p = (uv - 0.5 * uSize) / max(uSize.x, 1.0);
+  vec2 frag = FlutterFragCoord().xy;
+  vec2 uvNorm = frag / max(uSize, vec2(1.0));
+  vec2 p = (frag - 0.5 * uSize) / max(uSize.x, 1.0);
   p.y = -p.y;
   float aspect = uSize.y / max(uSize.x, 1.0);
-  vec2 q = p - vec2(0.0, aspect * 0.145);
 
+  // Seamless serene horizon dome centered in the upper stage.
+  vec2 q = p - vec2(0.0, aspect * 0.12);
+  float breath = 1.0 + 0.045 * sin(uTime * 0.55);
+
+  // Gentle curved horizon crest (wide parabola, zero crossing wires).
+  float archY = -0.055 + 0.44 * q.x * q.x * (0.94 + 0.06 * cos(uTime * 0.4));
+  float d = q.y - archY;
+
+  // Low-frequency atmospheric mist warp for organic aurora drift.
+  float drift = fb(vec2(q.x * 2.2 + uTime * 0.08, q.y * 1.9 - uTime * 0.05));
+  float mistDrift = fb(vec2(q.x * 1.5 - uTime * 0.06, q.y * 2.6 + 3.1));
+
+  // Smooth oval & vertical edge fades so no rectangular clipping ever appears.
+  float edgeX = smoothstep(0.56, 0.16, abs(q.x));
+  float topFade = smoothstep(0.52, 0.14, q.y);
+  float bottomFade = smoothstep(-0.32, -0.02, q.y);
+  float viewportMask =
+      smoothstep(0.0, 0.12, uvNorm.x) *
+      smoothstep(1.0, 0.88, uvNorm.x) *
+      smoothstep(0.0, 0.10, uvNorm.y) *
+      smoothstep(0.68, 0.42, uvNorm.y);
+  float stageMask = edgeX * topFade * bottomFade * viewportMask;
+
+  // Upward dawn aurora bloom resting cleanly along the horizon dome.
+  float aboveDist = max(d, 0.0);
+  float halo = exp(-aboveDist * 7.8 / breath) * exp(-q.x * q.x * 4.2);
+  float wideGlow = exp(-(q.x * q.x * 2.6 + (d - 0.04) * (d - 0.04) * 14.0));
+  float aurora = (halo * (0.72 + 0.38 * drift) + wideGlow * 0.42 * (0.65 + 0.45 * mistDrift));
+
+  // Crisp single hairline horizon crest with soft optical falloff.
   float px = 1.0 / max(uSize.x * max(uDpr, 1.0), 1.0);
-  float crestW = max(px * 2.0, 0.0012);
+  float lineW = max(px * 2.2, 0.0014);
+  float crest = exp(-abs(d) / lineW) * edgeX;
+  float crestSoft = exp(-abs(d) / (lineW * 5.2)) * edgeX;
 
-  float rad = length(q * vec2(0.85, 1.25));
-  float nebula = exp(-rad * rad * 5.2) * (0.35 + 0.65 * fb(q * 3.0 + vec2(uTime * 0.12, -uTime * 0.08)));
+  // Subtle dissolving reflection mist just below the crest.
+  float belowGlow = smoothstep(-0.18, 0.0, d) * smoothstep(0.015, -0.01, d);
+  belowGlow *= exp(-q.x * q.x * 5.0) * (0.45 + 0.55 * mistDrift);
 
-  vec3 darkC = vec3(0.03, 0.16, 0.48) * nebula * 0.46;
-  float inkField = nebula * 0.30;
+  // Palette: Sique Sapphire (#0A84FF) -> Glacier Cyan (#22D3EE) -> Pearl mist.
+  vec3 sapphire = vec3(0.039, 0.518, 1.0);
+  vec3 cyan = vec3(0.133, 0.827, 0.933);
+  vec3 pearl = vec3(0.88, 0.96, 1.0);
 
-  // 5 layered silk wave ribbons with razor-sharp crystalline crest lines
-  for (int i = 0; i < 5; i++) {
-    float fi = float(i);
-    float phase = uTime * (0.48 + 0.09 * fi) + fi * 1.28;
-    float amp = 0.078 + 0.015 * fi;
-    float freq = 2.6 + fi * 0.58;
-    float warp = (fb(vec2(q.x * 2.6 + uTime * 0.15, fi * 3.7)) - 0.5) * 0.105;
-    float yOff = (fi - 2.0) * 0.052 + sin(q.x * freq + phase) * amp + warp;
-    float dy = q.y - yOff;
+  vec3 auroraTint = mix(sapphire, cyan, smoothstep(-0.26, 0.26, q.x) * 0.55 + drift * 0.35);
 
-    float crest = exp(-pow(abs(dy) / crestW, 1.75)) * 1.15;
-    float subCrest = exp(-pow(abs(dy) / (crestW * 3.6), 1.5)) * 0.24;
-    float silk = smoothstep(0.008, -0.15, dy) * exp(clamp(dy * 9.5, -14.0, 0.0)) * 0.16;
-    float xMask = smoothstep(0.56, 0.18, abs(q.x));
-    float trav = 0.58 + 0.58 * sin(q.x * 4.5 - uTime * 1.60 + fi * 2.0);
-
-    float e = (crest * trav + subCrest + silk) * xMask;
-    vec3 tint = mix(vec3(0.05, 0.40, 1.0), vec3(0.14, 0.88, 0.99), fi / 4.0);
-    darkC += tint * e;
-    darkC += vec3(0.90, 0.98, 1.0) * pow(max(crest * trav * xMask, 0.0001), 1.45) * 0.68;
-    inkField += e * 0.52;
-  }
-
-  // 16 pinpoint rising micro-motes
-  float motes = 0.0;
-  float moteW = max(px * 1.9, 0.0011);
-  for (int i = 0; i < 16; i++) {
-    float fi = float(i);
-    float life = fract(uTime * (0.15 + 0.05 * h2(vec2(fi, 1.9))) + fi * 0.37);
-    float x = (h2(vec2(fi, 7.1)) - 0.5) * 0.80 + 0.035 * sin(uTime * 1.05 + fi * 2.4);
-    float y = -0.14 + life * 0.56;
-    float d = length(q - vec2(x, y));
-    float fade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.72, 1.0, life));
-    motes += (exp(-pow(d / moteW, 2.0)) * 1.25 + exp(-pow(d / (moteW * 3.6), 2.0)) * 0.14) * fade;
-  }
-  darkC += vec3(0.62, 0.92, 1.0) * motes * 0.88;
-
-  float verticalMask = smoothstep(-aspect * 0.10, aspect * 0.06, p.y);
-  darkC *= verticalMask;
-  inkField *= verticalMask;
-  motes *= verticalMask;
-
+  // Dark canvas: luminous OLED horizon.
+  vec3 darkC = vec3(0.0);
+  darkC += auroraTint * aurora * 0.72;
+  darkC += mix(sapphire, cyan, 0.45) * belowGlow * 0.34;
+  darkC += mix(sapphire, pearl, 0.55) * crestSoft * 0.34;
+  darkC += pearl * crest * 0.88;
+  darkC *= viewportMask * smoothstep(-0.30, 0.02, q.y) * smoothstep(0.54, 0.16, q.y);
   darkC = max(darkC, 0.0);
   darkC = (darkC * (2.51 * darkC + 0.03)) / (darkC * (2.43 * darkC + 0.59) + 0.14);
 
-  vec3 alabaster = vec3(0.968, 0.968, 0.976);
+  // Light canvas: calm alabaster dawn wash.
+  vec3 alabaster = vec3(0.9686, 0.9686, 0.9765);
+  float lightInk = clamp((aurora * 0.42 + belowGlow * 0.18 + crestSoft * 0.24) * stageMask, 0.0, 1.0);
   vec3 lightC = alabaster;
-  lightC = mix(lightC, vec3(0.54, 0.82, 0.98), smoothstep(0.05, 0.55, inkField) * 0.62);
-  lightC = mix(lightC, vec3(0.03, 0.42, 0.90), smoothstep(0.28, 1.08, inkField) * 0.88);
-  lightC = mix(lightC, vec3(0.01, 0.20, 0.54), smoothstep(0.95, 1.85, inkField) * 0.58);
-  lightC = mix(lightC, vec3(0.04, 0.48, 0.95), clamp(motes * 0.85, 0.0, 1.0));
+  lightC = mix(lightC, vec3(0.56, 0.84, 0.99), smoothstep(0.03, 0.45, lightInk) * 0.58);
+  lightC = mix(lightC, vec3(0.04, 0.48, 0.96), smoothstep(0.28, 0.85, lightInk) * 0.62);
+  lightC = mix(lightC, vec3(0.05, 0.46, 0.95), clamp(crest * viewportMask * 0.72, 0.0, 1.0));
 
   vec3 finalC = mix(darkC, lightC, clamp(uLightMode, 0.0, 1.0));
-  float dither = (h2(uv + 0.37) - 0.5) / 255.0;
+  float dither = (h2(frag + 0.37) - 0.5) / 255.0;
   fragColor = vec4(clamp(finalC + dither, 0.0, 1.0), 1.0);
 }

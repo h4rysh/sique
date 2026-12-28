@@ -35,6 +35,18 @@ class ProteinPreferenceCard extends ConsumerWidget {
             'Protein intake protects lean body mass during energy deficits and supports muscle protein synthesis.',
             style: TextStyle(fontSize: 12, color: context.sc.textSecondary),
           ),
+          if (profile.goalType == GoalType.fatLoss &&
+              profile.targetWeightKg < profile.currentWeightKg) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Using your ${profile.proteinReferenceWeightKg.round()} kg goal weight (${(profile.proteinReferenceWeightKg * profile.proteinPreference.gramsPerKg).round()}g/day).',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: context.sc.protein,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,

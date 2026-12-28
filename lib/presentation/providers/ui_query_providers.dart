@@ -111,7 +111,7 @@ final challengeCompletionDotsProvider =
       final profile = ref.watch(userProfileProvider);
       final pTarget =
           profile.proteinPreference.gramsPerKg *
-          (profile.currentWeightKg > 0 ? profile.currentWeightKg : 70.0);
+          profile.proteinReferenceWeightKg;
       return db.challengesDao.getDailyCompletionDots(
         challenge,
         proteinTargetG: pTarget,

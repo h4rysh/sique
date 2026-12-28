@@ -50,7 +50,8 @@ class ChallengeSlotReplacer {
         (profile.programMode == ProgramMode.manual &&
             profile.customProteinGrams != null)
         ? profile.customProteinGrams!
-        : profile.proteinPreference.gramsPerKg * profile.currentWeightKg;
+        : profile.proteinPreference.gramsPerKg *
+              profile.proteinReferenceWeightKg;
     final mined = db.challengesDao.mineDeficitMetricsV2(
       proteinTargetG: pTarget,
       weightKg: profile.currentWeightKg > 0 ? profile.currentWeightKg : 70.0,
@@ -112,7 +113,8 @@ class ChallengeSlotReplacer {
         (profile.programMode == ProgramMode.manual &&
             profile.customProteinGrams != null)
         ? profile.customProteinGrams!
-        : profile.proteinPreference.gramsPerKg * profile.currentWeightKg;
+        : profile.proteinPreference.gramsPerKg *
+              profile.proteinReferenceWeightKg;
 
     db.challengesDao.updateChallengeStatus(
       target.id,

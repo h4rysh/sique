@@ -396,11 +396,15 @@ class Step04Height extends StatefulWidget {
     required this.initialHeightCm,
     required this.onHeightChanged,
     required this.onNext,
+    this.useImperial = false,
+    this.onUnitSystemChanged,
   });
 
   final double initialHeightCm;
   final ValueChanged<double> onHeightChanged;
   final VoidCallback onNext;
+  final bool useImperial;
+  final ValueChanged<bool>? onUnitSystemChanged;
 
   @override
   State<Step04Height> createState() => _Step04HeightState();
@@ -408,7 +412,7 @@ class Step04Height extends StatefulWidget {
 
 class _Step04HeightState extends State<Step04Height> {
   late double _heightCm;
-  bool _useImperial = false;
+  late bool _useImperial;
   late TextEditingController _ftController;
   late TextEditingController _inController;
 
@@ -416,11 +420,28 @@ class _Step04HeightState extends State<Step04Height> {
   void initState() {
     super.initState();
     _heightCm = widget.initialHeightCm.clamp(120.0, 230.0);
+    _useImperial = widget.useImperial;
     final totalInches = _heightCm / 2.54;
     final ft = (totalInches / 12).floor();
     final inches = (totalInches - ft * 12).round();
     _ftController = TextEditingController(text: '$ft');
     _inController = TextEditingController(text: '$inches');
+  }
+
+  @override
+  void didUpdateWidget(covariant Step04Height oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.useImperial != oldWidget.useImperial &&
+        widget.useImperial != _useImperial) {
+      _useImperial = widget.useImperial;
+      if (_useImperial) {
+        final totalInches = _heightCm / 2.54;
+        final ft = (totalInches / 12).floor();
+        final inches = (totalInches - ft * 12).round().clamp(0, 11);
+        _ftController.text = '$ft';
+        _inController.text = '$inches';
+      }
+    }
   }
 
   @override
@@ -459,11 +480,15 @@ class _Step04HeightState extends State<Step04Height> {
               firstLabel: 'cm',
               secondLabel: 'ft / in',
               isFirstSelected: !_useImperial,
-              onSelectFirst: () => setState(() => _useImperial = false),
+              onSelectFirst: () {
+                setState(() => _useImperial = false);
+                widget.onUnitSystemChanged?.call(false);
+              },
               onSelectSecond: () {
                 _ftController.text = '$ft';
                 _inController.text = '$inches';
                 setState(() => _useImperial = true);
+                widget.onUnitSystemChanged?.call(true);
               },
             ),
             const SizedBox(height: 36),
@@ -503,12 +528,15 @@ class _Step04HeightState extends State<Step04Height> {
                 minValue: 120.0,
                 maxValue: 230.0,
                 unitLabel: 'cm',
+                stepSize: 1.0,
+                tickSpacing: 14.0,
                 fadeColor: Theme.of(context).brightness == Brightness.light
                     ? const Color(0xFFF7F7F9)
                     : const Color(0xFF000000),
                 onChanged: (val) {
-                  setState(() => _heightCm = val);
-                  widget.onHeightChanged(val);
+                  final rounded = val.roundToDouble().clamp(120.0, 230.0);
+                  setState(() => _heightCm = rounded);
+                  widget.onHeightChanged(rounded);
                 },
               )
             else
@@ -574,11 +602,15 @@ class Step05CurrentWeight extends StatefulWidget {
     required this.initialWeightKg,
     required this.onWeightChanged,
     required this.onNext,
+    this.useImperial = false,
+    this.onUnitSystemChanged,
   });
 
   final double initialWeightKg;
   final ValueChanged<double> onWeightChanged;
   final VoidCallback onNext;
+  final bool useImperial;
+  final ValueChanged<bool>? onUnitSystemChanged;
 
   @override
   State<Step05CurrentWeight> createState() => _Step05CurrentWeightState();
@@ -586,11 +618,12 @@ class Step05CurrentWeight extends StatefulWidget {
 
 class _Step05CurrentWeightState extends State<Step05CurrentWeight> {
   late double _weightKg;
-  bool _useLbs = false;
+  late bool _useLbs;
 
   @override
   void initState() {
     super.initState();
+    _useLbs = widget.useImperial;
     _weightKg = widget.initialWeightKg.clamp(
       DomainValidator.minWeightKg,
       DomainValidator.maxWeightKg,
@@ -598,10 +631,19 @@ class _Step05CurrentWeightState extends State<Step05CurrentWeight> {
   }
 
   @override
+  void didUpdateWidget(covariant Step05CurrentWeight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.useImperial != oldWidget.useImperial &&
+        widget.useImperial != _useLbs) {
+      _useLbs = widget.useImperial;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final displayVal = _useLbs ? _weightKg * 2.20462 : _weightKg;
-    final minVal = _useLbs ? 66.0 : 30.0;
-    final maxVal = _useLbs ? 440.0 : 200.0;
+    final displayVal = _useLbs ? UnitFormatter.kgToLbs(_weightKg) : _weightKg;
+    final minVal = _useLbs ? 66.0 : DomainValidator.minWeightKg;
+    final maxVal = _useLbs ? 771.6 : DomainValidator.maxWeightKg;
 
     return OnboardingStepScaffold(
       title: 'What is your current weight?',
@@ -618,8 +660,14 @@ class _Step05CurrentWeightState extends State<Step05CurrentWeight> {
               firstLabel: 'kg',
               secondLabel: 'lb',
               isFirstSelected: !_useLbs,
-              onSelectFirst: () => setState(() => _useLbs = false),
-              onSelectSecond: () => setState(() => _useLbs = true),
+              onSelectFirst: () {
+                setState(() => _useLbs = false);
+                widget.onUnitSystemChanged?.call(false);
+              },
+              onSelectSecond: () {
+                setState(() => _useLbs = true);
+                widget.onUnitSystemChanged?.call(true);
+              },
             ),
             const SizedBox(height: 36),
             Row(
@@ -687,6 +735,8 @@ class Step06TargetWeight extends StatefulWidget {
     required this.initialTargetWeightKg,
     required this.onTargetWeightChanged,
     required this.onNext,
+    this.useImperial = false,
+    this.onUnitSystemChanged,
   });
 
   final GoalType goalType;
@@ -695,6 +745,8 @@ class Step06TargetWeight extends StatefulWidget {
   final double initialTargetWeightKg;
   final ValueChanged<double> onTargetWeightChanged;
   final VoidCallback onNext;
+  final bool useImperial;
+  final ValueChanged<bool>? onUnitSystemChanged;
 
   @override
   State<Step06TargetWeight> createState() => _Step06TargetWeightState();
@@ -702,22 +754,34 @@ class Step06TargetWeight extends StatefulWidget {
 
 class _Step06TargetWeightState extends State<Step06TargetWeight> {
   late double _targetWeightKg;
+  late bool _useLbs;
 
   @override
   void initState() {
     super.initState();
+    _useLbs = widget.useImperial;
     _targetWeightKg = widget.goalType == GoalType.maintenance
         ? widget.currentWeightKg
-        : widget.initialTargetWeightKg.clamp(30.0, 200.0);
+        : widget.initialTargetWeightKg.clamp(
+            DomainValidator.minWeightKg,
+            DomainValidator.maxWeightKg,
+          );
   }
 
   @override
   void didUpdateWidget(covariant Step06TargetWeight oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.useImperial != oldWidget.useImperial &&
+        widget.useImperial != _useLbs) {
+      _useLbs = widget.useImperial;
+    }
     if (widget.goalType != oldWidget.goalType) {
       _targetWeightKg = widget.goalType == GoalType.maintenance
           ? widget.currentWeightKg
-          : widget.initialTargetWeightKg.clamp(30.0, 200.0);
+          : widget.initialTargetWeightKg.clamp(
+              DomainValidator.minWeightKg,
+              DomainValidator.maxWeightKg,
+            );
     }
   }
 
@@ -734,7 +798,14 @@ class _Step06TargetWeightState extends State<Step06TargetWeight> {
   @override
   Widget build(BuildContext context) {
     final isMaintenance = widget.goalType == GoalType.maintenance;
-    final delta = _targetWeightKg - widget.currentWeightKg;
+    final displayVal = _useLbs
+        ? UnitFormatter.kgToLbs(_targetWeightKg)
+        : _targetWeightKg;
+    final minVal = _useLbs ? 66.0 : DomainValidator.minWeightKg;
+    final maxVal = _useLbs ? 771.6 : DomainValidator.maxWeightKg;
+    final unit = _useLbs ? 'lb' : 'kg';
+    final deltaKg = _targetWeightKg - widget.currentWeightKg;
+    final deltaDisplay = _useLbs ? UnitFormatter.kgToLbs(deltaKg) : deltaKg;
     final canContinue =
         isMaintenance || (!_isUnderweight && !_isWrongDirection);
 
@@ -750,13 +821,29 @@ class _Step06TargetWeightState extends State<Step06TargetWeight> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            OnboardingUnitToggle(
+              firstKey: const Key('step_06_unit_toggle_kg'),
+              secondKey: const Key('step_06_unit_toggle_lb'),
+              firstLabel: 'kg',
+              secondLabel: 'lb',
+              isFirstSelected: !_useLbs,
+              onSelectFirst: () {
+                setState(() => _useLbs = false);
+                widget.onUnitSystemChanged?.call(false);
+              },
+              onSelectSecond: () {
+                setState(() => _useLbs = true);
+                widget.onUnitSystemChanged?.call(true);
+              },
+            ),
+            const SizedBox(height: 28),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Text(
-                  _targetWeightKg.toStringAsFixed(1),
+                  displayVal.toStringAsFixed(1),
                   style: TextStyle(
                     fontSize: 64,
                     fontWeight: FontWeight.w600,
@@ -770,7 +857,7 @@ class _Step06TargetWeightState extends State<Step06TargetWeight> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'kg',
+                  unit,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w500,
@@ -782,8 +869,8 @@ class _Step06TargetWeightState extends State<Step06TargetWeight> {
             const SizedBox(height: 12),
             Text(
               isMaintenance
-                  ? 'Equilibrium · 0.0 kg change'
-                  : '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg from current',
+                  ? 'Equilibrium · 0.0 $unit change'
+                  : '${deltaDisplay >= 0 ? '+' : ''}${deltaDisplay.toStringAsFixed(1)} $unit from current',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -794,16 +881,21 @@ class _Step06TargetWeightState extends State<Step06TargetWeight> {
             if (!isMaintenance) ...[
               const SizedBox(height: 32),
               SiqueWeightRuler(
-                value: _targetWeightKg.clamp(30.0, 200.0),
-                minValue: 30.0,
-                maxValue: 200.0,
-                unitLabel: 'kg',
+                value: displayVal.clamp(minVal, maxVal),
+                minValue: minVal,
+                maxValue: maxVal,
+                unitLabel: unit,
                 fadeColor: Theme.of(context).brightness == Brightness.light
                     ? const Color(0xFFF7F7F9)
                     : const Color(0xFF000000),
                 onChanged: (val) {
-                  setState(() => _targetWeightKg = val);
-                  widget.onTargetWeightChanged(val);
+                  final kg = _useLbs ? UnitFormatter.lbsToKg(val) : val;
+                  final clamped = kg.clamp(
+                    DomainValidator.minWeightKg,
+                    DomainValidator.maxWeightKg,
+                  );
+                  setState(() => _targetWeightKg = clamped);
+                  widget.onTargetWeightChanged(clamped);
                 },
               ),
             ],
@@ -833,14 +925,18 @@ class _Step06TargetWeightState extends State<Step06TargetWeight> {
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: () {
-                        final safe = DomainValidator.minSafeWeightKg(
-                          widget.heightCm,
-                        ).clamp(30.0, 200.0);
+                        final safe =
+                            DomainValidator.minSafeWeightKg(
+                              widget.heightCm,
+                            ).clamp(
+                              DomainValidator.minWeightKg,
+                              DomainValidator.maxWeightKg,
+                            );
                         setState(() => _targetWeightKg = safe);
                         widget.onTargetWeightChanged(safe);
                       },
                       child: Text(
-                        'Set to safe minimum (${UnitFormatter.formatWeight(DomainValidator.minSafeWeightKg(widget.heightCm), useLbs: false)})',
+                        'Set to safe minimum (${UnitFormatter.formatWeight(DomainValidator.minSafeWeightKg(widget.heightCm), useLbs: _useLbs)})',
                       ),
                     ),
                   ],
@@ -1575,36 +1671,51 @@ class Step10Protein extends StatelessWidget {
     required this.proteinPreference,
     required this.onProteinSelected,
     required this.onRevealBlueprint,
+    this.goalType = GoalType.maintenance,
+    this.targetWeightKg,
   });
 
   final double currentWeightKg;
+  final GoalType goalType;
+  final double? targetWeightKg;
   final ProteinPreference proteinPreference;
   final ValueChanged<ProteinPreference> onProteinSelected;
   final ValueChanged<Offset?> onRevealBlueprint;
 
   @override
   Widget build(BuildContext context) {
+    final refWeightKg = UserProfile.resolveProteinReferenceWeightKg(
+      goalType: goalType,
+      currentWeightKg: currentWeightKg,
+      targetWeightKg: targetWeightKg ?? currentWeightKg,
+    );
+    final isUsingGoalWeight =
+        goalType == GoalType.fatLoss &&
+        targetWeightKg != null &&
+        targetWeightKg! < currentWeightKg;
     final options = [
       (
         ProteinPreference.moderate,
         'Moderate',
-        '1.6 g/kg · Balanced daily health',
+        '1.4 g/kg · Balanced daily health',
       ),
       (
         ProteinPreference.high,
         'High (Recommended)',
-        '2.0 g/kg · Muscle retention & recovery',
+        '1.8 g/kg · Muscle retention & recovery',
       ),
       (
         ProteinPreference.extraHigh,
         'Extra High',
-        '2.4 g/kg · High-satiety cut',
+        '2.2 g/kg · High-satiety cut',
       ),
     ];
 
     return OnboardingStepScaffold(
       title: 'Pick your protein target',
-      subtitle: 'Higher protein preserves lean mass during a deficit.',
+      subtitle: isUsingGoalWeight
+          ? 'Calculated for your ${refWeightKg.round()} kg goal weight so targets stay realistic.'
+          : 'Higher protein preserves lean mass during a deficit.',
       ctaLabel: 'Reveal your blueprint',
       ctaKey: const Key('onboarding_card_5_continue_btn'),
       onContinue: () => onRevealBlueprint(null),
@@ -1616,7 +1727,7 @@ class Step10Protein extends StatelessWidget {
             for (final (pref, label, desc) in options) ...[
               OnboardingChoiceTile(
                 title:
-                    '$label · ${(currentWeightKg * pref.gramsPerKg).round()}g/day',
+                    '$label · ${(refWeightKg * pref.gramsPerKg).round()}g/day',
                 subtitle: desc,
                 accentColor: context.sc.protein,
                 isSelected: proteinPreference == pref,

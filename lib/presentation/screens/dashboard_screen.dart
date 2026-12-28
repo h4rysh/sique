@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../domain/models/food_models.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/dashboard_weekly_challenges_card.dart';
 import '../widgets/expenditure_card.dart';
 import '../widgets/macro_gauge_ring.dart';
 import '../widgets/profile_avatar_button.dart';
@@ -468,6 +469,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 ),
                               );
                             },
+                          ),
+                          const SizedBox(height: 20),
+
+                          // C. Compact Weekly Challenges Strip (taps to Strategy)
+                          SiqueEntrance(
+                            index: 3,
+                            child: DashboardWeeklyChallengesCard(
+                              onTap: widget.onNavigateToStrategy,
+                            ),
                           ),
                           const SizedBox(height: 20),
 

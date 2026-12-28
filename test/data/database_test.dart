@@ -207,7 +207,7 @@ void main() {
       // Calculate target macros based on Bayesian expenditure
       final macros = loaded.calculateTargetMacros(2350.0);
       expect(macros.calories, lessThan(2350.0));
-      expect(macros.proteinGrams, equals(152.0)); // 76kg * 2.0g/kg
+      expect(macros.proteinGrams, equals(126.0)); // 70kg target * 1.8g/kg
       expect(macros.fatGrams, greaterThanOrEqualTo(53.0));
       expect(macros.carbsGrams, greaterThan(0.0));
     });

@@ -379,15 +379,33 @@ class _WeeklyChallengesSectionState
                               ),
                             );
                           },
-                          child: Text(
-                            '${selected.title} · ${selected.currentValue.round()} of ${selected.targetValue.round()} days · Food hints',
+                          child: Column(
                             key: ValueKey(selected.id),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodySmall.copyWith(
-                              color: sc.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                selected.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: sc.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${selected.currentValue.round()} of ${selected.targetValue.round()} ${selected.unit} · Tap for food hints',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: sc.textSecondary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

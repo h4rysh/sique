@@ -17,6 +17,8 @@ class Card05DietPreferences extends StatefulWidget {
     required this.initialOilDefault,
     this.initialAllergies = const {},
     this.currentWeightKg = 75.0,
+    this.goalType = GoalType.maintenance,
+    this.targetWeightKg,
     required this.onPreferencesChanged,
     this.onAllergiesChanged,
     required this.onNext,
@@ -29,6 +31,8 @@ class Card05DietPreferences extends StatefulWidget {
   final String initialOilDefault;
   final Set<String> initialAllergies;
   final double currentWeightKg;
+  final GoalType goalType;
+  final double? targetWeightKg;
   final void Function({
     required String dietType,
     required String staplePreference,
@@ -57,6 +61,12 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
   late ProteinPreference _proteinPref;
   late String _oilDefault;
   late Set<String> _allergies;
+
+  double get _proteinRefWeightKg => UserProfile.resolveProteinReferenceWeightKg(
+    goalType: widget.goalType,
+    currentWeightKg: widget.currentWeightKg,
+    targetWeightKg: widget.targetWeightKg ?? widget.currentWeightKg,
+  );
 
   @override
   void initState() {
@@ -281,22 +291,22 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
               _buildProteinOption(
                 pref: ProteinPreference.moderate,
                 title:
-                    'Moderate Protein · ${(widget.currentWeightKg * ProteinPreference.moderate.gramsPerKg).round()}g/day',
-                subtitle: '1.6 g/kg • Balanced daily health',
+                    'Moderate Protein · ${(_proteinRefWeightKg * ProteinPreference.moderate.gramsPerKg).round()}g/day',
+                subtitle: '1.4 g/kg • Balanced daily health',
               ),
               const SizedBox(height: 8),
               _buildProteinOption(
                 pref: ProteinPreference.high,
                 title:
-                    'High Protein · ${(widget.currentWeightKg * ProteinPreference.high.gramsPerKg).round()}g/day (Recommended)',
-                subtitle: '2.0 g/kg • Muscle retention & recovery',
+                    'High Protein · ${(_proteinRefWeightKg * ProteinPreference.high.gramsPerKg).round()}g/day (Recommended)',
+                subtitle: '1.8 g/kg • Muscle retention & recovery',
               ),
               const SizedBox(height: 8),
               _buildProteinOption(
                 pref: ProteinPreference.extraHigh,
                 title:
-                    'Extra High Protein · ${(widget.currentWeightKg * ProteinPreference.extraHigh.gramsPerKg).round()}g/day',
-                subtitle: '2.4 g/kg • High-satiety strength cut',
+                    'Extra High Protein · ${(_proteinRefWeightKg * ProteinPreference.extraHigh.gramsPerKg).round()}g/day',
+                subtitle: '2.2 g/kg • High-satiety strength cut',
               ),
               const SizedBox(height: 18),
 
@@ -390,7 +400,7 @@ class _Card05DietPreferencesState extends State<Card05DietPreferences> {
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           Text(
-                            'Protein: ${(widget.currentWeightKg * _proteinPref.gramsPerKg).round()}g/d',
+                            'Protein: ${(_proteinRefWeightKg * _proteinPref.gramsPerKg).round()}g/d',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,

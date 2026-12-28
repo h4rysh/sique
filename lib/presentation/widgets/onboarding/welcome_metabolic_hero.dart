@@ -481,17 +481,31 @@ class _ShaderStagePainter extends CustomPainter {
         ringPaint,
       );
     } else if (variantIndex == 1) {
-      final path = Path()
-        ..moveTo(size.width * 0.1, center.dy)
-        ..cubicTo(
-          size.width * 0.35,
-          center.dy - 46,
-          size.width * 0.65,
-          center.dy + 46,
-          size.width * 0.9,
-          center.dy,
+      final horizonGlow = Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(center.dx, center.dy + radius * 0.15),
+          radius * 1.25,
+          [
+            secondary.withValues(alpha: isLight ? 0.16 : 0.24),
+            accent.withValues(alpha: isLight ? 0.10 : 0.16),
+            bg.withValues(alpha: 0.0),
+          ],
+          const [0.0, 0.52, 1.0],
         );
-      canvas.drawPath(path, ringPaint);
+      canvas.drawCircle(
+        Offset(center.dx, center.dy + radius * 0.15),
+        radius * 1.25,
+        horizonGlow,
+      );
+      final arcPath = Path()
+        ..moveTo(size.width * 0.14, center.dy + radius * 0.22)
+        ..quadraticBezierTo(
+          center.dx,
+          center.dy - radius * 0.18,
+          size.width * 0.86,
+          center.dy + radius * 0.22,
+        );
+      canvas.drawPath(arcPath, ringPaint);
     } else {
       for (final scale in [0.55, 0.9, 1.25]) {
         canvas.drawOval(

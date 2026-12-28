@@ -53,6 +53,7 @@ class PlateServingSheet extends StatefulWidget {
     this.remainingCaloriesToday,
     this.onMealChanged,
     this.onDetailedConfirm,
+    this.showMealTimeControls = true,
     required this.onLogConfirmed,
   });
 
@@ -69,6 +70,7 @@ class PlateServingSheet extends StatefulWidget {
   final double? remainingCaloriesToday;
   final ValueChanged<MealType>? onMealChanged;
   final PlateDetailedLogCallback? onDetailedConfirm;
+  final bool showMealTimeControls;
   final PlateLogCallback onLogConfirmed;
 
   static Future<void> show({
@@ -86,6 +88,7 @@ class PlateServingSheet extends StatefulWidget {
     double? remainingCaloriesToday,
     ValueChanged<MealType>? onMealChanged,
     PlateDetailedLogCallback? onDetailedConfirm,
+    bool showMealTimeControls = true,
     required PlateLogCallback onLogConfirmed,
   }) {
     return showSiqueSheet(
@@ -107,6 +110,7 @@ class PlateServingSheet extends StatefulWidget {
         remainingCaloriesToday: remainingCaloriesToday,
         onMealChanged: onMealChanged,
         onDetailedConfirm: onDetailedConfirm,
+        showMealTimeControls: showMealTimeControls,
         onLogConfirmed: onLogConfirmed,
       ),
     );
@@ -122,6 +126,8 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
   double _quantity = 1.0;
   OilModifier _selectedOil = OilModifier.none;
   late DateTime _loggedAt;
+  bool _hasCustomTime = false;
+  bool _hasCustomMeal = false;
   late TextEditingController _quantityController;
   late FocusNode _quantityFocusNode;
   bool _isSubmitting = false;
@@ -156,7 +162,12 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
     final navContext = Navigator.of(context).context;
     Navigator.of(context).pop();
     if (navContext.mounted) {
-      showSiqueLogCelebration(navContext, label: 'Added to Plate');
+      showSiqueLogCelebration(
+        navContext,
+        label: widget.showMealTimeControls
+            ? 'Added to Plate'
+            : 'Portion Updated',
+      );
     }
     widget.onMealChanged?.call(_selectedMeal);
     if (widget.onDetailedConfirm != null) {
@@ -216,6 +227,40 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
       _selectedUnit = newUnit;
       _quantity = clamped;
       _quantityController.text = _formatQuantity(_quantity);
+    });
+  }
+
+  void _selectMeal(MealType meal) {
+    AppHaptics.selectionClick();
+    setState(() {
+      _selectedMeal = meal;
+      _hasCustomMeal = true;
+      if (!_hasCustomTime) {
+        _loggedAt = meal.defaultLoggedAtForDate(_loggedAt);
+      }
+    });
+  }
+
+  Future<void> _pickTime() async {
+    AppHaptics.selectionClick();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_loggedAt),
+    );
+    if (picked == null || !mounted) return;
+    AppHaptics.selectionClick();
+    setState(() {
+      _loggedAt = DateTime(
+        _loggedAt.year,
+        _loggedAt.month,
+        _loggedAt.day,
+        picked.hour,
+        picked.minute,
+      );
+      _hasCustomTime = true;
+      if (!_hasCustomMeal) {
+        _selectedMeal = MealType.forHour(picked.hour);
+      }
     });
   }
 
@@ -283,7 +328,6 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
         quantity: _quantity,
         oilModifier: _selectedOil,
         isRaw: _isRaw,
-        applyZeroOilAirFry: _selectedOil == OilModifier.standard,
       );
 
   double get _effectiveCalories => math.max(0.0, _nutrition.calories);
@@ -388,78 +432,147 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
                             ),
                             onPressed: () => Navigator.pop(context),
                           ),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
+                          if (!widget.showMealTimeControls) ...[
+                            Expanded(
                               child: Text(
-                                timeStr,
+                                'Edit Portion',
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.sc.textSecondary,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.sc.textPrimary,
                                 ),
                               ),
                             ),
-                          ),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: SiqueOriginMenuButton<MealType>(
-                                tooltip: 'Select meal',
-                                onSelected: (meal) {
-                                  setState(() => _selectedMeal = meal);
-                                },
-                                items: MealType.values.map((meal) {
-                                  return SiqueOriginMenuItem<MealType>(
-                                    value: meal,
-                                    label: meal.displayName,
-                                    isSelected: _selectedMeal == meal,
-                                  );
-                                }).toList(),
-                                child: Semantics(
-                                  button: true,
-                                  hint:
-                                      'Double tap to change meal slot, currently set to ${_selectedMeal.displayName}',
+                            const SizedBox(width: 48),
+                          ] else ...[
+                            Flexible(
+                              child: Semantics(
+                                button: true,
+                                label: 'Change log time, currently $timeStr',
+                                child: SiqueBouncy(
+                                  key: const Key(
+                                    'plate_serving_time_picker_btn',
+                                  ),
+                                  scaleDown: 0.95,
+                                  onTap: _pickTime,
                                   child: Container(
                                     constraints: const BoxConstraints(
                                       minHeight: 48,
                                     ),
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
+                                      horizontal: 10,
                                       vertical: 8,
                                     ),
                                     decoration: BoxDecoration(
                                       color: context.sc.cardElevated,
-                                      borderRadius: AppRadii.mdBorderRadius,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.pill,
+                                      ),
                                       border: Border.all(
-                                        color: context.sc.cardBorder,
+                                        color: _hasCustomTime
+                                            ? context.sc.accent.withValues(
+                                                alpha: 0.6,
+                                              )
+                                            : context.sc.cardBorder,
                                         width: 0.8,
                                       ),
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          _selectedMeal.displayName,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: context.sc.textPrimary,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.schedule_rounded,
+                                            size: 14,
+                                            color: _hasCustomTime
+                                                ? context.sc.accent
+                                                : context.sc.textSecondary,
                                           ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          Icons.arrow_drop_down_rounded,
-                                          size: 18,
-                                          color: context.sc.textSecondary,
-                                        ),
-                                      ],
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            timeStr,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: context.sc.textPrimary,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            size: 12,
+                                            color: context.sc.textMuted,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SiqueOriginMenuButton<MealType>(
+                                  tooltip: 'Select meal',
+                                  onSelected: _selectMeal,
+                                  items: MealType.values.map((meal) {
+                                    return SiqueOriginMenuItem<MealType>(
+                                      value: meal,
+                                      label: meal.displayName,
+                                      isSelected: _selectedMeal == meal,
+                                    );
+                                  }).toList(),
+                                  child: Semantics(
+                                    button: true,
+                                    hint:
+                                        'Double tap to change meal slot, currently set to ${_selectedMeal.displayName}',
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: context.sc.cardElevated,
+                                        borderRadius: AppRadii.mdBorderRadius,
+                                        border: Border.all(
+                                          color: context.sc.cardBorder,
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            _selectedMeal.displayName,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: context.sc.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            Icons.arrow_drop_down_rounded,
+                                            size: 18,
+                                            color: context.sc.textSecondary,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -592,6 +705,10 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
                                   PlateOilModifierSelector(
                                     selectedOil: _selectedOil,
                                     isVegan: widget.isVegan,
+                                    isDeepFried:
+                                        PortionConversionService.isDeepFriedDish(
+                                          widget.food,
+                                        ),
                                     onSelected: (oil) =>
                                         setState(() => _selectedOil = oil),
                                   ),
@@ -629,8 +746,9 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
                       onTap: _onConfirmLog,
                       child: Semantics(
                         button: true,
-                        label:
-                            'Add to Plate, ${_effectiveCalories.round()} calories to ${_selectedMeal.displayName}',
+                        label: widget.showMealTimeControls
+                            ? 'Add to Plate, ${_effectiveCalories.round()} calories to ${_selectedMeal.displayName}'
+                            : 'Update Portion, ${_effectiveCalories.round()} calories',
                         child: Container(
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
@@ -643,7 +761,9 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'Add to Plate',
+                                  widget.showMealTimeControls
+                                      ? 'Add to Plate'
+                                      : 'Update Portion',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -651,7 +771,9 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
                                   ),
                                 ),
                                 Text(
-                                  '${_effectiveCalories.round()} kcal to ${_selectedMeal.displayName}',
+                                  widget.showMealTimeControls
+                                      ? '${_effectiveCalories.round()} kcal to ${_selectedMeal.displayName}'
+                                      : '${_effectiveCalories.round()} kcal',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,

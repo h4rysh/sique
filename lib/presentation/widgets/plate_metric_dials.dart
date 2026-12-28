@@ -225,15 +225,20 @@ class PlateOilModifierSelector extends StatelessWidget {
     required this.selectedOil,
     required this.onSelected,
     this.isVegan = false,
+    this.isDeepFried = false,
   });
 
   final OilModifier selectedOil;
   final ValueChanged<OilModifier> onSelected;
   final bool isVegan;
+  final bool isDeepFried;
 
   @override
   Widget build(BuildContext context) {
     final fatLabel = OilModifierDisplay.fatMedium(isVegan, capitalize: true);
+    final tiers = isDeepFried
+        ? OilModifierDisplay.deepFriedTiers
+        : OilModifierDisplay.canonicalTiers;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -248,7 +253,11 @@ class PlateOilModifierSelector extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          OilModifierDisplay.getTierSubtitle(selectedOil, isVegan: isVegan),
+          OilModifierDisplay.getTierSubtitle(
+            selectedOil,
+            isVegan: isVegan,
+            isDeepFried: isDeepFried,
+          ),
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w500,
@@ -258,23 +267,15 @@ class PlateOilModifierSelector extends StatelessWidget {
         const SizedBox(height: 10),
         Column(
           children: [
-            for (
-              int i = 0;
-              i < OilModifierDisplay.canonicalTiers.length;
-              i += 2
-            ) ...[
+            for (int i = 0; i < tiers.length; i += 2) ...[
               if (i > 0) const SizedBox(height: 8),
               Row(
                 children: [
                   for (int j = 0; j < 2; j++) ...[
                     if (j > 0) const SizedBox(width: 8),
                     Expanded(
-                      child: (i + j) < OilModifierDisplay.canonicalTiers.length
-                          ? _buildTierChip(
-                              context,
-                              OilModifierDisplay.canonicalTiers[i + j],
-                              fatLabel,
-                            )
+                      child: (i + j) < tiers.length
+                          ? _buildTierChip(context, tiers[i + j], fatLabel)
                           : const SizedBox.shrink(),
                     ),
                   ],
@@ -293,12 +294,16 @@ class PlateOilModifierSelector extends StatelessWidget {
     String fatLabel,
   ) {
     final isSelected = selectedOil == oil;
+    final label = OilModifierDisplay.getTierLabel(
+      oil,
+      isVegan: isVegan,
+      isDeepFried: isDeepFried,
+    );
     return Semantics(
       inMutuallyExclusiveGroup: true,
       selected: isSelected,
       button: true,
-      label:
-          '${OilModifierDisplay.getTierLabel(oil, isVegan: isVegan)} $fatLabel',
+      label: '$label $fatLabel',
       child: SiqueBouncy(
         scaleDown: 0.94,
         haptic: SiqueHaptic.selection,
@@ -322,7 +327,7 @@ class PlateOilModifierSelector extends StatelessWidget {
             ),
           ),
           child: Text(
-            OilModifierDisplay.getTierLabel(oil, isVegan: isVegan),
+            label,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,

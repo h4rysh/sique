@@ -242,32 +242,18 @@ class _TimelineFoodCardState extends State<TimelineFoodCard>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        timeStr,
-                        style: AppTypography.numericCaption.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: context.sc.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          entry.food.name,
-                          style: AppTypography.titleSmall.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: context.sc.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    entry.food.name,
+                    style: AppTypography.titleSmall.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: context.sc.textPrimary,
+                      height: 1.25,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Builder(
                     builder: (_) {
                       final rawUnit = entry.portionUnit.unitName.trim();
@@ -282,14 +268,32 @@ class _TimelineFoodCardState extends State<TimelineFoodCard>
                       final servingText = '$qtyStr $cleanedUnit';
                       return Semantics(
                         label:
-                            '${entry.effectiveCalories.round()} calories, ${entry.effectiveProtein.toStringAsFixed(1)} grams protein, ${entry.effectiveCarbs.toStringAsFixed(1)} grams carbs, ${entry.effectiveFat.toStringAsFixed(1)} grams fat, $servingText',
-                        child: Text(
-                          '${entry.effectiveCalories.round()} kcal • ${entry.effectiveProtein.toStringAsFixed(1)}P • ${entry.effectiveCarbs.toStringAsFixed(1)}C • ${entry.effectiveFat.toStringAsFixed(1)}F • $servingText',
-                          style: AppTypography.numericCaption.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w400,
-                            color: context.sc.textSecondary,
-                          ),
+                            '${entry.effectiveCalories.round()} calories, ${entry.effectiveProtein.toStringAsFixed(1)} grams protein, ${entry.effectiveCarbs.toStringAsFixed(1)} grams carbs, ${entry.effectiveFat.toStringAsFixed(1)} grams fat, ${entry.mealType.shortLabel}, $timeStr, $servingText',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${entry.effectiveCalories.round()} kcal • ${entry.effectiveProtein.toStringAsFixed(1)}P • ${entry.effectiveCarbs.toStringAsFixed(1)}C • ${entry.effectiveFat.toStringAsFixed(1)}F',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.numericCaption.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                                color: context.sc.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              '${entry.mealType.shortLabel} · $timeStr · $servingText',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.numericCaption.copyWith(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: context.sc.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     },

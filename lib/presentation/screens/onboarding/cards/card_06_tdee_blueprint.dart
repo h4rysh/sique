@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sique/domain/legal/legal_copy.dart';
 import 'package:sique/presentation/screens/onboarding/steps/onboarding_step_scaffold.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/animated_primitives.dart';
+import 'package:sique/presentation/widgets/sique_sheet_grabber.dart';
 import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 
 /// Step 11 — Pure Typographic Editorial Blueprint Reveal.
@@ -56,6 +59,7 @@ class _Card06TdeeBlueprintState extends State<Card06TdeeBlueprint> {
   late TextEditingController _overrideController;
   late String _distributionMode;
   bool _disclaimerAcknowledged = false;
+  late final TapGestureRecognizer _disclaimerRecognizer;
   String? _overrideError;
 
   // Calibration ritual (real devices only, skippable on tap)
@@ -77,6 +81,89 @@ class _Card06TdeeBlueprintState extends State<Card06TdeeBlueprint> {
       text: widget.initialOverrideKcal?.round().toString() ?? '',
     );
     _distributionMode = widget.initialDistributionMode;
+    _disclaimerRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        AppHaptics.selectionClick();
+        _openMedicalDisclaimerSheet(context);
+      };
+  }
+
+  void _openMedicalDisclaimerSheet(BuildContext context) {
+    final sc = context.sc;
+    showSiqueSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (sheetCtx) => Container(
+        key: const Key('onboarding_disclaimer_sheet'),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.80,
+        ),
+        decoration: BoxDecoration(
+          color: sc.cardSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: sc.cardBorder, width: 0.8),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SiqueSheetGrabber(margin: EdgeInsets.only(bottom: 12)),
+                Text(
+                  LegalCopy.onboardingNoticeTitle,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: sc.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  LegalCopy.onboardingNoticeSubtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: sc.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Text(
+                      LegalCopy.onboardingDisclaimerBody,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.5,
+                        color: sc.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(sheetCtx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: sc.buttonBackground,
+                    foregroundColor: sc.buttonText,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text(
+                    'Got it',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -130,6 +217,7 @@ class _Card06TdeeBlueprintState extends State<Card06TdeeBlueprint> {
     _beat1?.cancel();
     _beat2?.cancel();
     _beatDone?.cancel();
+    _disclaimerRecognizer.dispose();
     _overrideController.dispose();
     super.dispose();
   }
@@ -392,12 +480,27 @@ class _Card06TdeeBlueprintState extends State<Card06TdeeBlueprint> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              'I have read, understood, and agree to the Health & Medical Disclaimer.',
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.35,
-                color: sc.textSecondary,
+            child: Text.rich(
+              TextSpan(
+                text: 'I have read, understood, and agree to the ',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.35,
+                  color: sc.textSecondary,
+                ),
+                children: [
+                  TextSpan(
+                    text: 'Health & Medical Disclaimer',
+                    style: TextStyle(
+                      color: sc.accent,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: sc.accent,
+                    ),
+                    recognizer: _disclaimerRecognizer,
+                  ),
+                  const TextSpan(text: '.'),
+                ],
               ),
             ),
           ),

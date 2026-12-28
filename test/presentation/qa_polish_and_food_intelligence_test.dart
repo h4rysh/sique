@@ -122,48 +122,49 @@ void main() {
       },
     );
 
-    test('subtracts deep-fry oil on 0 Oil (standard) and clamps >= 0', () {
-      final chicken65 = _food(
-        id: 9020,
-        name: 'Chicken 65',
-        category: 'Meat & Poultry',
-        calories: 290,
-        fat: 19,
-      );
-      // Default call keeps DB baseline (no silent deduction on search/copy/move)
-      final baseline = chicken65.calculateNutrition(
-        quantity: 1,
-        unit: chicken65.portionUnits.first,
-        oilModifier: OilModifier.standard,
-      );
-      expect(baseline.calories, closeTo(290.0, 0.1));
-      expect(baseline.fat, closeTo(19.0, 0.1));
+    test(
+      'keeps DB baseline on standard and subtracts deep-fry oil on lowOil (Air-Fried)',
+      () {
+        final chicken65 = _food(
+          id: 9020,
+          name: 'Chicken 65',
+          category: 'Meat & Poultry',
+          calories: 290,
+          fat: 19,
+        );
+        // Standard keeps true deep-fried DB baseline (matches preview, staging, and SQLite)
+        final baseline = chicken65.calculateNutrition(
+          quantity: 1,
+          unit: chicken65.portionUnits.first,
+          oilModifier: OilModifier.standard,
+        );
+        expect(baseline.calories, closeTo(290.0, 0.1));
+        expect(baseline.fat, closeTo(19.0, 0.1));
 
-      // Explicit 0 Oil selection in serving sheet applies air-fry deduction
-      final zeroOil = chicken65.calculateNutrition(
-        quantity: 1,
-        unit: chicken65.portionUnits.first,
-        oilModifier: OilModifier.standard,
-        applyZeroOilAirFry: true,
-      );
-      expect(zeroOil.calories, closeTo(210.0, 0.1));
-      expect(zeroOil.fat, closeTo(10.1, 0.1));
+        // Explicit lowOil (Air-Fried / 0 Oil) subtracts frying oil canonically everywhere
+        final airFried = chicken65.calculateNutrition(
+          quantity: 1,
+          unit: chicken65.portionUnits.first,
+          oilModifier: OilModifier.lowOil,
+        );
+        expect(airFried.calories, closeTo(210.0, 0.1));
+        expect(airFried.fat, closeTo(10.1, 0.1));
 
-      final tinyFried = _food(
-        id: 99,
-        name: 'Mini Samosa',
-        calories: 40,
-        fat: 2,
-      );
-      final clamped = tinyFried.calculateNutrition(
-        quantity: 1,
-        unit: tinyFried.portionUnits.first,
-        oilModifier: OilModifier.standard,
-        applyZeroOilAirFry: true,
-      );
-      expect(clamped.calories, 0.0);
-      expect(clamped.fat, 0.0);
-    });
+        final tinyFried = _food(
+          id: 99,
+          name: 'Mini Samosa',
+          calories: 40,
+          fat: 2,
+        );
+        final clamped = tinyFried.calculateNutrition(
+          quantity: 1,
+          unit: tinyFried.portionUnits.first,
+          oilModifier: OilModifier.lowOil,
+        );
+        expect(clamped.calories, 0.0);
+        expect(clamped.fat, 0.0);
+      },
+    );
   });
 
   group('AppMotion.replayCooldown (800ms)', () {

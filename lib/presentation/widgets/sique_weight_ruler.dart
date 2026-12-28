@@ -16,8 +16,9 @@ class SiqueWeightRuler extends StatefulWidget {
     required this.unitLabel,
     required this.onChanged,
     this.tickSpacing = 12.0,
+    this.stepSize = 0.1,
     this.fadeColor,
-  });
+  }) : assert(stepSize > 0, 'stepSize must be positive');
 
   final double value;
   final double minValue;
@@ -25,6 +26,7 @@ class SiqueWeightRuler extends StatefulWidget {
   final String unitLabel;
   final ValueChanged<double> onChanged;
   final double tickSpacing;
+  final double stepSize;
   final Color? fadeColor;
 
   @override
@@ -49,10 +51,30 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
 
   bool get _isSnapping => _activeSnapToken != null;
 
+  bool get _isIntegerStep => widget.stepSize >= 1.0;
+
+  int get _majorMod => _isIntegerStep ? 5 : 10;
+
   int get _totalSteps => (_maxTenths - _minTenths).clamp(0, 100000);
 
   int _toClampedTenth(double val) =>
-      (val * 10).round().clamp(_minTenths, _maxTenths);
+      (val / widget.stepSize).round().clamp(_minTenths, _maxTenths);
+
+  double _valueForIndex(int index) {
+    final raw = index * widget.stepSize;
+    final fixed = _isIntegerStep
+        ? raw.roundToDouble()
+        : double.parse(raw.toStringAsFixed(1));
+    return fixed.clamp(widget.minValue, widget.maxValue);
+  }
+
+  String _formatSemanticValue(int index) {
+    final val = _valueForIndex(index);
+    final formatted = _isIntegerStep
+        ? val.round().toString()
+        : val.toStringAsFixed(1);
+    return '$formatted ${widget.unitLabel}';
+  }
 
   double _offsetForTenth(int tenth) =>
       (tenth.clamp(_minTenths, _maxTenths) - _minTenths) * widget.tickSpacing;
@@ -60,8 +82,8 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
   @override
   void initState() {
     super.initState();
-    _minTenths = (widget.minValue * 10).round();
-    _maxTenths = (widget.maxValue * 10).round();
+    _minTenths = (widget.minValue / widget.stepSize).round();
+    _maxTenths = (widget.maxValue / widget.stepSize).round();
     final initialTenth = _toClampedTenth(widget.value);
     _lastReportedTenth = initialTenth;
     _lastHapticTenth = initialTenth;
@@ -95,11 +117,12 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
     final boundsChanged =
         oldWidget.minValue != widget.minValue ||
         oldWidget.maxValue != widget.maxValue ||
-        oldWidget.tickSpacing != widget.tickSpacing;
+        oldWidget.tickSpacing != widget.tickSpacing ||
+        oldWidget.stepSize != widget.stepSize;
 
     if (boundsChanged) {
-      _minTenths = (widget.minValue * 10).round();
-      _maxTenths = (widget.maxValue * 10).round();
+      _minTenths = (widget.minValue / widget.stepSize).round();
+      _maxTenths = (widget.maxValue / widget.stepSize).round();
     }
 
     final nextTenth = _toClampedTenth(widget.value);
@@ -145,10 +168,11 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
 
   bool _crossedWholeUnit(int previousTenth, int currentTenth) {
     if (previousTenth == currentTenth) return false;
-    if (currentTenth % 10 == 0) return true;
+    final modBase = _majorMod;
+    if (currentTenth % modBase == 0) return true;
     final low = previousTenth < currentTenth ? previousTenth : currentTenth;
     final high = previousTenth < currentTenth ? currentTenth : previousTenth;
-    final firstMultipleAboveLow = ((low ~/ 10) + 1) * 10;
+    final firstMultipleAboveLow = ((low ~/ modBase) + 1) * modBase;
     return firstMultipleAboveLow < high;
   }
 
@@ -160,7 +184,7 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
 
     if (currentTenth != _lastHapticTenth) {
       final isMajor =
-          currentTenth % 10 == 0 ||
+          currentTenth % _majorMod == 0 ||
           _crossedWholeUnit(_lastHapticTenth, currentTenth);
       final isIncreasing = currentTenth > _lastHapticTenth;
       final dirRate = isIncreasing ? 1.03 : 0.96;
@@ -182,7 +206,7 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
 
     if (currentTenth != _lastReportedTenth) {
       _lastReportedTenth = currentTenth;
-      widget.onChanged(currentTenth / 10.0);
+      widget.onChanged(_valueForIndex(currentTenth));
     }
   }
 
@@ -201,7 +225,7 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
     if (nearestTenth != _lastReportedTenth) {
       _lastReportedTenth = nearestTenth;
       _lastHapticTenth = nearestTenth;
-      widget.onChanged(nearestTenth / 10.0);
+      widget.onChanged(_valueForIndex(nearestTenth));
     }
 
     if ((offset - targetOffset).abs() < _snapEpsilon) {
@@ -243,7 +267,8 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
     if (nextTenth == _lastReportedTenth) return;
 
     final isMajor =
-        nextTenth % 10 == 0 || _crossedWholeUnit(_lastReportedTenth, nextTenth);
+        nextTenth % _majorMod == 0 ||
+        _crossedWholeUnit(_lastReportedTenth, nextTenth);
     final dirRate = deltaTenths > 0 ? 1.03 : 0.96;
     if (isMajor) {
       AppFeedback.playPair(
@@ -261,7 +286,7 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
 
     _lastReportedTenth = nextTenth;
     _lastHapticTenth = nextTenth;
-    widget.onChanged(nextTenth / 10.0);
+    widget.onChanged(_valueForIndex(nextTenth));
 
     if (!_scrollController.hasClients) return;
     final targetOffset = _offsetForTenth(nextTenth);
@@ -302,12 +327,12 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
 
     return Semantics(
       slider: true,
-      label: 'Scale weight dial',
-      value: '${(clampedTenth / 10.0).toStringAsFixed(1)} ${widget.unitLabel}',
-      increasedValue:
-          '${(increasedTenth / 10.0).toStringAsFixed(1)} ${widget.unitLabel}',
-      decreasedValue:
-          '${(decreasedTenth / 10.0).toStringAsFixed(1)} ${widget.unitLabel}',
+      label: widget.unitLabel == 'cm'
+          ? 'Scale height dial'
+          : 'Scale weight dial',
+      value: _formatSemanticValue(clampedTenth),
+      increasedValue: _formatSemanticValue(increasedTenth),
+      decreasedValue: _formatSemanticValue(decreasedTenth),
       onIncrease: () => _stepBy(1),
       onDecrease: () => _stepBy(-1),
       child: RepaintBoundary(
@@ -333,6 +358,7 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
                         minTenths: _minTenths,
                         totalSteps: _totalSteps,
                         tickSpacing: widget.tickSpacing,
+                        stepSize: widget.stepSize,
                         viewportWidth: viewportWidth,
                         minorTickColor: sc.textMuted.withValues(alpha: 0.45),
                         mediumTickColor: sc.textSecondary,
@@ -355,9 +381,10 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
                       return false;
                     },
                     child: Semantics(
-                      label: 'Weight selector ruler',
-                      value:
-                          '${(_lastReportedTenth / 10.0).toStringAsFixed(1)} ${widget.unitLabel}',
+                      label: widget.unitLabel == 'cm'
+                          ? 'Height selector ruler'
+                          : 'Weight selector ruler',
+                      value: _formatSemanticValue(_lastReportedTenth),
                       slider: true,
                       child: SingleChildScrollView(
                         controller: _scrollController,
@@ -438,6 +465,7 @@ class _WeightRulerPainter extends CustomPainter {
     required this.minTenths,
     required this.totalSteps,
     required this.tickSpacing,
+    required this.stepSize,
     required this.viewportWidth,
     required this.minorTickColor,
     required this.mediumTickColor,
@@ -451,6 +479,7 @@ class _WeightRulerPainter extends CustomPainter {
   final int minTenths;
   final int totalSteps;
   final double tickSpacing;
+  final double stepSize;
   final double viewportWidth;
   final Color minorTickColor;
   final Color mediumTickColor;
@@ -522,7 +551,8 @@ class _WeightRulerPainter extends CustomPainter {
           Offset(x, baselineY - _majorTickHeight),
           majorPaint,
         );
-        textPainter.text = TextSpan(text: '${tenth ~/ 10}', style: labelStyle);
+        final labelValue = (tenth * stepSize).round();
+        textPainter.text = TextSpan(text: '$labelValue', style: labelStyle);
         textPainter.layout();
         textPainter.paint(
           canvas,
@@ -555,6 +585,7 @@ class _WeightRulerPainter extends CustomPainter {
     return oldDelegate.minTenths != minTenths ||
         oldDelegate.totalSteps != totalSteps ||
         oldDelegate.tickSpacing != tickSpacing ||
+        oldDelegate.stepSize != stepSize ||
         oldDelegate.viewportWidth != viewportWidth ||
         oldDelegate.minorTickColor != minorTickColor ||
         oldDelegate.mediumTickColor != mediumTickColor ||

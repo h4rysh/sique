@@ -144,11 +144,12 @@ class FoodItem {
       final clampedOil = oilGrams.isFinite ? math.max(0.0, oilGrams) : 0.0;
       addedFat = clampedOil * oilScale;
       addedCalories = addedFat * 9.0;
-    } else if (applyZeroOilAirFry &&
-        oilModifier == OilModifier.standard &&
-        PortionConversionService.isDeepFriedDish(this)) {
-      // Context-aware 0 Oil: on deep-fried dishes, 0 Oil represents air-fried
-      // preparation by subtracting frying oil per 100g (clamped >= 0).
+    } else if (PortionConversionService.isDeepFriedDish(this) &&
+        (oilModifier == OilModifier.lowOil ||
+            (applyZeroOilAirFry && oilModifier == OilModifier.standard))) {
+      // Context-aware Air-Fried / 0 Oil on deep-fried dishes subtracts frying
+      // oil per 100g (clamped >= 0). OilModifier.standard stays the true
+      // deep-fried DB baseline unless legacy applyZeroOilAirFry is explicitly set.
       addedFat = -PortionConversionService.deepFriedZeroOilFatPer100g * ratio;
       addedCalories =
           -PortionConversionService.deepFriedZeroOilKcalPer100g * ratio;
@@ -276,6 +277,29 @@ enum MealType {
   const MealType(this.displayName, this.defaultTime);
   final String displayName;
   final String defaultTime;
+
+  static const List<MealType> orderedSlots = [
+    MealType.breakfast,
+    MealType.lunch,
+    MealType.snacks,
+    MealType.dinner,
+  ];
+
+  /// Short pill-friendly label for compact meal selectors and timeline badges.
+  String get shortLabel => switch (this) {
+    MealType.breakfast => 'Breakfast',
+    MealType.lunch => 'Lunch',
+    MealType.snacks => 'Snack',
+    MealType.dinner => 'Dinner',
+  };
+
+  /// Returns a sensible default log timestamp on [date]'s calendar day.
+  DateTime defaultLoggedAtForDate(DateTime date) => switch (this) {
+    MealType.breakfast => DateTime(date.year, date.month, date.day, 8, 30),
+    MealType.lunch => DateTime(date.year, date.month, date.day, 13, 0),
+    MealType.snacks => DateTime(date.year, date.month, date.day, 16, 30),
+    MealType.dinner => DateTime(date.year, date.month, date.day, 20, 0),
+  };
 
   /// Resolves the canonical meal slot for a 24-hour clock [hour].
   static MealType forHour(int hour) {

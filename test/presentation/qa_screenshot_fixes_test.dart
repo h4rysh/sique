@@ -174,7 +174,7 @@ void main() {
       expect(find.textContaining('/ 8 days'), findsNothing);
 
       final ringTitle = tester.widget<Text>(
-        find.text('Consistent Logging Habit'),
+        find.text('Consistent Logging Habit').first,
       );
       expect(ringTitle.maxLines, 2);
     },

@@ -199,8 +199,8 @@ void main() {
         var profile = db.getUserProfile();
         expect(profile?.goalType, GoalType.muscleGain);
 
-        // Select "Extra High (2.4 g/kg)" Protein Preference
-        await tester.tap(find.text('Extra High (2.4 g/kg)'));
+        // Select "Extra High (2.2 g/kg)" Protein Preference
+        await tester.tap(find.text('Extra High (2.2 g/kg)'));
         await tester.pumpAndSettle();
 
         profile = db.getUserProfile();
