@@ -17,10 +17,10 @@
         android:strokeColor="#111113"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
-    <!-- Forest Emerald Equilibrium Accent Dot (#0E5138) -->
+    <!-- Sique Coral-Red Equilibrium Accent Dot (#C4163C) -->
     <path
         android:pathData="M66,34 L66.01,34"
         android:strokeWidth="9.5"
-        android:strokeColor="#0E5138"
+        android:strokeColor="#C4163C"
         android:strokeLineCap="round" />
 </vector>
