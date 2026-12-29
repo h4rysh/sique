@@ -59,8 +59,15 @@ void main() {
         final db = AppDatabase.inMemory();
         addTearDown(db.close);
 
+        final fixedNow = DateTime(2026, 12, 28, 17, 10);
         final container = ProviderContainer(
-          overrides: [databaseProvider.overrideWithValue(db)],
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedNow),
+            selectedDateProvider.overrideWith(
+              () => SelectedDateNotifier('2026-12-28'),
+            ),
+          ],
         );
         addTearDown(container.dispose);
 
