@@ -39,7 +39,7 @@ void main() {
 
       // Verify WelcomeScreen is displayed
       expect(find.byType(WelcomeScreen), findsOneWidget);
-      expect(find.text('ADAPTIVE TARGETS'), findsOneWidget);
+      expect(find.text('Build My Strategy'), findsOneWidget);
       expect(
         find.byKey(const Key('welcome_configure_strategy_btn')),
         findsOneWidget,

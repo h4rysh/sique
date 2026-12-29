@@ -114,7 +114,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('ADAPTIVE TARGETS'), findsOneWidget);
+        expect(find.text('Build My Strategy'), findsOneWidget);
         expect(
           find.byKey(const Key('welcome_configure_strategy_btn')),
           findsOneWidget,

@@ -21,8 +21,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Fresh install routes to WelcomeScreen
-      expect(find.text('ADAPTIVE TARGETS'), findsOneWidget);
-      expect(find.text('Build my strategy — 2 min'), findsOneWidget);
+      expect(find.text('Nutrition'), findsOneWidget);
+      expect(find.text('Build My Strategy'), findsOneWidget);
 
       db.close();
     },

@@ -118,7 +118,10 @@ class _CalorieTargetCardState extends ConsumerState<CalorieTargetCard> {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(
-                    currentTarget.toStringAsFixed(0),
+                    currentTarget.round().toString().replaceAllMapped(
+                      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+                      (m) => '${m[1]},',
+                    ),
                     style: TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.w700,
@@ -167,11 +170,13 @@ class _CalorieTargetCardState extends ConsumerState<CalorieTargetCard> {
                       return SliderTheme(
                         data: SliderTheme.of(context).copyWith(
                           activeTrackColor: context.sc.calories,
-                          inactiveTrackColor: context.sc.cardBorder,
+                          inactiveTrackColor: context.sc.cardElevated,
                           thumbColor: context.sc.calories,
                           trackHeight: 4,
                           thumbShape: RoundSliderThumbShape(
                             enabledThumbRadius: radius,
+                            elevation: 0,
+                            pressedElevation: 0,
                           ),
                         ),
                         child: child!,

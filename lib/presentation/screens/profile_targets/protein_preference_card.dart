@@ -60,17 +60,19 @@ class ProteinPreferenceCard extends ConsumerWidget {
                   label: Text(
                     pref.displayName,
                     style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
                       fontSize: 12,
                       fontWeight: isSelected
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isSelected
-                          ? context.sc.onAccent
+                          ? context.sc.buttonText
                           : context.sc.textSecondary,
                     ),
                   ),
                   selected: isSelected,
                   selectedColor: context.sc.protein,
+                  checkmarkColor: context.sc.buttonText,
                   backgroundColor: context.sc.cardElevated,
                   side: BorderSide(
                     color: isSelected

@@ -36,8 +36,8 @@ class OnboardingStepScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final ctaBg = isLight ? const Color(0xFF111114) : const Color(0xFFF4F2EE);
-    final ctaFg = isLight ? const Color(0xFFF7F7F9) : const Color(0xFF111114);
+    final ctaBg = context.sc.buttonBackground;
+    final ctaFg = context.sc.buttonText;
     final disabledBg = isLight
         ? const Color(0xFFE6E6EC)
         : const Color(0xFF1C1C21);
@@ -324,12 +324,8 @@ class OnboardingUnitToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final trackBg = isLight ? const Color(0xFFECECF1) : const Color(0xFF141418);
-    final activeBg = isLight
-        ? const Color(0xFF111114)
-        : const Color(0xFFF4F2EE);
-    final activeFg = isLight
-        ? const Color(0xFFF7F7F9)
-        : const Color(0xFF111114);
+    final activeBg = context.sc.buttonBackground;
+    final activeFg = context.sc.buttonText;
     final disable = MediaQuery.disableAnimationsOf(context);
 
     Widget buildSeg({

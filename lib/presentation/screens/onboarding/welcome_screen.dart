@@ -16,12 +16,12 @@ class WelcomeScreen extends StatelessWidget {
     final canvasBg = isLight
         ? const Color(0xFFF7F7F9)
         : const Color(0xFF000000);
-    final ctaBg = isLight ? const Color(0xFF111114) : const Color(0xFFF4F2EE);
-    final ctaFg = isLight ? const Color(0xFFF7F7F9) : const Color(0xFF111114);
+    final ctaBg = context.sc.buttonBackground;
+    final ctaFg = context.sc.buttonText;
 
     final primaryCta = Semantics(
       button: true,
-      label: 'Build my strategy — 2 minutes',
+      label: 'Build My Strategy',
       child: SiqueBouncy(
         key: const Key('welcome_configure_strategy_btn'),
         onTap: () {
@@ -42,21 +42,14 @@ class WelcomeScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Build my strategy — 2 min',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                    color: ctaFg,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(Icons.arrow_forward_rounded, color: ctaFg, size: 19),
-              ],
+            child: Text(
+              'Build My Strategy',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
+                color: ctaFg,
+              ),
             ),
           ),
         ),
@@ -99,8 +92,8 @@ class WelcomeScreen extends StatelessWidget {
                     Container(
                       width: 6,
                       height: 6,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFF375F),
+                      decoration: BoxDecoration(
+                        color: context.sc.accent,
                         shape: BoxShape.circle,
                       ),
                     ),

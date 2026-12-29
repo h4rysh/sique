@@ -357,19 +357,6 @@ class _EditorialCopy extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Opacity(
-              opacity: subEased,
-              child: Text(
-                pillar.eyebrow,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.4,
-                  color: pillar.accent.withValues(alpha: 0.92),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
             Wrap(
               alignment: WrapAlignment.center,
               spacing: 9,

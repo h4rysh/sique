@@ -378,9 +378,13 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
         ? (widget.remainingCaloriesToday! - _effectiveCalories)
         : (widget.macroTargets.targetCalories - _effectiveCalories);
     final isOverBudget = remainingKcal < 0;
+    String fmtKcal(double v) => v.round().toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
     final budgetText = isOverBudget
-        ? '+${(-remainingKcal).round()} kcal over today'
-        : '${remainingKcal.round()} kcal left today';
+        ? '+${fmtKcal(-remainingKcal)} kcal over today'
+        : '${fmtKcal(remainingKcal)} kcal left today';
     final budgetColor = isOverBudget
         ? context.sc.calmOverBudget
         : context.sc.textSecondary;

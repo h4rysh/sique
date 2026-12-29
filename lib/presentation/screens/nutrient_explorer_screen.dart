@@ -63,38 +63,34 @@ class _NutrientExplorerScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Window selector + Coverage Transparency
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                      Row(
                         children: [
-                          for (final d in [7, 14, 30])
-                            SiquePillChip(
-                              label: '${d}d',
-                              selected: _windowDays == d,
-                              onSelected: (_) =>
-                                  setState(() => _windowDays = d),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                for (final d in [7, 14, 30])
+                                  SiquePillChip(
+                                    label: '${d}d',
+                                    selected: _windowDays == d,
+                                    onSelected: (_) =>
+                                        setState(() => _windowDays = d),
+                                  ),
+                              ],
                             ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.sc.cardSurface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: context.sc.cardBorder),
-                            ),
-                            child: Text(
-                              'Data coverage: ${data.coveragePct.round()}%',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: context.sc.textSecondary,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Coverage ${data.coveragePct.round()}%',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: context.sc.textSecondary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],

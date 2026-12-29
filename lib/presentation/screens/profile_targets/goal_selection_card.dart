@@ -63,18 +63,20 @@ class _GoalSelectionCardState extends ConsumerState<GoalSelectionCard> {
                         child: Text(
                           name,
                           style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
                             fontSize: 12,
                             fontWeight: isSelected
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: isSelected
-                                ? context.sc.onAccent
+                                ? context.sc.buttonText
                                 : context.sc.textSecondary,
                           ),
                         ),
                       ),
                       selected: isSelected,
                       selectedColor: context.sc.activeBlue,
+                      checkmarkColor: context.sc.buttonText,
                       backgroundColor: context.sc.cardElevated,
                       side: BorderSide(
                         color: isSelected
@@ -177,10 +179,15 @@ class _GoalSelectionCardState extends ConsumerState<GoalSelectionCard> {
                       ),
                       SliderTheme(
                         data: SliderTheme.of(context).copyWith(
-                          activeTrackColor: context.sc.trendWeight,
-                          inactiveTrackColor: context.sc.cardBorder,
-                          thumbColor: context.sc.trendWeight,
+                          activeTrackColor: context.sc.accent,
+                          inactiveTrackColor: context.sc.cardElevated,
+                          thumbColor: context.sc.accent,
                           trackHeight: 4,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 9.5,
+                            elevation: 0,
+                            pressedElevation: 0,
+                          ),
                         ),
                         child: Semantics(
                           label: 'Weekly Rate of Change Slider',

@@ -251,14 +251,6 @@ class StrategyScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Set up your strategy',
-                            style: AppTypography.bodySmall.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: sc.activeBlueText,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
                             'Build your daily target plan',
                             style: TextStyle(
                               fontSize: 19,

@@ -171,12 +171,8 @@ class GoogleAccountCard extends ConsumerWidget {
       height: 52,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [
-            context.sc.activeBlue.withValues(alpha: 0.8),
-            context.sc.expenditure.withValues(alpha: 0.8),
-          ],
-        ),
+        color: context.sc.cardElevated,
+        border: Border.all(color: context.sc.cardBorder, width: 1.0),
       ),
       alignment: Alignment.center,
       child: Text(
@@ -184,7 +180,7 @@ class GoogleAccountCard extends ConsumerWidget {
         style: TextStyle(
           fontSize: 22,
           fontWeight: FontWeight.w700,
-          color: context.sc.buttonText,
+          color: context.sc.textSecondary,
         ),
       ),
     );
@@ -394,7 +390,7 @@ class GoogleAccountCard extends ConsumerWidget {
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: context.sc.onAccent,
+                      color: context.sc.buttonText,
                     ),
                   )
                 else ...[
@@ -402,7 +398,7 @@ class GoogleAccountCard extends ConsumerWidget {
                     Icons.login_rounded,
                     size: 18,
                     color: isConfigured
-                        ? context.sc.onAccent
+                        ? context.sc.buttonText
                         : context.sc.textSecondary,
                   ),
                   const SizedBox(width: 8),
@@ -415,7 +411,7 @@ class GoogleAccountCard extends ConsumerWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: isConfigured
-                            ? context.sc.onAccent
+                            ? context.sc.buttonText
                             : context.sc.textSecondary,
                       ),
                     ),

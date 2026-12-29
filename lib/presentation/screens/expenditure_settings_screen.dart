@@ -112,7 +112,7 @@ class _ExpenditureSettingsScreenState
               ),
               const SizedBox(width: 8),
               Text(
-                '${(_draftBaselineKcal ?? baseline).toStringAsFixed(0)} kcal',
+                '${(_draftBaselineKcal ?? baseline).round().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} kcal',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -136,10 +136,14 @@ class _ExpenditureSettingsScreenState
               return SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   activeTrackColor: sc.expenditure,
-                  inactiveTrackColor: sc.cardBorder,
+                  inactiveTrackColor: sc.cardElevated,
                   thumbColor: sc.expenditure,
                   trackHeight: 4,
-                  thumbShape: RoundSliderThumbShape(enabledThumbRadius: radius),
+                  thumbShape: RoundSliderThumbShape(
+                    enabledThumbRadius: radius,
+                    elevation: 0,
+                    pressedElevation: 0,
+                  ),
                 ),
                 child: child!,
               );

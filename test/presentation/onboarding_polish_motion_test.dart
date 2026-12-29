@@ -57,15 +57,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('ADAPTIVE TARGETS'), findsOneWidget);
+        expect(find.text('Nutrition'), findsOneWidget);
 
         await tester.tap(find.bySemanticsLabel('Show ADHERENCE-NEUTRAL'));
         await tester.pumpAndSettle();
-        expect(find.text('ADHERENCE-NEUTRAL'), findsOneWidget);
+        expect(find.text('streaks.'), findsOneWidget);
 
         await tester.tap(find.bySemanticsLabel('Show CALORIE SHIFTING'));
         await tester.pumpAndSettle();
-        expect(find.text('CALORIE SHIFTING'), findsOneWidget);
+        expect(find.text('Fuel'), findsOneWidget);
       },
     );
 
