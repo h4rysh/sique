@@ -24,8 +24,8 @@ Daily mobile food logging (timeline, search, barcode scan, nutrition-label OCR, 
 
 ## Capabilities and Constraints
 
-- Flutter / Dart Android application (`com.h4rysh.sique`, package version `5.0.0+46`, v5.1 UI redesign).
-- Local-first SQLite v8 persistence with optional Google Sign-In, Firestore cloud sync, and encrypted backup/restore.
+- Flutter / Dart Android application (`com.h4rysh.sique`, see `pubspec.yaml` for current version; currently `5.3.0+58`).
+- Local-first SQLite v11 persistence with optional Google Sign-In, Firestore cloud sync, and encrypted backup/restore.
 - Google Health Connect read integration for workouts and scale weight.
 - Zero hardcoded secrets and zero `// ignore` analyzer suppressions in `lib/`.
 - Native Android ergonomics: `>=48dp` touch targets, edge-to-edge safe areas, and predictive Back (`PopScope`) across multi-step flows.
@@ -39,7 +39,7 @@ Daily mobile food logging (timeline, search, barcode scan, nutrition-label OCR, 
 ## Evidence on Hand
 
 - 1,069 passing automated unit/widget/integration tests and refreshed real-icon golden previews under `test/presentation/goldens/`.
-- Technical and UX documentation: `docs/UI_UX_AUDIT.md`, `docs/PRIVACY.md`, `docs/ALGORITHMS.md`, `docs/ARCHITECTURE.md`, and `docs/TEXT_SCALING.md`.
+- Technical and UX documentation: `docs/archive/UI_UX_AUDIT.md`, `docs/PRIVACY.md`, `docs/ALGORITHMS.md`, `docs/ARCHITECTURE.md`, and `docs/TEXT_SCALING.md`.
 - No published user testimonials, ratings, or press quotes exist — never fabricate them.
 
 ## Product Principles

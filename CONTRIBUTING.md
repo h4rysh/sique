@@ -18,9 +18,9 @@ Thank you for your interest in contributing to **Sique**! We are building an adh
 ## 🏗️ Architectural Guidelines
 
 1. **Clean Architecture**:
-   - **Domain Layer (`lib/domain/`)**: Pure Dart only. Zero dependencies on Flutter UI or database engines. Immutable data structures and algorithmic purity.
+   - **Domain Layer (`lib/domain/`)**: Business logic and immutable models. No Flutter UI widget or database engine dependencies (models may use `package:flutter/foundation.dart`).
    - **Data Layer (`lib/data/`)**: Modular DAOs, SQLite database migrations, and hardware sync adapters.
-   - **Presentation Layer (`lib/presentation/`)**: Riverpod 2 state notifiers, Spatial OS motion primitives, and Material 3 Sique Design System widgets.
+   - **Presentation Layer (`lib/presentation/`)**: Riverpod 3 providers and state notifiers, Spatial OS motion primitives, and Material 3 Sique Design System widgets.
 2. **Code Maintainability Standards**:
    - **800-Line Ceiling**: Every source file in `lib/` must remain strictly under 800 lines.
    - **Function Length**: Keep functions small ($<50$ lines) and focused on a single responsibility.
