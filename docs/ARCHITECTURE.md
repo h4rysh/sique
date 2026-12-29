@@ -15,8 +15,8 @@ Presentation Layer (Widgets, Screens & StateNotifier Providers)
 
 ### Layer Rules
 1. **Domain Layer (`lib/domain/`)**:
-   - Zero dependencies on Flutter UI (`package:flutter`) or persistence packages.
-   - Houses mathematical engines: `WeightTrendV2Series`, `ExpenditureKalmanV4`, and `CoachingEngine`.
+   - No Flutter UI widget or persistence dependencies (models may use `package:flutter/foundation.dart` for `@immutable`; avoid UI widget imports).
+   - Houses mathematical engines: `WeightTrendV2Series`, `ExpenditureKalmanV5`, and `CoachingEngine`.
    - Immutable data models (`ScaleWeightEntry`, `WeightTrendPoint`, `ExpenditureState`, `WeeklyMacroProgram`).
    - Repository interfaces (`AuthRepository`).
 2. **Data Layer (`lib/data/`)**:
@@ -66,5 +66,5 @@ graph TD
 
 ## 3. Storage & Privacy Guarantees
 - All food records, scale weights, and profile settings are stored strictly in local SQLite.
-- External cloud synchronization of health records is deliberately excluded.
+- Optional owner-scoped Cloud Firestore synchronization (guarded by `firestore.rules`) is available only when the user signs in and opts in; local SQLite (v11 WAL) remains the primary source of truth.
 - Authentication utilizes Firebase Authentication via the abstract `AuthRepository`.
