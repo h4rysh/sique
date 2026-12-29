@@ -65,6 +65,14 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
       final displayVal = useLbs ? UnitFormatter.kgToLbs(kg) : kg;
       _weightController.text = displayVal.toStringAsFixed(1);
       _noteController.text = exact?.note ?? '';
+    } else {
+      final baselineKg = ref.read(userProfileProvider).currentWeightKg;
+      if (baselineKg > 0) {
+        final displayVal = useLbs
+            ? UnitFormatter.kgToLbs(baselineKg)
+            : baselineKg;
+        _weightController.text = displayVal.toStringAsFixed(1);
+      }
     }
   }
 
@@ -753,6 +761,7 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
                         borderRadius: BorderRadius.circular(AppRadii.pill),
                       ),
                       textStyle: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),

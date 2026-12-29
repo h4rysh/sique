@@ -26,7 +26,7 @@ class PlateMacroPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.sc.cardElevated,
         borderRadius: AppRadii.mdBorderRadius,
-        border: Border.all(color: color.withAlpha(80)),
+        border: Border.all(color: context.sc.cardBorder, width: 0.8),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,

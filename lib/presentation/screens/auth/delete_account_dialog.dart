@@ -158,6 +158,9 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
       actions: [
         TextButton(
           key: const Key('delete_account_cancel_btn'),
+          style: TextButton.styleFrom(
+            foregroundColor: context.sc.textSecondary,
+          ),
           onPressed: _isLoading ? null : () => Navigator.of(context).pop(false),
           child: const Text('Cancel'),
         ),

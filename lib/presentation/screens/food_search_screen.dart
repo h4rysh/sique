@@ -382,7 +382,7 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
             icon: Icon(
               Icons.qr_code_scanner_rounded,
               size: 22,
-              color: context.sc.accent,
+              color: context.sc.textPrimary,
             ),
             onPressed: () {
               BarcodeScannerSheet.show(

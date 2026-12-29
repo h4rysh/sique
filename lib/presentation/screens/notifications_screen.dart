@@ -594,7 +594,56 @@ class NotificationsScreen extends ConsumerWidget {
                             ),
                           ],
                         )
-                      : const SizedBox.shrink(),
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const _SectionHeader(title: 'Included Reminders'),
+                            SiqueTonalCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const _ReminderPreviewRow(
+                                    icon: Icons.monitor_weight_outlined,
+                                    title: 'Morning Weigh-In',
+                                    subtitle:
+                                        'Auto-skips if you already logged weight today.',
+                                  ),
+                                  Divider(height: 20, color: sc.cardBorder),
+                                  const _ReminderPreviewRow(
+                                    icon: Icons.restaurant_outlined,
+                                    title: 'Smart Meal Windows',
+                                    subtitle:
+                                        'Gentle nudges for breakfast, lunch, and dinner.',
+                                  ),
+                                  Divider(height: 20, color: sc.cardBorder),
+                                  const _ReminderPreviewRow(
+                                    icon: Icons.event_repeat_outlined,
+                                    title: 'Weekly Check-In',
+                                    subtitle:
+                                        'A calm weekly prompt when targets are ready to review.',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              child: Text(
+                                'All reminders run locally on this device — zero cloud push.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: sc.textMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
                 const SizedBox(height: 32),
               ],
@@ -602,6 +651,50 @@ class NotificationsScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ReminderPreviewRow extends StatelessWidget {
+  const _ReminderPreviewRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final sc = context.sc;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: sc.textSecondary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: sc.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12, color: sc.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

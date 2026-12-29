@@ -442,13 +442,13 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
                   subtitle:
                       'Password-protected or plain snapshot of all your data.',
                   badgeText: 'Full app backup',
-                  primaryButtonLabel: 'Export Backup',
+                  primaryButtonLabel: 'Export',
                   primaryButtonIcon: Icons.download_rounded,
                   isLoading: _activeExportAction == 'backup',
                   isSecondaryLoading: _activeExportAction == 'restore',
                   enabled: !_isProcessing,
                   onPrimaryPressed: _exportFullBackup,
-                  secondaryButtonLabel: 'Restore Backup',
+                  secondaryButtonLabel: 'Restore',
                   secondaryButtonIcon: Icons.restore_rounded,
                   secondaryButtonKey: const Key('restore_from_backup_btn'),
                   onSecondaryPressed: () {
