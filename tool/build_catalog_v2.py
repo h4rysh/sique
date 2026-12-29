@@ -67,11 +67,12 @@ CATEGORY_TO_SVG = {
     "Chutneys & Condiments": "i7.svg",
     "Fats & Oils": "i13.svg",
     "Raw Staples & Legumes": "i14.svg",
-    "Breads & Flatbreads": "i20.svg",
-    "Breads & Rotis": "i21.svg",
-    "Breakfast": "i22.svg",
-    "South Indian Breakfast": "i23.svg",
-    "Tiffin & Breakfast": "i24.svg",
+    "Breads & Flatbreads": "i501.svg",
+    "Breads & Rotis": "i501.svg",
+    "Breakfast": "i549.svg",
+    "Breakfast & Tiffin": "i549.svg",
+    "South Indian Breakfast": "i549.svg",
+    "Tiffin & Breakfast": "i549.svg",
     "Dairy & Eggs": "i101.svg",
     "dairy": "i101.svg",
     "Dairy & Beverages": "i102.svg",
@@ -96,7 +97,7 @@ CATEGORY_TO_SVG = {
     "Traditional Snacks & Specialties": "i1.svg",
     "Indo-Chinese": "i2.svg",
     "Middle Eastern & Grill": "i201.svg",
-    "Bakery & Sandwiches": "i20.svg",
+    "Bakery & Sandwiches": "i501.svg",
 }
 
 REGION_MAP = {
