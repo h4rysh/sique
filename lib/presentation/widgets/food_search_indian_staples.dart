@@ -185,7 +185,7 @@ class IndianStapleChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -193,7 +193,7 @@ class IndianStapleChips extends StatelessWidget {
             children: [
               Icon(
                 Icons.local_dining_rounded,
-                size: 14,
+                size: 13,
                 color: context.sc.textSecondary,
               ),
               const SizedBox(width: 6),
@@ -203,44 +203,46 @@ class IndianStapleChips extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: context.sc.textSecondary,
-                  letterSpacing: 0.8,
+                  letterSpacing: 0.7,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: staples.map((staple) {
-              return SiqueBouncy(
-                scaleDown: 0.94,
-                onTap: () => onStapleSelected(staple),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.sc.cardSurface,
-                    borderRadius: AppRadii.mdBorderRadius,
-                    border: Border.all(
-                      color: context.sc.cardBorder,
-                      width: 0.8,
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 36,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: staples.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final staple = staples[index];
+                return SiqueBouncy(
+                  scaleDown: 0.94,
+                  onTap: () => onStapleSelected(staple),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: context.sc.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      border: Border.all(
+                        color: context.sc.cardBorder,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      staple,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: context.sc.textPrimary,
+                      ),
                     ),
                   ),
-                  child: Text(
-                    staple,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: context.sc.textPrimary,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
+                );
+              },
+            ),
           ),
         ],
       ),

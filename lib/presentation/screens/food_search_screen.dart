@@ -455,19 +455,25 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                       vertical: 12,
                       horizontal: 16,
                     ),
-                    border: const OutlineInputBorder(
+                    border: OutlineInputBorder(
                       borderRadius: AppRadii.lgBorderRadius,
-                      borderSide: BorderSide.none,
+                      borderSide: BorderSide(
+                        color: context.sc.cardBorder,
+                        width: 0.8,
+                      ),
                     ),
-                    enabledBorder: const OutlineInputBorder(
+                    enabledBorder: OutlineInputBorder(
                       borderRadius: AppRadii.lgBorderRadius,
-                      borderSide: BorderSide.none,
+                      borderSide: BorderSide(
+                        color: context.sc.cardBorder,
+                        width: 0.8,
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: AppRadii.lgBorderRadius,
                       borderSide: BorderSide(
-                        color: context.sc.accent,
-                        width: 1.5,
+                        color: context.sc.textPrimary.withValues(alpha: 0.5),
+                        width: 1.4,
                       ),
                     ),
                   ),

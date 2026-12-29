@@ -22,6 +22,7 @@ class SiqueFrostedChrome extends StatelessWidget {
     this.showBottomBorder = false,
     this.borderRadius,
     this.elevation = 0.0,
+    this.applyBottomSafeArea = true,
   });
 
   final Widget child;
@@ -34,6 +35,7 @@ class SiqueFrostedChrome extends StatelessWidget {
   final bool showBottomBorder;
   final BorderRadius? borderRadius;
   final double elevation;
+  final bool applyBottomSafeArea;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +51,18 @@ class SiqueFrostedChrome extends StatelessWidget {
 
     final hasUniformBorder = !showTopBorder && !showBottomBorder;
 
+    final effectiveBorder =
+        borderRadius != null && (showTopBorder || showBottomBorder)
+        ? Border.all(color: resolvedBorder, width: 1.0)
+        : Border(
+            top: showTopBorder
+                ? BorderSide(color: resolvedBorder, width: 1.0)
+                : BorderSide.none,
+            bottom: showBottomBorder
+                ? BorderSide(color: resolvedBorder, width: 1.0)
+                : BorderSide.none,
+          );
+
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: effectiveRadius,
@@ -58,17 +72,14 @@ class SiqueFrostedChrome extends StatelessWidget {
             padding: padding,
             decoration: BoxDecoration(
               color: effectiveBg,
-              borderRadius: hasUniformBorder ? effectiveRadius : null,
-              border: Border(
-                top: showTopBorder
-                    ? BorderSide(color: resolvedBorder, width: 1.0)
-                    : BorderSide.none,
-                bottom: showBottomBorder
-                    ? BorderSide(color: resolvedBorder, width: 1.0)
-                    : BorderSide.none,
-              ),
+              borderRadius: borderRadius != null
+                  ? effectiveRadius
+                  : (hasUniformBorder ? effectiveRadius : null),
+              border: effectiveBorder,
             ),
-            child: SafeArea(top: false, child: child),
+            child: applyBottomSafeArea
+                ? SafeArea(top: false, child: child)
+                : child,
           ),
         ),
       ),

@@ -144,7 +144,13 @@ Future<T?> showSiqueOriginMenu<T>({
                     border: Border.all(color: sc.cardBorder, width: 1.0),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
+                        color: Colors.black.withValues(
+                          alpha:
+                              Theme.of(dialogContext).brightness ==
+                                  Brightness.dark
+                              ? 0.28
+                              : 0.08,
+                        ),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),

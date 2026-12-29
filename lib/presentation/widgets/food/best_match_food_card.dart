@@ -48,17 +48,10 @@ class BestMatchFoodCard extends StatelessWidget {
         key: const Key('food_search_best_match_card'),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              context.sc.activeBlue.withValues(alpha: 0.16),
-              context.sc.cardSurface,
-            ],
-          ),
+          color: context.sc.cardSurface,
           borderRadius: AppRadii.xlBorderRadius,
           border: Border.all(
-            color: context.sc.activeBlue.withValues(alpha: 0.55),
+            color: context.sc.accent.withValues(alpha: 0.55),
             width: 1.2,
           ),
         ),
@@ -96,7 +89,7 @@ class BestMatchFoodCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: context.sc.buttonText,
+                            color: context.sc.onAccent,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -206,7 +199,7 @@ class BestMatchFoodCard extends StatelessWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: staged
-                                ? context.sc.success
+                                ? context.sc.accent
                                 : context.sc.activeBlue,
                             borderRadius: BorderRadius.circular(19),
                           ),
@@ -216,7 +209,7 @@ class BestMatchFoodCard extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: context.sc.buttonText,
+                                    color: context.sc.onAccent,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],
@@ -226,7 +219,7 @@ class BestMatchFoodCard extends StatelessWidget {
                                   staged
                                       ? Icons.check_rounded
                                       : Icons.add_rounded,
-                                  color: context.sc.buttonText,
+                                  color: context.sc.onAccent,
                                   size: 20,
                                 ),
                         ),

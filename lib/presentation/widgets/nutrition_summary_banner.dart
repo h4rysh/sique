@@ -182,7 +182,7 @@ class _NutritionSummaryBannerState
                     consumed: consumed.totalProtein.round(),
                     target: targets.targetProteinGrams.round(),
                     progress: proteinProgress,
-                    color: context.sc.accent,
+                    color: context.sc.protein,
                   ),
                 ),
                 const SizedBox(width: 12),

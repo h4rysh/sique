@@ -12,6 +12,7 @@ import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/auth_legal_footer.dart';
 import 'package:sique/presentation/widgets/profile_avatar_button.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
+import 'package:sique/presentation/widgets/sique_section_header.dart';
 import 'package:sique/presentation/widgets/sique_page_route.dart';
 import 'package:sique/presentation/widgets/sique_sliding_segment.dart';
 import 'package:sique/presentation/widgets/sique_tonal_card.dart';
@@ -81,7 +82,16 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                     subtitle: 'Starting burn, adaptation pace & steps',
                     destination: const ExpenditureSettingsScreen(),
                   ),
-                  Divider(height: 1, indent: 52, color: sc.cardBorder),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              // 3. APP PREFERENCES
+              _buildSectionHeader(context, 'App Preferences'),
+              _buildInsetGroup(
+                context: context,
+                children: [
                   _buildSettingsRow(
                     context: context,
                     icon: Icons.notifications_none_rounded,
@@ -106,8 +116,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
 
               const SizedBox(height: 20),
 
-              // 3. ABOUT & LEGAL
-              _buildSectionHeader(context, 'About & Legal'),
+              // 4. ABOUT
+              _buildSectionHeader(context, 'About'),
               _buildInsetGroup(
                 context: context,
                 children: [
@@ -118,9 +128,54 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                     subtitle: AppMetadata.versionBadge,
                     destination: const AboutScreen(),
                   ),
-                  Divider(height: 1, indent: 52, color: sc.cardBorder),
-                  _buildAttributionAndLegalRow(context),
                 ],
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: Column(
+                  children: [
+                    Text(
+                      'Nutrition data: ICMR-NIN IFCT 2017',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: sc.textMuted),
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      children: [
+                        TextButton(
+                          key: const Key('more_medical_disclaimer_btn'),
+                          onPressed: () =>
+                              AuthLegalFooter.showMedicalDisclaimer(context),
+                          child: Text(
+                            'Medical Disclaimer',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: sc.textSecondary,
+                            ),
+                          ),
+                        ),
+                        Text('•', style: TextStyle(color: sc.textMuted)),
+                        TextButton(
+                          key: const Key('more_privacy_policy_btn'),
+                          onPressed: () =>
+                              AuthLegalFooter.showPrivacyPolicy(context),
+                          child: Text(
+                            'Privacy Policy',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: sc.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               SizedBox(height: 100 + MediaQuery.paddingOf(context).bottom),
             ],
@@ -396,79 +451,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, bottom: 8, top: 2),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: context.sc.textSecondary,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAttributionAndLegalRow(BuildContext context) {
-    final sc = context.sc;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.restaurant_menu_rounded, size: 20, color: sc.accent),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  'Nutrition data: ICMR-NIN IFCT 2017.',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: sc.textSecondary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
-            children: [
-              TextButton(
-                key: const Key('more_medical_disclaimer_btn'),
-                onPressed: () => AuthLegalFooter.showMedicalDisclaimer(context),
-                child: Text(
-                  'Medical Disclaimer',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: sc.activeBlueText,
-                  ),
-                ),
-              ),
-              Text('•', style: TextStyle(color: sc.textMuted)),
-              TextButton(
-                key: const Key('more_privacy_policy_btn'),
-                onPressed: () => AuthLegalFooter.showPrivacyPolicy(context),
-                child: Text(
-                  'Privacy Policy',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: sc.activeBlueText,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildSectionHeader(BuildContext context, String title) =>
+      SiqueSectionHeader(title: title);
 
   Widget _buildAccountRow(BuildContext context, UserAccount? user) {
     final sc = context.sc;

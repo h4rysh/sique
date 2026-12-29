@@ -51,92 +51,105 @@ class _NutrientExplorerScreenState
       ),
       body: SafeArea(
         top: false,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: filtered.isEmpty ? 2 : filtered.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Window selector + Coverage Transparency
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: filtered.isEmpty ? 2 : filtered.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final d in [7, 14, 30])
-                        SiquePillChip(
-                          label: '${d}d',
-                          selected: _windowDays == d,
-                          onSelected: (_) => setState(() => _windowDays = d),
-                        ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.sc.cardSurface,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: context.sc.cardBorder),
-                        ),
-                        child: Text(
-                          'Data coverage: ${data.coveragePct.round()}%',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: context.sc.textSecondary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final entry in const [
-                          ('all', 'All'),
-                          ('vitamin', 'Vitamins'),
-                          ('mineral', 'Minerals'),
-                          ('lipid', 'Lipids'),
-                          ('amino', 'Amino Acids'),
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: SiquePillChip(
-                              label: entry.$2,
-                              selected: _category == entry.$1,
+                      // Window selector + Coverage Transparency
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final d in [7, 14, 30])
+                            SiquePillChip(
+                              label: '${d}d',
+                              selected: _windowDays == d,
                               onSelected: (_) =>
-                                  setState(() => _category = entry.$1),
+                                  setState(() => _windowDays = d),
+                            ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.sc.cardSurface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: context.sc.cardBorder),
+                            ),
+                            child: Text(
+                              'Data coverage: ${data.coveragePct.round()}%',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: context.sc.textSecondary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
-                      ],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final entry in const [
+                              ('all', 'All'),
+                              ('vitamin', 'Vitamins'),
+                              ('mineral', 'Minerals'),
+                              ('lipid', 'Lipids'),
+                              ('amino', 'Amino Acids'),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: SiquePillChip(
+                                  label: entry.$2,
+                                  selected: _category == entry.$1,
+                                  onSelected: (_) =>
+                                      setState(() => _category = entry.$1),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  );
+                }
+                if (filtered.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 36),
+                    child: Center(
+                      child: Text(
+                        'No biomarkers match this category.',
+                        style: TextStyle(
+                          color: context.sc.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-              );
-            }
-            if (filtered.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 36),
-                child: Center(
-                  child: Text(
-                    'No biomarkers match this category.',
-                    style: TextStyle(
-                      color: context.sc.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              );
-            }
-            return _buildNutrientTile(context, db, filtered[index - 1], now);
-          },
+                  );
+                }
+                return _buildNutrientTile(
+                  context,
+                  db,
+                  filtered[index - 1],
+                  now,
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

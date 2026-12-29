@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
+import 'package:sique/presentation/widgets/sique_bouncy.dart';
 import 'package:sique/presentation/widgets/sique_tonal_card.dart';
 
 /// Screen for configuring starting daily burn, adaptation pace, and step data.
@@ -283,9 +284,9 @@ class _ExpenditureSettingsScreenState
               selected: isSelected,
               button: true,
               label: '$label: $desc',
-              child: InkWell(
+              child: SiqueBouncy(
+                scaleDown: 0.98,
                 onTap: () => _updateSensitivity(modeKey),
-                borderRadius: AppRadii.mdBorderRadius,
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(

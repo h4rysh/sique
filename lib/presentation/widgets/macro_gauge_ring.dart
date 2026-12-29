@@ -169,7 +169,7 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
       child: SiqueTonalCard(
         onTap: onTap,
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-        borderRadius: BorderRadius.circular(22.0),
+        borderRadius: AppRadii.cardLarge,
         backgroundColor: sc.cardSurface,
         child: Column(
           children: [
@@ -219,7 +219,11 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
                                   tipPulse: disableAnimations
                                       ? 1.0
                                       : _tipPulseController.value,
-                                  trackColor: sc.cardElevated,
+                                  trackColor:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? const Color(0xFF2C2C33)
+                                      : sc.cardElevated,
                                   progressColor: sc.accent,
                                   overflowColor: sc.calmOverBudget,
                                   isDark:
@@ -328,6 +332,7 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
                     consumedGrams: consumed.protein,
                     targetGrams: targets.proteinGrams,
                     color: sc.protein,
+                    showConsumed: _showConsumed,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -337,6 +342,7 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
                     consumedGrams: consumed.carbs,
                     targetGrams: targets.carbsGrams,
                     color: sc.carbs,
+                    showConsumed: _showConsumed,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -346,6 +352,7 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
                     consumedGrams: consumed.fat,
                     targetGrams: targets.fatGrams,
                     color: sc.fat,
+                    showConsumed: _showConsumed,
                   ),
                 ),
               ],
@@ -363,12 +370,14 @@ class _AnimatedMacroProgressItem extends StatelessWidget {
     required this.consumedGrams,
     required this.targetGrams,
     required this.color,
+    required this.showConsumed,
   });
 
   final String label;
   final double consumedGrams;
   final double targetGrams;
   final Color color;
+  final bool showConsumed;
 
   @override
   Widget build(BuildContext context) {
@@ -378,56 +387,50 @@ class _AnimatedMacroProgressItem extends StatelessWidget {
         : 0.0;
     final remainingGrams = (targetGrams - consumedGrams).round();
 
+    final primaryMetricText = showConsumed
+        ? '${consumedGrams.round()} / ${targetGrams.round()}g'
+        : (remainingGrams >= 0
+              ? '${remainingGrams}g left'
+              : '${remainingGrams.abs()}g over');
+    final isOverMacro = !showConsumed && remainingGrams < 0;
+
     return Semantics(
       label:
           '$label: ${consumedGrams.round()} grams of ${targetGrams.round()} grams target, ${(ratio * 100).round()}%',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: AppTypography.labelMedium.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: sc.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '${consumedGrams.round()}g',
-                  style: AppTypography.numericCaption.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: sc.textPrimary,
-                  ),
-                ),
-              ],
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.labelSmall.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.1,
+              color: sc.textSecondary,
             ),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 6),
           SiqueAnimatedBar(
             fraction: ratio,
             color: color,
             trackColor: sc.cardElevated,
-            thickness: 7.5,
+            thickness: 6.5,
           ),
           const SizedBox(height: 6),
-          Text(
-            remainingGrams >= 0
-                ? '${remainingGrams}g left'
-                : '${remainingGrams.abs()}g over',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.numericCaption.copyWith(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: sc.textMuted,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              primaryMetricText,
+              maxLines: 1,
+              style: AppTypography.numericCaption.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isOverMacro ? sc.calmOverBudget : sc.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
@@ -498,10 +501,10 @@ class _AnimatedRingPainter extends CustomPainter {
       trackPaint,
     );
 
-    // Precision dial inner tick marks (9 ticks across 180 deg)
+    // Subtle dial inner tick marks (9 ticks across 180 deg)
     const tickCount = 9;
-    final tickInnerR = radius - 16.0;
-    final tickOuterR = radius - 11.5;
+    final tickInnerR = radius - 15.0;
+    final tickOuterR = radius - 12.0;
     final clampedProgress = progress.clamp(0.0, 1.0);
     for (var i = 0; i < tickCount; i++) {
       final frac = i / (tickCount - 1);
@@ -511,9 +514,11 @@ class _AnimatedRingPainter extends CustomPainter {
       final passed = clampedProgress >= frac && clampedProgress > 0.0;
       final tickPaint = Paint()
         ..color = passed
-            ? endColor.withValues(alpha: 0.58)
-            : trackColor.withValues(alpha: 0.9)
-        ..strokeWidth = (i == 0 || i == 4 || i == 8) ? 1.8 : 1.1
+            ? endColor.withValues(alpha: 0.35)
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.18)
+                  : Colors.black.withValues(alpha: 0.16))
+        ..strokeWidth = (i == 0 || i == 4 || i == 8) ? 1.4 : 0.9
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
         Offset(center.dx + cosA * tickInnerR, center.dy + sinA * tickInnerR),

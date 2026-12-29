@@ -354,7 +354,13 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Breakfast'), findsOneWidget);
-        expect(find.textContaining('Breakfast · 8:30 AM'), findsNWidgets(2));
+        // Standalone TimelineFoodCard shows meal metadata; grouped TimelineHourSlot
+        // omits duplicate meal prefix when all entries share the slot header badge.
+        expect(find.textContaining('Breakfast · 8:30 AM'), findsOneWidget);
+        expect(
+          find.textContaining('8:30 AM · 1 Katori (180g)'),
+          findsNWidgets(2),
+        );
         expect(find.text('Egg Curry (2 Boiled Eggs)'), findsNWidgets(2));
       },
     );

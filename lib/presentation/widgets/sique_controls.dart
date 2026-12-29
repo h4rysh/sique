@@ -62,10 +62,10 @@ class SiqueButton extends StatelessWidget {
 
     if (effectiveState == SiqueAsyncState.success) {
       bg = sc.success;
-      fg = sc.buttonText;
+      fg = sc.onAccent;
     } else if (effectiveState == SiqueAsyncState.error) {
       bg = sc.errorText;
-      fg = sc.buttonText;
+      fg = sc.onAccent;
     } else {
       switch (variant) {
         case SiqueButtonVariant.primary:
@@ -79,7 +79,7 @@ class SiqueButton extends StatelessWidget {
           break;
         case SiqueButtonVariant.destructive:
           bg = isInteractive ? sc.errorText : sc.cardElevated;
-          fg = isInteractive ? sc.buttonText : sc.textMuted;
+          fg = isInteractive ? sc.onAccent : sc.textMuted;
           break;
         case SiqueButtonVariant.ghost:
           bg = Colors.transparent;

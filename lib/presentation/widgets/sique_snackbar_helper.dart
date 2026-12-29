@@ -312,10 +312,20 @@ class _SiqueToastItem extends StatefulWidget {
 class _SiqueToastItemState extends State<_SiqueToastItem> {
   Timer? _timer;
 
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer(widget.entry.duration, widget.onDismiss);
+  }
+
+  void _pauseTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
   @override
   void initState() {
     super.initState();
-    _timer = Timer(widget.entry.duration, widget.onDismiss);
+    _startTimer();
   }
 
   @override
@@ -352,11 +362,16 @@ class _SiqueToastItemState extends State<_SiqueToastItem> {
       },
     );
 
-    final dismissible = Dismissible(
-      key: ValueKey('sique_toast_dismiss_${entry.id}'),
-      direction: DismissDirection.horizontal,
-      onDismissed: (_) => widget.onDismiss(),
-      child: card,
+    final dismissible = Listener(
+      onPointerDown: (_) => _pauseTimer(),
+      onPointerUp: (_) => _startTimer(),
+      onPointerCancel: (_) => _startTimer(),
+      child: Dismissible(
+        key: ValueKey('sique_toast_dismiss_${entry.id}'),
+        direction: DismissDirection.horizontal,
+        onDismissed: (_) => widget.onDismiss(),
+        child: card,
+      ),
     );
 
     final interactive = depth == 0
@@ -449,8 +464,7 @@ class SiqueToastCard extends StatelessWidget {
             children: [
               Expanded(
                 child: DefaultTextStyle(
-                  style: TextStyle(
-                    fontSize: 13.5,
+                  style: AppTypography.bodyMedium.copyWith(
                     fontWeight: FontWeight.w500,
                     color: textColor,
                   ),
@@ -469,8 +483,7 @@ class SiqueToastCard extends StatelessWidget {
                   onPressed: onActionTriggered,
                   child: Text(
                     action!.label,
-                    style: const TextStyle(
-                      fontSize: 13.5,
+                    style: AppTypography.labelLarge.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),

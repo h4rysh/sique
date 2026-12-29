@@ -4,11 +4,51 @@ import 'package:sique/presentation/theme/app_theme.dart';
 
 /// Renders a vector food SVG from the bundled asset library with graceful fallback.
 class FoodSvgIcon extends StatelessWidget {
-  const FoodSvgIcon({super.key, this.iconSvg, this.iconName, this.size = 40.0});
+  const FoodSvgIcon({
+    super.key,
+    this.iconSvg,
+    this.iconName,
+    this.category,
+    this.foodName,
+    this.size = 40.0,
+  });
 
   final String? iconSvg;
   final String? iconName;
+  final String? category;
+  final String? foodName;
   final double size;
+
+  static const Set<String> _beverageIcons = {
+    'i20.svg',
+    'i21.svg',
+    'i22.svg',
+    'i23.svg',
+    'i24.svg',
+  };
+
+  static const Set<String> _grainBreadCategories = {
+    'breads & flatbreads',
+    'breads & rotis',
+    'bakery & sandwiches',
+  };
+
+  static const Set<String> _breakfastCategories = {
+    'breakfast',
+    'breakfast & tiffin',
+    'south indian breakfast',
+    'tiffin & breakfast',
+  };
+
+  static final RegExp _grainNamePattern = RegExp(
+    r'\b(roti|paratha|bhakri|naan|chapati|phulka|kulcha|bhatura|puri|bread|toast|sandwich|bun|wrap|thepla)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _breakfastBowlPattern = RegExp(
+    r'\b(dosa|idli|vada|adai|appam|uttapam|upma|poha|oats|porridge|khichdi|pongal|pesarattu|cheela|chilla)\b',
+    caseSensitive: false,
+  );
 
   static const Set<String> bundledIcons = {
     'i1.svg',
@@ -43,7 +83,20 @@ class FoodSvgIcon extends StatelessWidget {
     'i740.svg',
   };
 
-  String get resolvedIconSvg => _normalizeIcon(iconSvg ?? iconName);
+  String get resolvedIconSvg {
+    final base = _normalizeIcon(iconSvg ?? iconName);
+    if (_beverageIcons.contains(base)) {
+      final cat = category?.trim().toLowerCase() ?? '';
+      if (_grainBreadCategories.contains(cat)) return 'i501.svg';
+      if (_breakfastCategories.contains(cat)) return 'i549.svg';
+      final name = foodName?.trim().toLowerCase() ?? '';
+      if (name.isNotEmpty) {
+        if (_grainNamePattern.hasMatch(name)) return 'i501.svg';
+        if (_breakfastBowlPattern.hasMatch(name)) return 'i549.svg';
+      }
+    }
+    return base;
+  }
 
   static String _normalizeIcon(String? raw) {
     if (raw == null || raw.trim().isEmpty) return 'i1.svg';

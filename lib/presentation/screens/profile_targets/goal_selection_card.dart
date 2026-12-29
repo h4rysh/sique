@@ -68,7 +68,7 @@ class _GoalSelectionCardState extends ConsumerState<GoalSelectionCard> {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: isSelected
-                                ? context.sc.buttonText
+                                ? context.sc.onAccent
                                 : context.sc.textSecondary,
                           ),
                         ),
@@ -117,89 +117,114 @@ class _GoalSelectionCardState extends ConsumerState<GoalSelectionCard> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Weekly Rate of Change',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.sc.textSecondary,
+          const SizedBox(height: 12),
+          AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: profile.goalType == GoalType.maintenance
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Holding current weight steady',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.sc.textSecondary,
+                      ),
                     ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Weekly Rate of Change',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: context.sc.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '${displayRate >= 0 ? "+" : ""}${displayRate.toStringAsFixed(2)}% / wk',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.sc.trendWeight,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          activeTrackColor: context.sc.trendWeight,
+                          inactiveTrackColor: context.sc.cardBorder,
+                          thumbColor: context.sc.trendWeight,
+                          trackHeight: 4,
+                        ),
+                        child: Semantics(
+                          label: 'Weekly Rate of Change Slider',
+                          value:
+                              '${displayRate >= 0 ? "+" : ""}${displayRate.toStringAsFixed(2)}% per week',
+                          child: Slider(
+                            value: DomainValidator.clampRateOfChange(
+                              displayRate,
+                              profile.goalType,
+                            ).clamp(-1.5, 1.0),
+                            min: -1.5,
+                            max: 1.0,
+                            divisions: 50,
+                            onChanged: (val) {
+                              final clamped = DomainValidator.clampRateOfChange(
+                                val,
+                                profile.goalType,
+                              );
+                              if (_draftRatePct != clamped) {
+                                AppHaptics.detent();
+                              }
+                              setState(() => _draftRatePct = clamped);
+                            },
+                            onChangeEnd: (val) {
+                              final safeRate =
+                                  DomainValidator.clampRateOfChange(
+                                    val,
+                                    profile.goalType,
+                                  );
+                              AppHaptics.selectionClick();
+                              setState(() => _draftRatePct = null);
+                              ref
+                                  .read(userProfileProvider.notifier)
+                                  .updateProfile(
+                                    profile.copyWith(
+                                      weeklyRateOfChangePct: safeRate,
+                                    ),
+                                  );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${displayRate >= 0 ? "+" : ""}${displayRate.toStringAsFixed(2)}% / wk',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: context.sc.trendWeight,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: context.sc.trendWeight,
-              inactiveTrackColor: context.sc.cardBorder,
-              thumbColor: context.sc.trendWeight,
-              trackHeight: 4,
-            ),
-            child: Semantics(
-              label: 'Weekly Rate of Change Slider',
-              value:
-                  '${displayRate >= 0 ? "+" : ""}${displayRate.toStringAsFixed(2)}% per week',
-              child: Slider(
-                value: DomainValidator.clampRateOfChange(
-                  displayRate,
-                  profile.goalType,
-                ).clamp(-1.5, 1.0),
-                min: -1.5,
-                max: 1.0,
-                divisions: 50,
-                onChanged: profile.goalType == GoalType.maintenance
-                    ? null
-                    : (val) {
-                        final clamped = DomainValidator.clampRateOfChange(
-                          val,
-                          profile.goalType,
-                        );
-                        if (_draftRatePct != clamped) {
-                          AppHaptics.detent();
-                        }
-                        setState(() => _draftRatePct = clamped);
-                      },
-                onChangeEnd: profile.goalType == GoalType.maintenance
-                    ? null
-                    : (val) {
-                        final safeRate = DomainValidator.clampRateOfChange(
-                          val,
-                          profile.goalType,
-                        );
-                        AppHaptics.selectionClick();
-                        setState(() => _draftRatePct = null);
-                        ref
-                            .read(userProfileProvider.notifier)
-                            .updateProfile(
-                              profile.copyWith(weeklyRateOfChangePct: safeRate),
-                            );
-                      },
-              ),
-            ),
           ),
         ],
       ),

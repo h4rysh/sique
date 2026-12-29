@@ -394,7 +394,7 @@ class GoogleAccountCard extends ConsumerWidget {
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: context.sc.buttonText,
+                      color: context.sc.onAccent,
                     ),
                   )
                 else ...[
@@ -402,7 +402,7 @@ class GoogleAccountCard extends ConsumerWidget {
                     Icons.login_rounded,
                     size: 18,
                     color: isConfigured
-                        ? context.sc.buttonText
+                        ? context.sc.onAccent
                         : context.sc.textSecondary,
                   ),
                   const SizedBox(width: 8),
@@ -415,7 +415,7 @@ class GoogleAccountCard extends ConsumerWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: isConfigured
-                            ? context.sc.buttonText
+                            ? context.sc.onAccent
                             : context.sc.textSecondary,
                       ),
                     ),

@@ -20,6 +20,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     required this.buttonBackground,
     required this.buttonText,
     required this.buttonForeground,
+    required this.onAccent,
     required this.activeBlue,
     required this.activeBlueText,
     required this.accent,
@@ -59,6 +60,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
   final Color buttonBackground;
   final Color buttonText;
   final Color buttonForeground;
+  final Color onAccent;
   final Color activeBlue;
   final Color activeBlueText;
   final Color accent;
@@ -99,6 +101,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     buttonBackground: Color(0xFF000000),
     buttonText: Color(0xFFFFFFFF),
     buttonForeground: Color(0xFFFFFFFF),
+    onAccent: Color(0xFFFFFFFF),
     activeBlue: Color(0xFFC4163C),
     activeBlueText: Color(0xFFC4163C),
     accent: Color(0xFFC4163C),
@@ -110,7 +113,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     carbs: Color(0xFF0369A1),
     fat: Color(0xFF92400E),
     fats: Color(0xFF92400E),
-    expenditure: Color(0xFFC4163C),
+    expenditure: Color(0xFF047857),
     trendWeight: Color(0xFF1C1C1E),
     calmOverBudget: Color(0xFF4F46E5),
     chipBackground: Color(0xFFE9ECF2),
@@ -118,7 +121,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     neutralInfo: Color(0xFF3A3A3C),
     success: Color(0xFF166534),
     warning: Color(0xFF92400E),
-    errorText: Color(0xFFB91C1C),
+    errorText: Color(0xFFDC2626),
     dockBackground: Color(0xE6F8F9FB),
     dockBorder: Color(0xFFD2D6DF),
   );
@@ -129,10 +132,10 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     surface: Color(0xFF1C1C1E),
     cardSurface: Color(0xFF1A1A1E),
     cardElevated: Color(0xFF28282D),
-    cardBorder: Color(0x24FFFFFF),
-    specularHighlightTop: Color(0x2EFFFFFF),
-    specularHighlightBottom: Color(0x06FFFFFF),
-    cardShadow: Color(0x8A000000),
+    cardBorder: Color(0x14FFFFFF),
+    specularHighlightTop: Color(0x16FFFFFF),
+    specularHighlightBottom: Color(0x00FFFFFF),
+    cardShadow: Color(0x33000000),
     textPrimary: Color(0xFFFFFFFF),
     textSecondary: Color(0xFFA1A1AA),
     textMuted: Color(0xFF98989D),
@@ -140,6 +143,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     buttonBackground: Color(0xFFFFFFFF),
     buttonText: Color(0xFF000000),
     buttonForeground: Color(0xFF000000),
+    onAccent: Color(0xFFFFFFFF),
     activeBlue: Color(0xFFFF375F),
     activeBlueText: Color(0xFFFF6482),
     accent: Color(0xFFFF375F),
@@ -151,7 +155,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     carbs: Color(0xFF38BDF8),
     fat: Color(0xFFFBBF24),
     fats: Color(0xFFFBBF24),
-    expenditure: Color(0xFFFF375F),
+    expenditure: Color(0xFF34D399),
     trendWeight: Color(0xFFF5F5F7),
     calmOverBudget: Color(0xFF818CF8),
     chipBackground: Color(0xFF2C2C2E),
@@ -159,7 +163,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     neutralInfo: Color(0xFFD1D1D6),
     success: Color(0xFF30D158),
     warning: Color(0xFFFFD60A),
-    errorText: Color(0xFFFF6482),
+    errorText: Color(0xFFFF453A),
     dockBackground: Color(0xCC1C1C1E),
     dockBorder: Color(0x1FFFFFFF),
   );
@@ -181,6 +185,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     Color? buttonBackground,
     Color? buttonText,
     Color? buttonForeground,
+    Color? onAccent,
     Color? activeBlue,
     Color? activeBlueText,
     Color? accent,
@@ -221,6 +226,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
       buttonBackground: buttonBackground ?? this.buttonBackground,
       buttonText: buttonText ?? this.buttonText,
       buttonForeground: buttonForeground ?? this.buttonForeground,
+      onAccent: onAccent ?? this.onAccent,
       activeBlue: activeBlue ?? this.activeBlue,
       activeBlueText: activeBlueText ?? this.activeBlueText,
       accent: accent ?? this.accent,
@@ -282,6 +288,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
       buttonForeground:
           Color.lerp(buttonForeground, other.buttonForeground, t) ??
           buttonForeground,
+      onAccent: Color.lerp(onAccent, other.onAccent, t) ?? onAccent,
       activeBlue: Color.lerp(activeBlue, other.activeBlue, t) ?? activeBlue,
       activeBlueText:
           Color.lerp(activeBlueText, other.activeBlueText, t) ?? activeBlueText,

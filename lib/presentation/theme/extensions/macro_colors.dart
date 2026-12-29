@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:sique/presentation/theme/tokens/app_colors.dart';
 
 /// Semantic macronutrient color tokens packaged as a [ThemeExtension].
 ///
@@ -38,12 +37,12 @@ class MacroColorsExtension extends ThemeExtension<MacroColorsExtension> {
     fat: Color(0xFF92400E),
   );
 
-  /// Canonical dark theme instance.
+  /// Canonical dark theme instance (aligned with SiqueColors.dark).
   static const dark = MacroColorsExtension(
-    calories: AppColors.calories,
-    protein: AppColors.protein,
-    carbs: AppColors.carbs,
-    fat: AppColors.fat,
+    calories: Color(0xFFFF375F),
+    protein: Color(0xFF34D399),
+    carbs: Color(0xFF38BDF8),
+    fat: Color(0xFFFBBF24),
   );
 
   @override
