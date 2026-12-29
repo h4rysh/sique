@@ -320,7 +320,9 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
       decoration: BoxDecoration(
         color: context.sc.cardSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: context.sc.cardBorder, width: 0.8),
+        border: Border(
+          top: BorderSide(color: context.sc.cardBorder, width: 0.8),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -386,127 +388,156 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
               ),
               const SizedBox(height: 6),
               // Compact single-row meal slot pills + tappable log time picker
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    Semantics(
-                      button: true,
-                      label:
-                          'Change log time, currently ${_formatTime(_loggedAt)}',
-                      child: SiqueBouncy(
-                        key: const Key('staging_plate_time_picker_btn'),
-                        scaleDown: 0.95,
-                        onTap: _pickTime,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 38),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
+              Row(
+                children: [
+                  Semantics(
+                    button: true,
+                    label:
+                        'Change log time, currently ${_formatTime(_loggedAt)}',
+                    child: SiqueBouncy(
+                      key: const Key('staging_plate_time_picker_btn'),
+                      scaleDown: 0.95,
+                      onTap: _pickTime,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 38),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.sc.cardElevated,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            border: Border.all(
+                              color: _hasCustomTime
+                                  ? context.sc.accent.withValues(alpha: 0.6)
+                                  : context.sc.cardBorder,
+                              width: 0.8,
                             ),
-                            decoration: BoxDecoration(
-                              color: context.sc.cardElevated,
-                              borderRadius: BorderRadius.circular(
-                                AppRadii.pill,
-                              ),
-                              border: Border.all(
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.schedule_rounded,
+                                size: 13,
                                 color: _hasCustomTime
-                                    ? context.sc.accent.withValues(alpha: 0.6)
-                                    : context.sc.cardBorder,
-                                width: 0.8,
+                                    ? context.sc.accent
+                                    : context.sc.textSecondary,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.schedule_rounded,
-                                  size: 14,
-                                  color: _hasCustomTime
-                                      ? context.sc.accent
-                                      : context.sc.textSecondary,
+                              const SizedBox(width: 4),
+                              Text(
+                                _formatTime(_loggedAt),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.sc.textPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  _formatTime(_loggedAt),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.sc.textPrimary,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(width: 1, height: 18, color: context.sc.cardBorder),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (
+                          var i = 0;
+                          i < MealType.orderedSlots.length;
+                          i++
+                        ) ...[
+                          if (i > 0) const SizedBox(width: 4),
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected:
+                                  _selectedMeal == MealType.orderedSlots[i],
+                              label:
+                                  'Log as ${MealType.orderedSlots[i].displayName}',
+                              child: SiqueBouncy(
+                                key: Key(
+                                  'staging_meal_pill_${MealType.orderedSlots[i].name}',
+                                ),
+                                scaleDown: 0.94,
+                                onTap: () =>
+                                    _selectMeal(MealType.orderedSlots[i]),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 38,
+                                  ),
+                                  child: AnimatedContainer(
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? Duration.zero
+                                        : AppMotion.fast,
+                                    curve: AppMotion.easeOut,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          _selectedMeal ==
+                                              MealType.orderedSlots[i]
+                                          ? context.sc.accent.withValues(
+                                              alpha: 0.16,
+                                            )
+                                          : context.sc.cardElevated,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.pill,
+                                      ),
+                                      border: Border.all(
+                                        color:
+                                            _selectedMeal ==
+                                                MealType.orderedSlots[i]
+                                            ? context.sc.accent
+                                            : context.sc.cardBorder,
+                                        width:
+                                            _selectedMeal ==
+                                                MealType.orderedSlots[i]
+                                            ? 1.2
+                                            : 0.8,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        MealType.orderedSlots[i].shortLabel,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight:
+                                              _selectedMeal ==
+                                                  MealType.orderedSlots[i]
+                                              ? FontWeight.w700
+                                              : FontWeight.w600,
+                                          color:
+                                              _selectedMeal ==
+                                                  MealType.orderedSlots[i]
+                                              ? context.sc.accent
+                                              : context.sc.textSecondary,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 1,
-                      height: 20,
-                      color: context.sc.cardBorder,
-                    ),
-                    const SizedBox(width: 8),
-                    for (final meal in MealType.orderedSlots) ...[
-                      Semantics(
-                        button: true,
-                        selected: _selectedMeal == meal,
-                        label: 'Log as ${meal.displayName}',
-                        child: SiqueBouncy(
-                          key: Key('staging_meal_pill_${meal.name}'),
-                          scaleDown: 0.94,
-                          onTap: () => _selectMeal(meal),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 38),
-                            child: AnimatedContainer(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : AppMotion.fast,
-                              curve: AppMotion.easeOut,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _selectedMeal == meal
-                                    ? context.sc.accent.withValues(alpha: 0.16)
-                                    : context.sc.cardElevated,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadii.pill,
-                                ),
-                                border: Border.all(
-                                  color: _selectedMeal == meal
-                                      ? context.sc.accent
-                                      : context.sc.cardBorder,
-                                  width: _selectedMeal == meal ? 1.2 : 0.8,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                meal.shortLabel,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: _selectedMeal == meal
-                                      ? FontWeight.w700
-                                      : FontWeight.w600,
-                                  color: _selectedMeal == meal
-                                      ? context.sc.accent
-                                      : context.sc.textSecondary,
-                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                  ],
-                ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Container(
@@ -561,6 +592,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
               else
                 Flexible(
                   child: ListView.separated(
+                    shrinkWrap: true,
                     itemCount: items.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {

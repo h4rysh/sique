@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sique/presentation/theme/extensions/macro_colors.dart';
-import 'package:sique/presentation/theme/tokens/app_colors.dart';
+import 'package:sique/presentation/theme/extensions/sique_colors.dart';
 
 void main() {
   group('MacroColorsExtension Stress Testing', () {
@@ -21,11 +21,11 @@ void main() {
       fat: Color(0xFF660066),
     );
 
-    test('Canonical dark instance matches AppColors tokens', () {
-      expect(dark.calories, AppColors.calories);
-      expect(dark.protein, AppColors.protein);
-      expect(dark.carbs, AppColors.carbs);
-      expect(dark.fat, AppColors.fat);
+    test('Canonical dark instance matches SiqueColors.dark tokens', () {
+      expect(dark.calories, SiqueColors.dark.calories);
+      expect(dark.protein, SiqueColors.dark.protein);
+      expect(dark.carbs, SiqueColors.dark.carbs);
+      expect(dark.fat, SiqueColors.dark.fat);
       expect(dark.fats, dark.fat);
     });
 

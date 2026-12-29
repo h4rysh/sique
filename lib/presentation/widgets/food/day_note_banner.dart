@@ -24,6 +24,8 @@ class DayNoteAndRepeatsBanner extends ConsumerWidget {
     final note = ref.watch(dayNoteProvider(dateStr));
     final repeats = ref.watch(pendingRepeatItemsProvider(dateStr));
 
+    final hasNote = note != null && note.isNotEmpty;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
@@ -33,27 +35,83 @@ class DayNoteAndRepeatsBanner extends ConsumerWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                ActionChip(
-                  avatar: Icon(
-                    Icons.add_rounded,
-                    size: 14,
-                    color: context.sc.textSecondary,
-                  ),
-                  label: Text(
-                    'Repeat',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: context.sc.textSecondary,
-                    ),
-                  ),
-                  backgroundColor: context.sc.cardSurface,
-                  side: BorderSide(color: context.sc.cardBorder),
-                  onPressed: () {
+                SiqueBouncy(
+                  scaleDown: 0.95,
+                  onTap: () {
                     AppHaptics.selectionClick();
                     _pickRepeatFood(context, ref, date);
                   },
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: context.sc.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      border: Border.all(
+                        color: context.sc.cardBorder,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          size: 14,
+                          color: context.sc.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Repeat',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: context.sc.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
+                if (!hasNote) ...[
+                  const SizedBox(width: 8),
+                  SiqueBouncy(
+                    semanticLabel: 'Add day note',
+                    scaleDown: 0.95,
+                    onTap: () => _editNote(context, dateStr),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: context.sc.cardSurface,
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        border: Border.all(
+                          color: context.sc.cardBorder,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.edit_note_rounded,
+                            size: 15,
+                            color: context.sc.textSecondary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Day note',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: context.sc.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 for (final r in repeats) ...[
                   const SizedBox(width: 8),
                   InputChip(
@@ -71,9 +129,7 @@ class DayNoteAndRepeatsBanner extends ConsumerWidget {
                       ),
                     ),
                     backgroundColor: context.sc.cardSurface,
-                    side: BorderSide(
-                      color: context.sc.activeBlue.withValues(alpha: 0.4),
-                    ),
+                    side: BorderSide(color: context.sc.cardBorder),
                     onDeleted: () async {
                       AppHaptics.selectionClick();
                       final confirmed = await showSiqueDialog<bool>(
@@ -165,49 +221,46 @@ class DayNoteAndRepeatsBanner extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 6),
-          SiqueBouncy(
-            semanticLabel: note != null && note.isNotEmpty
-                ? 'Edit day note: $note'
-                : 'Add day note',
-            onTap: () => _editNote(context, dateStr),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: context.sc.cardSurface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: context.sc.cardBorder),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.edit_note_rounded,
-                    size: 16,
-                    color: note != null && note.isNotEmpty
-                        ? context.sc.calories
-                        : context.sc.textMuted,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      note != null && note.isNotEmpty
-                          ? note
-                          : 'Add day note (digestion, sleep, social event...)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: note != null && note.isNotEmpty
-                            ? context.sc.textPrimary
-                            : context.sc.textMuted,
+          if (hasNote) ...[
+            const SizedBox(height: 6),
+            SiqueBouncy(
+              semanticLabel: 'Edit day note: $note',
+              onTap: () => _editNote(context, dateStr),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: context.sc.cardSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: context.sc.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.edit_note_rounded,
+                      size: 16,
+                      color: context.sc.calories,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        note,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.sc.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

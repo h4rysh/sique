@@ -213,29 +213,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                       letterSpacing: 0.2,
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Tooltip(
-                                    message: syncState.isSyncing
-                                        ? 'Health Connect syncing'
-                                        : (syncState.hasPermissions
-                                              ? 'Health Connect synced'
-                                              : 'Health Connect not connected'),
-                                    child: syncState.isSyncing
-                                        ? SiquePulseDot(
-                                            size: 6,
-                                            color: sc.accentStrong,
-                                          )
-                                        : Container(
-                                            width: 6,
-                                            height: 6,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: syncState.hasPermissions
-                                                  ? sc.accent
-                                                  : sc.textMuted,
+                                  if (syncState.isSyncing ||
+                                      syncState.hasPermissions) ...[
+                                    const SizedBox(width: 6),
+                                    Tooltip(
+                                      message: syncState.isSyncing
+                                          ? 'Health Connect syncing'
+                                          : 'Health Connect synced',
+                                      child: syncState.isSyncing
+                                          ? SiquePulseDot(
+                                              size: 6,
+                                              color: sc.accentStrong,
+                                            )
+                                          : Container(
+                                              width: 6,
+                                              height: 6,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: sc.accent,
+                                              ),
                                             ),
-                                          ),
-                                  ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -445,27 +444,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                               return SiqueEntrance(
                                 index: 2,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 168,
+                                child: IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 168,
+                                          ),
+                                          child: expenditureCard,
                                         ),
-                                        child: expenditureCard,
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 168,
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 168,
+                                          ),
+                                          child: weightCard,
                                         ),
-                                        child: weightCard,
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               );
                             },
@@ -622,45 +624,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     bool isPrimary = false,
   }) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final bgColor = isPrimary ? sc.buttonBackground : sc.cardElevated;
-    final fgColor = isPrimary ? sc.buttonText : sc.textPrimary;
-    final iconColor = isPrimary ? sc.buttonText : sc.textSecondary;
+    final bgColor = isPrimary
+        ? (isLight ? sc.cardSurface : sc.cardElevated)
+        : sc.cardElevated;
+    final fgColor = sc.textPrimary;
 
     return SiqueBouncy(
+      scaleDown: 0.97,
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 16),
         decoration: BoxDecoration(
-          color: isPrimary ? bgColor : null,
-          gradient: isPrimary
-              ? null
-              : LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color.lerp(bgColor, Colors.white, isLight ? 0.45 : 0.07) ??
-                        bgColor,
-                    bgColor,
-                  ],
-                ),
+          color: bgColor,
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: isPrimary
-              ? null
-              : Border.all(color: sc.cardBorder, width: 0.9),
+          border: Border.all(
+            color: isPrimary
+                ? (isLight ? const Color(0x18000000) : sc.specularHighlightTop)
+                : sc.cardBorder,
+            width: 1.0,
+          ),
           boxShadow: [
             BoxShadow(
               color: isLight
-                  ? sc.cardShadow.withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.55),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-            BoxShadow(
-              color: sc.cardShadow,
-              blurRadius: isPrimary ? 16 : 12,
-              offset: Offset(0, isPrimary ? 6 : 4),
+                  ? const Color(0x0D000000)
+                  : Colors.black.withValues(alpha: 0.30),
+              blurRadius: isLight ? 6 : 2,
+              offset: Offset(0, isLight ? 2 : 1),
             ),
           ],
         ),
@@ -670,15 +661,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: iconColor, size: 16),
-              const SizedBox(width: 5),
+              if (isPrimary)
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: sc.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: sc.onAccent, size: 15),
+                )
+              else
+                Icon(icon, color: sc.textSecondary, size: 18),
+              const SizedBox(width: 8),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.1,
                   color: fgColor,
                 ),
               ),

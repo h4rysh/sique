@@ -8,24 +8,32 @@ Future<T?> showSiqueDialog<T>({
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   String? barrierLabel,
-  Color barrierColor = const Color(0x80000000),
+  Color? barrierColor,
   bool useRootNavigator = true,
 }) {
   final disableAnimations = MediaQuery.disableAnimationsOf(context);
+  final isLight = Theme.of(context).brightness == Brightness.light;
+  final resolvedBarrier =
+      barrierColor ??
+      (isLight ? const Color(0x4D000000) : const Color(0x80000000));
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel:
         barrierLabel ??
         MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: barrierColor,
+    barrierColor: resolvedBarrier,
     useRootNavigator: useRootNavigator,
     transitionDuration: disableAnimations ? Duration.zero : AppMotion.fast,
     pageBuilder: (dialogContext, _, __) => builder(dialogContext),
     transitionBuilder: (dialogContext, animation, _, child) {
       if (disableAnimations) return child;
       final curved = animation.drive(
-        CurveTween(curve: AppMotion.stitchEaseOut),
+        CurveTween(
+          curve: animation.status == AnimationStatus.reverse
+              ? Curves.easeInCubic
+              : AppMotion.stitchEaseOut,
+        ),
       );
       return FadeTransition(
         opacity: curved,

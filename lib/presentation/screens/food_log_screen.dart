@@ -638,9 +638,9 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   24,
-                                  48,
                                   24,
-                                  48,
+                                  24,
+                                  36,
                                 ),
                                 child: Column(
                                   children: [
@@ -661,6 +661,15 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -0.2,
                                         color: context.sc.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Log your first meal to track today\'s macros.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: context.sc.textSecondary,
                                       ),
                                     ),
                                     const SizedBox(height: 18),

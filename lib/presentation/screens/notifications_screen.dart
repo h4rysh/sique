@@ -267,261 +267,334 @@ class NotificationsScreen extends ConsumerWidget {
 
                 const SizedBox(height: 16),
 
-                // Morning Weigh-In
-                const _SectionHeader(title: 'Morning Weigh-In'),
-                SiqueTonalCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SiqueSwitchRow(
-                        title: Text(
-                          'Weigh-in reminder',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: sc.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Auto-skips if you already weighed in today',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: sc.textSecondary,
-                          ),
-                        ),
-                        value: prefs.weighInEnabled,
-                        onChanged: (v) =>
-                            notifier.update(prefs.copyWith(weighInEnabled: v)),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildTimeRow(
-                        context: context,
-                        title: 'Weigh-in time',
-                        minutes: prefs.weighInMinutes,
-                        enabled: prefs.enabled && prefs.weighInEnabled,
-                        inQuietHours: prefs.isInQuietHours(
-                          prefs.weighInMinutes,
-                        ),
-                        onPicked: (m) =>
-                            notifier.update(prefs.copyWith(weighInMinutes: m)),
-                      ),
-                    ],
-                  ),
-                ),
+                AnimatedSize(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: prefs.enabled
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Morning Weigh-In
+                            const _SectionHeader(title: 'Morning Weigh-In'),
+                            SiqueTonalCard(
+                              padding: EdgeInsets.zero,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SiqueSwitchRow(
+                                    title: Text(
+                                      'Weigh-in reminder',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: sc.textPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Auto-skips if you already weighed in today',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: sc.textSecondary,
+                                      ),
+                                    ),
+                                    value: prefs.weighInEnabled,
+                                    onChanged: (v) => notifier.update(
+                                      prefs.copyWith(weighInEnabled: v),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildTimeRow(
+                                    context: context,
+                                    title: 'Weigh-in time',
+                                    minutes: prefs.weighInMinutes,
+                                    enabled:
+                                        prefs.enabled && prefs.weighInEnabled,
+                                    inQuietHours: prefs.isInQuietHours(
+                                      prefs.weighInMinutes,
+                                    ),
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(weighInMinutes: m),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
 
-                const SizedBox(height: 16),
+                            const SizedBox(height: 16),
 
-                // Smart Meal Reminders
-                const _SectionHeader(title: 'Meal Reminders'),
-                SiqueTonalCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SiqueSwitchRow(
-                        title: Text(
-                          'Meal window reminders',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: sc.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Auto-skips any window you already logged',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: sc.textSecondary,
-                          ),
-                        ),
-                        value: prefs.mealsEnabled,
-                        onChanged: (v) =>
-                            notifier.update(prefs.copyWith(mealsEnabled: v)),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildMealReminderRow(
-                        context: context,
-                        switchKey: const Key('notif_breakfast_switch'),
-                        title: 'Breakfast',
-                        mealEnabled: prefs.breakfastEnabled,
-                        sectionEnabled: prefs.enabled && prefs.mealsEnabled,
-                        minutes: prefs.breakfastMinutes,
-                        inQuietHours: prefs.isInQuietHours(
-                          prefs.breakfastMinutes,
-                        ),
-                        onToggle: (v) => notifier.update(
-                          prefs.copyWith(breakfastEnabled: v),
-                        ),
-                        onPicked: (m) => notifier.update(
-                          prefs.copyWith(breakfastMinutes: m),
-                        ),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildMealReminderRow(
-                        context: context,
-                        switchKey: const Key('notif_lunch_switch'),
-                        title: 'Lunch',
-                        mealEnabled: prefs.lunchEnabled,
-                        sectionEnabled: prefs.enabled && prefs.mealsEnabled,
-                        minutes: prefs.lunchMinutes,
-                        inQuietHours: prefs.isInQuietHours(prefs.lunchMinutes),
-                        onToggle: (v) =>
-                            notifier.update(prefs.copyWith(lunchEnabled: v)),
-                        onPicked: (m) =>
-                            notifier.update(prefs.copyWith(lunchMinutes: m)),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildMealReminderRow(
-                        context: context,
-                        switchKey: const Key('notif_dinner_switch'),
-                        title: 'Dinner',
-                        mealEnabled: prefs.dinnerEnabled,
-                        sectionEnabled: prefs.enabled && prefs.mealsEnabled,
-                        minutes: prefs.dinnerMinutes,
-                        inQuietHours: prefs.isInQuietHours(prefs.dinnerMinutes),
-                        onToggle: (v) =>
-                            notifier.update(prefs.copyWith(dinnerEnabled: v)),
-                        onPicked: (m) =>
-                            notifier.update(prefs.copyWith(dinnerMinutes: m)),
-                      ),
-                    ],
-                  ),
-                ),
+                            // Smart Meal Reminders
+                            const _SectionHeader(title: 'Meal Reminders'),
+                            SiqueTonalCard(
+                              padding: EdgeInsets.zero,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SiqueSwitchRow(
+                                    title: Text(
+                                      'Meal window reminders',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: sc.textPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Auto-skips any window you already logged',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: sc.textSecondary,
+                                      ),
+                                    ),
+                                    value: prefs.mealsEnabled,
+                                    onChanged: (v) => notifier.update(
+                                      prefs.copyWith(mealsEnabled: v),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildMealReminderRow(
+                                    context: context,
+                                    switchKey: const Key(
+                                      'notif_breakfast_switch',
+                                    ),
+                                    title: 'Breakfast',
+                                    mealEnabled: prefs.breakfastEnabled,
+                                    sectionEnabled:
+                                        prefs.enabled && prefs.mealsEnabled,
+                                    minutes: prefs.breakfastMinutes,
+                                    inQuietHours: prefs.isInQuietHours(
+                                      prefs.breakfastMinutes,
+                                    ),
+                                    onToggle: (v) => notifier.update(
+                                      prefs.copyWith(breakfastEnabled: v),
+                                    ),
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(breakfastMinutes: m),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildMealReminderRow(
+                                    context: context,
+                                    switchKey: const Key('notif_lunch_switch'),
+                                    title: 'Lunch',
+                                    mealEnabled: prefs.lunchEnabled,
+                                    sectionEnabled:
+                                        prefs.enabled && prefs.mealsEnabled,
+                                    minutes: prefs.lunchMinutes,
+                                    inQuietHours: prefs.isInQuietHours(
+                                      prefs.lunchMinutes,
+                                    ),
+                                    onToggle: (v) => notifier.update(
+                                      prefs.copyWith(lunchEnabled: v),
+                                    ),
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(lunchMinutes: m),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildMealReminderRow(
+                                    context: context,
+                                    switchKey: const Key('notif_dinner_switch'),
+                                    title: 'Dinner',
+                                    mealEnabled: prefs.dinnerEnabled,
+                                    sectionEnabled:
+                                        prefs.enabled && prefs.mealsEnabled,
+                                    minutes: prefs.dinnerMinutes,
+                                    inQuietHours: prefs.isInQuietHours(
+                                      prefs.dinnerMinutes,
+                                    ),
+                                    onToggle: (v) => notifier.update(
+                                      prefs.copyWith(dinnerEnabled: v),
+                                    ),
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(dinnerMinutes: m),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
 
-                const SizedBox(height: 16),
+                            const SizedBox(height: 16),
 
-                // Weekly Check-In & End-of-Day Wrap
-                const _SectionHeader(title: 'Coaching & Wrap-Up'),
-                SiqueTonalCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SiqueSwitchRow(
-                        title: Text(
-                          'Weekly check-in ready',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: sc.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Synced to $checkInDayLabel from your program',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: sc.textSecondary,
-                          ),
-                        ),
-                        value: prefs.weeklyCheckInEnabled,
-                        onChanged: (v) => notifier.update(
-                          prefs.copyWith(weeklyCheckInEnabled: v),
-                        ),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildTimeRow(
-                        context: context,
-                        title: 'Check-in time',
-                        minutes: prefs.weeklyCheckInMinutes,
-                        enabled: prefs.enabled && prefs.weeklyCheckInEnabled,
-                        inQuietHours: prefs.isInQuietHours(
-                          prefs.weeklyCheckInMinutes,
-                        ),
-                        onPicked: (m) => notifier.update(
-                          prefs.copyWith(weeklyCheckInMinutes: m),
-                        ),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      SiqueSwitchRow(
-                        title: Text(
-                          'End-of-day log wrap',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: sc.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Only nudges when today is partially logged',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: sc.textSecondary,
-                          ),
-                        ),
-                        value: prefs.eodWrapEnabled,
-                        onChanged: (v) =>
-                            notifier.update(prefs.copyWith(eodWrapEnabled: v)),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildTimeRow(
-                        context: context,
-                        title: 'Wrap-up time',
-                        minutes: prefs.eodWrapMinutes,
-                        enabled: prefs.enabled && prefs.eodWrapEnabled,
-                        inQuietHours: prefs.isInQuietHours(
-                          prefs.eodWrapMinutes,
-                        ),
-                        onPicked: (m) =>
-                            notifier.update(prefs.copyWith(eodWrapMinutes: m)),
-                      ),
-                    ],
-                  ),
-                ),
+                            // Weekly Check-In & End-of-Day Wrap
+                            const _SectionHeader(title: 'Coaching & Wrap-Up'),
+                            SiqueTonalCard(
+                              padding: EdgeInsets.zero,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SiqueSwitchRow(
+                                    title: Text(
+                                      'Weekly check-in ready',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: sc.textPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Synced to $checkInDayLabel from your program',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: sc.textSecondary,
+                                      ),
+                                    ),
+                                    value: prefs.weeklyCheckInEnabled,
+                                    onChanged: (v) => notifier.update(
+                                      prefs.copyWith(weeklyCheckInEnabled: v),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildTimeRow(
+                                    context: context,
+                                    title: 'Check-in time',
+                                    minutes: prefs.weeklyCheckInMinutes,
+                                    enabled:
+                                        prefs.enabled &&
+                                        prefs.weeklyCheckInEnabled,
+                                    inQuietHours: prefs.isInQuietHours(
+                                      prefs.weeklyCheckInMinutes,
+                                    ),
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(weeklyCheckInMinutes: m),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  SiqueSwitchRow(
+                                    title: Text(
+                                      'End-of-day log wrap',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: sc.textPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Only nudges when today is partially logged',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: sc.textSecondary,
+                                      ),
+                                    ),
+                                    value: prefs.eodWrapEnabled,
+                                    onChanged: (v) => notifier.update(
+                                      prefs.copyWith(eodWrapEnabled: v),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildTimeRow(
+                                    context: context,
+                                    title: 'Wrap-up time',
+                                    minutes: prefs.eodWrapMinutes,
+                                    enabled:
+                                        prefs.enabled && prefs.eodWrapEnabled,
+                                    inQuietHours: prefs.isInQuietHours(
+                                      prefs.eodWrapMinutes,
+                                    ),
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(eodWrapMinutes: m),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
 
-                const SizedBox(height: 16),
+                            const SizedBox(height: 16),
 
-                // Quiet Hours
-                const _SectionHeader(title: 'Quiet Hours'),
-                SiqueTonalCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SiqueSwitchRow(
-                        title: Text(
-                          'Quiet hours',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: sc.textPrimary,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Shifts any reminder inside this window to wake time',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: sc.textSecondary,
-                          ),
-                        ),
-                        value: prefs.quietHoursEnabled,
-                        onChanged: (v) => notifier.update(
-                          prefs.copyWith(quietHoursEnabled: v),
-                        ),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildTimeRow(
-                        context: context,
-                        title: 'Starts',
-                        minutes: prefs.quietStartMinutes,
-                        enabled: prefs.quietHoursEnabled,
-                        inQuietHours: false,
-                        onPicked: (m) => notifier.update(
-                          prefs.copyWith(quietStartMinutes: m),
-                        ),
-                      ),
-                      Divider(height: 1, indent: 16, color: sc.cardBorder),
-                      _buildTimeRow(
-                        context: context,
-                        title: 'Ends',
-                        minutes: prefs.quietEndMinutes,
-                        enabled: prefs.quietHoursEnabled,
-                        inQuietHours: false,
-                        onPicked: (m) =>
-                            notifier.update(prefs.copyWith(quietEndMinutes: m)),
-                      ),
-                    ],
-                  ),
+                            // Quiet Hours
+                            const _SectionHeader(title: 'Quiet Hours'),
+                            SiqueTonalCard(
+                              padding: EdgeInsets.zero,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SiqueSwitchRow(
+                                    title: Text(
+                                      'Quiet hours',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: sc.textPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Shifts any reminder inside this window to wake time',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: sc.textSecondary,
+                                      ),
+                                    ),
+                                    value: prefs.quietHoursEnabled,
+                                    onChanged: (v) => notifier.update(
+                                      prefs.copyWith(quietHoursEnabled: v),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildTimeRow(
+                                    context: context,
+                                    title: 'Starts',
+                                    minutes: prefs.quietStartMinutes,
+                                    enabled: prefs.quietHoursEnabled,
+                                    inQuietHours: false,
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(quietStartMinutes: m),
+                                    ),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    color: sc.cardBorder,
+                                  ),
+                                  _buildTimeRow(
+                                    context: context,
+                                    title: 'Ends',
+                                    minutes: prefs.quietEndMinutes,
+                                    enabled: prefs.quietHoursEnabled,
+                                    inQuietHours: false,
+                                    onPicked: (m) => notifier.update(
+                                      prefs.copyWith(quietEndMinutes: m),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(),
                 ),
                 const SizedBox(height: 32),
               ],

@@ -155,14 +155,8 @@ class SearchFoodResultTile extends StatelessWidget {
                                 ),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: context.sc.activeBlue.withValues(
-                                    alpha: 0.2,
-                                  ),
+                                  color: context.sc.accent,
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: context.sc.activeBlue,
-                                    width: 1.2,
-                                  ),
                                 ),
                                 child: effectiveStagedCount > 1
                                     ? Text(
@@ -170,7 +164,7 @@ class SearchFoodResultTile extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: context.sc.activeBlueText,
+                                          color: context.sc.onAccent,
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
@@ -179,7 +173,7 @@ class SearchFoodResultTile extends StatelessWidget {
                                     : Icon(
                                         Icons.check_rounded,
                                         size: 18,
-                                        color: context.sc.activeBlue,
+                                        color: context.sc.onAccent,
                                       ),
                               )
                             : Container(

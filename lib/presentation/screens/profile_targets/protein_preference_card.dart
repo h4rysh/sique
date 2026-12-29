@@ -65,7 +65,7 @@ class ProteinPreferenceCard extends ConsumerWidget {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isSelected
-                          ? context.sc.buttonText
+                          ? context.sc.onAccent
                           : context.sc.textSecondary,
                     ),
                   ),

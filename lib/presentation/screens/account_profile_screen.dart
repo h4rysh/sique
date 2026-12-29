@@ -137,8 +137,9 @@ class AccountProfileScreen extends ConsumerWidget {
     return Semantics(
       button: true,
       hint: 'Navigates to $title screen',
-      child: InkWell(
+      child: SiqueBouncy(
         key: key,
+        scaleDown: 0.985,
         onTap: () {
           Navigator.of(
             context,

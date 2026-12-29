@@ -72,13 +72,13 @@ class DynamicExpenditureCard extends StatelessWidget {
                   if (isPaused)
                     Icon(
                       Icons.pause_circle_outline_rounded,
-                      size: 14,
+                      size: 16,
                       color: sc.textMuted,
                     )
                   else
                     Icon(
                       Icons.chevron_right_rounded,
-                      size: 14,
+                      size: 16,
                       color: sc.textMuted,
                     ),
                 ],
@@ -118,7 +118,7 @@ class DynamicExpenditureCard extends StatelessWidget {
                 values: historySeries
                     .map((r) => r.expenditureKcal)
                     .toList(growable: false),
-                color: sc.accent,
+                color: sc.expenditure,
                 height: 28,
                 showAreaFill: true,
               ),

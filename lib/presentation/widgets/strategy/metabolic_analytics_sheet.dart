@@ -154,10 +154,10 @@ class MetabolicAnalyticsSheet extends ConsumerWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'ADAPTIVE EXPENDITURE',
-                            style: AppTypography.labelSmall.copyWith(
-                              color: sc.expenditure,
-                              letterSpacing: 0.8,
+                            'Adaptive Expenditure',
+                            style: AppTypography.labelMedium.copyWith(
+                              color: sc.textSecondary,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           MetabolicPillTag(
@@ -171,7 +171,7 @@ class MetabolicAnalyticsSheet extends ConsumerWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          '${exp.expenditureKcal.round()} kcal / day',
+                          '${NumberFormat('#,##0').format(exp.expenditureKcal.round())} kcal / day',
                           style: AppTypography.numericMedium,
                         ),
                       ),

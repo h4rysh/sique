@@ -68,7 +68,7 @@ class _CheckinReviewSheetState extends ConsumerState<CheckinReviewSheet> {
         decoration: BoxDecoration(
           color: sc.cardSurface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border.all(color: sc.cardBorder, width: 0.8),
+          border: Border(top: BorderSide(color: sc.cardBorder, width: 0.8)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -438,7 +438,7 @@ class _CheckinReviewSheetState extends ConsumerState<CheckinReviewSheet> {
                         height: 52,
                         decoration: BoxDecoration(
                           color: sc.buttonBackground,
-                          borderRadius: AppRadii.lgBorderRadius,
+                          borderRadius: AppRadii.pillBorderRadius,
                         ),
                         child: Center(
                           child: FittedBox(
@@ -479,7 +479,7 @@ class _CheckinReviewSheetState extends ConsumerState<CheckinReviewSheet> {
                         height: 48,
                         decoration: BoxDecoration(
                           color: sc.cardElevated,
-                          borderRadius: AppRadii.lgBorderRadius,
+                          borderRadius: AppRadii.pillBorderRadius,
                           border: Border.all(color: sc.cardBorder),
                         ),
                         child: Center(

@@ -15,6 +15,7 @@ class TimelineFoodCard extends StatefulWidget {
     required this.onDelete,
     this.onDuplicate,
     this.isGrouped = false,
+    this.showMealLabel = true,
     this.isFreshArrival = false,
     this.onArrivalHighlightComplete,
   });
@@ -27,6 +28,10 @@ class TimelineFoodCard extends StatefulWidget {
   /// When true, renders as a flush row inside a parent grouped meal card
   /// (no outer card border, margin, or drop shadow — separated by dividers).
   final bool isGrouped;
+
+  /// When false, omits the meal-type prefix because the enclosing hour slot
+  /// header already shows the single shared meal badge.
+  final bool showMealLabel;
 
   /// When true, plays a one-shot 380ms scale settle and accent sheen sweep
   /// on mount (skipped when animations are disabled).
@@ -284,7 +289,9 @@ class _TimelineFoodCardState extends State<TimelineFoodCard>
                             ),
                             const SizedBox(height: 1),
                             Text(
-                              '${entry.mealType.shortLabel} · $timeStr · $servingText',
+                              widget.showMealLabel
+                                  ? '${entry.mealType.shortLabel} · $timeStr · $servingText'
+                                  : '$timeStr · $servingText',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.numericCaption.copyWith(

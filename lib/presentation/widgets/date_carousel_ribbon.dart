@@ -215,10 +215,14 @@ class _DateCarouselRibbonState extends State<DateCarouselRibbon> {
                           child: Container(
                             margin: const EdgeInsets.symmetric(horizontal: 2),
                             decoration: BoxDecoration(
-                              color: context.sc.buttonBackground,
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.light
+                                  ? context.sc.cardSurface
+                                  : context.sc.cardElevated,
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
-                                color: context.sc.buttonBackground,
+                                color: context.sc.cardBorder,
                                 width: 1.0,
                               ),
                             ),
@@ -295,32 +299,48 @@ class _DateCarouselRibbonState extends State<DateCarouselRibbon> {
                                       dayLabel,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: isToday && !isSelected
-                                            ? FontWeight.w700
-                                            : FontWeight.w600,
+                                        fontWeight: (isSelected || isToday)
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        letterSpacing: 0.1,
                                         color: isSelected
-                                            ? context.sc.buttonText.withValues(
-                                                alpha: 0.78,
-                                              )
+                                            ? (isToday
+                                                  ? context.sc.activeBlueText
+                                                  : context.sc.textPrimary)
                                             : (isToday
                                                   ? context.sc.accent
                                                   : context.sc.textSecondary),
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      dayNumber,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: isSelected
-                                            ? context.sc.buttonText
-                                            : (isToday
+                                    const SizedBox(height: 3),
+                                    Container(
+                                      width: 26,
+                                      height: 26,
+                                      alignment: Alignment.center,
+                                      decoration: isSelected
+                                          ? BoxDecoration(
+                                              color: isToday
                                                   ? context.sc.accent
-                                                  : context.sc.textPrimary),
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
+                                                  : context.sc.buttonBackground,
+                                              shape: BoxShape.circle,
+                                            )
+                                          : null,
+                                      child: Text(
+                                        dayNumber,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: isSelected
+                                              ? (isToday
+                                                    ? context.sc.onAccent
+                                                    : context.sc.buttonText)
+                                              : (isToday
+                                                    ? context.sc.accent
+                                                    : context.sc.textPrimary),
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(height: 3),

@@ -58,16 +58,17 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 24,
     fontWeight: FontWeight.w700,
-    letterSpacing: 0.0,
+    letterSpacing: -0.35,
     height: 1.3,
   );
 
   /// Headline Small: 20px, Bold 700.
+  /// Sub-section titles and prominent dialog headers.
   static const TextStyle headlineSmall = TextStyle(
     fontFamily: fontFamily,
     fontSize: 20,
     fontWeight: FontWeight.w700,
-    letterSpacing: 0.0,
+    letterSpacing: -0.25,
     height: 1.35,
   );
 
@@ -107,7 +108,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.15,
+    letterSpacing: -0.1,
     height: 1.5,
   );
 
@@ -117,7 +118,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.25,
+    letterSpacing: 0.0,
     height: 1.5,
   );
 
@@ -127,37 +128,46 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.4,
+    letterSpacing: 0.1,
     height: 1.4,
   );
 
-  /// Label Large: 14px, Bold 700, 0.5 letter spacing.
+  /// Label Large: 14px, Bold 700, -0.1 optical tracking for Inter.
   /// Primary button text, pill button text, and action labels.
   static const TextStyle labelLarge = TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w700,
-    letterSpacing: 0.5,
+    letterSpacing: -0.1,
     height: 1.25,
   );
 
-  /// Label Medium: 12px, SemiBold 600, 0.5 letter spacing.
+  /// Label Medium: 12px, SemiBold 600, 0.2 letter spacing.
   /// Compact action badges, status tags, and chips.
   static const TextStyle labelMedium = TextStyle(
     fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
     height: 1.25,
   );
 
-  /// Label Small: 11px, SemiBold 600, 0.5 letter spacing.
+  /// Label Small: 11px, SemiBold 600, 0.2 letter spacing.
   /// Micro badges and bottom nav bar indicator text.
   static const TextStyle labelSmall = TextStyle(
     fontFamily: fontFamily,
     fontSize: 11,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
+    height: 1.25,
+  );
+
+  /// Overline: 11.5px, SemiBold 600, +0.6 tracking for uppercase section headers.
+  static const TextStyle overline = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 11.5,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.6,
     height: 1.25,
   );
 

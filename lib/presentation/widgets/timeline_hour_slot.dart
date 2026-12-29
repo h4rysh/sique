@@ -290,9 +290,16 @@ class TimelineHourSlot extends StatelessWidget {
                                       isMultiSelect &&
                                       entry.id != null &&
                                       selectedIds.contains(entry.id);
+                                  final hasMixedMeals =
+                                      entries
+                                          .map((e) => e.mealType)
+                                          .toSet()
+                                          .length >
+                                      1;
                                   final row = TimelineFoodCard(
                                     entry: entry,
                                     isGrouped: true,
+                                    showMealLabel: hasMixedMeals,
                                     isFreshArrival:
                                         entry.id != null &&
                                         freshEntryIds.contains(entry.id),

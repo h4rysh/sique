@@ -302,6 +302,7 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
           _quantityController.text = _formatQuantity(_quantity);
         }
       }
+      if (mounted) setState(() {});
     });
   }
 
@@ -668,10 +669,29 @@ class _PlateServingSheetState extends State<PlateServingSheet> {
                           ),
                           onUnitChanged: _selectUnit,
                         ),
-                        const SizedBox(height: 12),
-                        SiqueMathKeyboardBar(
-                          controller: _quantityController,
-                          onEvaluated: (val) => _setQuantity(val),
+                        AnimatedSize(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : AppMotion.fast,
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: AnimatedSwitcher(
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : AppMotion.micro,
+                            child: _quantityFocusNode.hasFocus
+                                ? Padding(
+                                    key: const ValueKey('math_bar_visible'),
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: SiqueMathKeyboardBar(
+                                      controller: _quantityController,
+                                      onEvaluated: (val) => _setQuantity(val),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(
+                                    key: ValueKey('math_bar_hidden'),
+                                  ),
+                          ),
                         ),
                         if (_isGrainOrLentil || _isOilEligible) ...[
                           const SizedBox(height: 20),

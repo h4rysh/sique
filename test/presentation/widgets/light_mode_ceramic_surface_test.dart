@@ -38,13 +38,11 @@ void main() {
             .first,
       );
       final decoration = container.decoration! as BoxDecoration;
-      final gradient = decoration.gradient! as LinearGradient;
       final border = decoration.border! as Border;
 
-      expect(gradient.colors.length, 3);
-      expect(gradient.colors.first, SiqueColors.light.cardSurface);
-      expect(gradient.colors.last, SiqueColors.light.cardElevated);
-      expect(border.top.color, SiqueColors.light.cardBorder);
+      expect(decoration.color, SiqueColors.light.cardSurface);
+      expect(decoration.gradient, isNull);
+      expect(border.top.color, const Color(0x14000000));
       expect(border.top.width, 1.0);
       expect(decoration.boxShadow!.first.blurRadius, 3);
       expect(decoration.boxShadow!.last.blurRadius, 8);

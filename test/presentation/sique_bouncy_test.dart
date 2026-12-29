@@ -217,7 +217,10 @@ void main() {
       decoration = box.decoration as BoxDecoration;
       expect(decoration.border, isNotNull);
       final border = decoration.border as Border;
-      expect(border.top.color, SiqueColors.dark.accent);
+      expect(
+        border.top.color,
+        SiqueColors.dark.textPrimary.withValues(alpha: 0.45),
+      );
       expect(border.top.width, 2.0);
     });
 

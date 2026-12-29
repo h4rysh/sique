@@ -41,7 +41,7 @@ class SiquePillChip extends StatelessWidget {
             padding: padding,
             decoration: BoxDecoration(
               color: selected ? sc.buttonBackground : sc.cardElevated,
-              borderRadius: AppRadii.xlBorderRadius,
+              borderRadius: AppRadii.pillBorderRadius,
               border: Border.all(
                 color: selected ? sc.buttonBackground : sc.cardBorder,
                 width: selected ? 1.2 : 0.8,

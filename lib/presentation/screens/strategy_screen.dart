@@ -283,10 +283,7 @@ class StrategyScreen extends ConsumerWidget {
                             child: ElevatedButton.icon(
                               key: const Key('strategy_first_run_setup_btn'),
                               onPressed: () => _openSetupWizard(context),
-                              icon: const Icon(
-                                Icons.auto_fix_high_rounded,
-                                size: 18,
-                              ),
+                              icon: const Icon(Icons.tune_rounded, size: 18),
                               label: const Text(
                                 'Start Strategy Setup',
                                 maxLines: 1,

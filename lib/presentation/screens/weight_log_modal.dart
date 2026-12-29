@@ -316,7 +316,7 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
       decoration: BoxDecoration(
         color: sc.cardSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: sc.cardBorder, width: 0.8),
+        border: Border(top: BorderSide(color: sc.cardBorder, width: 0.8)),
       ),
       child: SafeArea(
         top: false,
@@ -347,10 +347,10 @@ class _WeightLogModalState extends ConsumerState<WeightLogModal> {
                         child: Text(
                           'Log scale weight',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                             color: sc.textPrimary,
-                            letterSpacing: 0.5,
+                            letterSpacing: -0.4,
                           ),
                         ),
                       ),

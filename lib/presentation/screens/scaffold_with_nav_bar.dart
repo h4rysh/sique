@@ -476,16 +476,10 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
               decoration: BoxDecoration(
                 color: isSelected
                     ? (Theme.of(context).brightness == Brightness.dark
-                          ? sc.cardElevated
+                          ? sc.accent.withValues(alpha: 0.14)
                           : sc.accentSoft)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: isSelected
-                    ? Border.all(
-                        color: sc.accent.withValues(alpha: 0.38),
-                        width: 1,
-                      )
-                    : null,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -504,7 +498,7 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                         color: color,
                         size: 20,
                         duration: animDuration,
-                        rotationTurns: choreography.rotationTurns,
+                        rotationTurns: 0.0,
                       ),
                     ),
                   ),

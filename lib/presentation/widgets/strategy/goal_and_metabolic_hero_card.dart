@@ -80,7 +80,8 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
         : 0;
 
     final openAnalytics =
-        onViewAnalytics ?? () => MetabolicAnalyticsSheet.show(context);
+        onViewAnalytics ??
+        () => Navigator.of(context).push(MetabolicAnalyticsSheet.route());
     final triggerCheckIn =
         onCheckInTap ??
         () => showSiqueSheet<void>(
@@ -169,8 +170,11 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
                     vertical: 13,
                   ),
                   decoration: BoxDecoration(
-                    color: checkIn.isDue ? sc.accent : sc.buttonBackground,
+                    color: checkIn.isDue ? sc.accent : sc.cardElevated,
                     borderRadius: BorderRadius.circular(AppRadii.pill),
+                    border: checkIn.isDue
+                        ? null
+                        : Border.all(color: sc.cardBorder, width: 1.0),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -188,7 +192,9 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: AppTypography.labelLarge.copyWith(
-                            color: sc.buttonText,
+                            color: checkIn.isDue
+                                ? sc.buttonText
+                                : sc.textPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -213,7 +219,7 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
               semanticLabel: 'View Metabolic Analytics',
               onTap: openAnalytics,
               child: SiqueTonalCard(
-                borderRadius: AppRadii.mdBorderRadius,
+                borderRadius: AppRadii.cardLarge,
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,7 +264,7 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
                       values: expSeries
                           .map((r) => r.expenditureKcal)
                           .toList(growable: false),
-                      color: sc.accent,
+                      color: sc.expenditure,
                       height: 22,
                       strokeWidth: 1.8,
                       showAreaFill: true,
@@ -269,7 +275,7 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
             );
 
             final goalProgressCard = SiqueTonalCard(
-              borderRadius: AppRadii.mdBorderRadius,
+              borderRadius: AppRadii.cardLarge,
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -345,13 +351,15 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
               );
             }
 
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: adaptiveBurnCard),
-                const SizedBox(width: 12),
-                Expanded(child: goalProgressCard),
-              ],
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: adaptiveBurnCard),
+                  const SizedBox(width: 12),
+                  Expanded(child: goalProgressCard),
+                ],
+              ),
             );
           },
         ),

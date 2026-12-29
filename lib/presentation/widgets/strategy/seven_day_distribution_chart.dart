@@ -151,7 +151,7 @@ class _SevenDayDistributionChartState
             children: [
               _LegendDot(
                 color: sc.cardElevated,
-                borderColor: sc.accent.withValues(alpha: 0.55),
+                borderColor: sc.textMuted.withValues(alpha: 0.55),
                 label: 'Planned',
               ),
               _LegendDot(color: sc.accent, label: 'Logged'),
@@ -317,12 +317,7 @@ class _SevenDayDistributionChartState
                                                           ? Duration.zero
                                                           : AppMotion.fast,
                                                       decoration: BoxDecoration(
-                                                        color: isSelected
-                                                            ? sc.accent
-                                                                  .withValues(
-                                                                    alpha: 0.22,
-                                                                  )
-                                                            : sc.cardElevated,
+                                                        color: sc.cardElevated,
                                                         borderRadius:
                                                             BorderRadius.circular(
                                                               8,
@@ -379,14 +374,14 @@ class _SevenDayDistributionChartState
                                                               ),
                                                           border: Border.all(
                                                             color: isSelected
-                                                                ? sc.accent
-                                                                : sc.accent
+                                                                ? sc.textPrimary
                                                                       .withValues(
                                                                         alpha:
-                                                                            0.32,
-                                                                      ),
+                                                                            0.85,
+                                                                      )
+                                                                : sc.cardBorder,
                                                             width: isSelected
-                                                                ? 1.8
+                                                                ? 1.5
                                                                 : 1.0,
                                                           ),
                                                         ),

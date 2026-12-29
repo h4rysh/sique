@@ -391,8 +391,8 @@ void main() {
 
         expect(find.text('1 day excluded'), findsWidgets);
 
-        // Dismiss modal and verify hero card updated
-        await tester.tap(find.byTooltip('Close'));
+        // Dismiss route and verify hero card updated
+        await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
         // Excluded-day pill removed in Stitch UI
       },

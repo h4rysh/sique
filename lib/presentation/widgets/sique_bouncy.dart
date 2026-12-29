@@ -240,7 +240,9 @@ class _SiqueBouncyState extends State<SiqueBouncy>
             borderRadius: widget.focusBorderRadius ?? AppRadii.lgBorderRadius,
             border: _isFocused
                 ? Border.all(
-                    color: widget.focusBorderColor ?? context.sc.activeBlue,
+                    color:
+                        widget.focusBorderColor ??
+                        context.sc.textPrimary.withValues(alpha: 0.45),
                     width: 2.0,
                   )
                 : null,

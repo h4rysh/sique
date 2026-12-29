@@ -238,7 +238,9 @@ class _QuickActionsSheetState extends State<QuickActionsSheet>
       decoration: BoxDecoration(
         color: context.sc.cardSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: context.sc.cardBorder, width: 1),
+        border: Border(
+          top: BorderSide(color: context.sc.cardBorder, width: 0.8),
+        ),
       ),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -617,7 +619,9 @@ class _DayNoteSheetState extends ConsumerState<DayNoteSheet> {
       decoration: BoxDecoration(
         color: context.sc.cardSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: context.sc.cardBorder, width: 1),
+        border: Border(
+          top: BorderSide(color: context.sc.cardBorder, width: 0.8),
+        ),
       ),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),

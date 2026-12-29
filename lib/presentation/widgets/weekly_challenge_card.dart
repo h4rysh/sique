@@ -470,8 +470,18 @@ class _ChallengeRingTile extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? color.withValues(alpha: 0.10)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -481,45 +491,38 @@ class _ChallengeRingTile extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    AnimatedScale(
-                      scale: isSelected ? 1.08 : 0.96,
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: MediaQuery.disableAnimationsOf(context)
+                            ? progress
+                            : 0.0,
+                        end: progress,
+                      ),
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
-                          : const Duration(milliseconds: 220),
-                      curve: AppMotion.stitchSpring,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(
-                          begin: MediaQuery.disableAnimationsOf(context)
-                              ? progress
-                              : 0.0,
-                          end: progress,
-                        ),
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : AppMotion.ringFill +
-                                  Duration(milliseconds: index * 45),
-                        curve: AppMotion.easeOut,
-                        builder: (context, animatedProgress, _) {
-                          return RepaintBoundary(
-                            child: CustomPaint(
-                              size: const Size(68, 68),
-                              painter: _FitnessRingPainter(
-                                progress: animatedProgress.clamp(0.0, 1.0),
-                                trackColor: sc.cardElevated,
-                                progressColor: isSelected
-                                    ? color
-                                    : color.withValues(alpha: 0.72),
-                                sheenColor: sc.cardSurface.withValues(
-                                  alpha: 0.45,
-                                ),
-                                isDark:
-                                    Theme.of(context).brightness ==
-                                    Brightness.dark,
+                          : AppMotion.ringFill +
+                                Duration(milliseconds: index * 45),
+                      curve: AppMotion.easeOut,
+                      builder: (context, animatedProgress, _) {
+                        return RepaintBoundary(
+                          child: CustomPaint(
+                            size: const Size(68, 68),
+                            painter: _FitnessRingPainter(
+                              progress: animatedProgress.clamp(0.0, 1.0),
+                              trackColor: sc.cardElevated,
+                              progressColor: isSelected
+                                  ? color
+                                  : color.withValues(alpha: 0.72),
+                              sheenColor: sc.cardSurface.withValues(
+                                alpha: 0.45,
                               ),
+                              isDark:
+                                  Theme.of(context).brightness ==
+                                  Brightness.dark,
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      },
                     ),
                     Column(
                       mainAxisSize: MainAxisSize.min,
