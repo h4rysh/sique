@@ -152,4 +152,113 @@ void main() {
       expect(find.text(initialSlot0Title), findsNothing);
     },
   );
+
+  testWidgets(
+    'swapping a slot, tapping Keep Current Program, and reverting removes swapped ID',
+    (tester) async {
+      final rec = _buildDueRec(
+        db: db,
+        now: fixedNow,
+        challenges: db.generateAdaptiveChallengesV2(
+          weekStart: DateTime(2026, 5, 20),
+          userId: 'default_user',
+          proteinTargetG: 140,
+          dailyCalorieTargetKcal: 2100,
+          goalType: GoalType.fatLoss,
+          dietType: 'vegetarian',
+          limit: 3,
+        ),
+      );
+      final initialSlot0Id = rec.proposedChallenges.first.id;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedNow),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: CheckinRitualScreen(recommendationV2: rec),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('checkin_continue_step2_btn')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('checkin_swap_slot_0')));
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CheckinRitualScreen)),
+      );
+      await tester.tap(find.byKey(const Key('checkin_keep_current_btn')));
+      await tester.pumpAndSettle();
+
+      final activeAfterKeep = db.challengesDao.getActiveChallenges(
+        userId: 'default_user',
+      );
+      expect(activeAfterKeep.map((c) => c.id), isNot(contains(initialSlot0Id)));
+      final swappedId = activeAfterKeep.first.id;
+
+      final reverted = container
+          .read(weeklyMacroProgramProvider.notifier)
+          .revertLastCheckIn();
+      expect(reverted, isTrue);
+
+      final activeAfterRevert = db.challengesDao.getActiveChallenges(
+        userId: 'default_user',
+      );
+      expect(activeAfterRevert.map((c) => c.id), isNot(contains(swappedId)));
+    },
+  );
+
+  testWidgets(
+    'aborts commit when currentUserId changes while CheckinRitualScreen is open',
+    (tester) async {
+      final rec = _buildDueRec(
+        db: db,
+        now: fixedNow,
+        challenges: db.generateAdaptiveChallengesV2(
+          weekStart: DateTime(2026, 5, 20),
+          userId: 'default_user',
+          proteinTargetG: 140,
+          dailyCalorieTargetKcal: 2100,
+          goalType: GoalType.fatLoss,
+          dietType: 'vegetarian',
+          limit: 3,
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedNow),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: CheckinRitualScreen(recommendationV2: rec),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('checkin_continue_step2_btn')));
+      await tester.pumpAndSettle();
+
+      // Switch tenant while screen is open.
+      db.setUserId('other_user');
+
+      await tester.tap(find.byKey(const Key('checkin_accept_btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        db.challengesDao.getActiveChallenges(userId: 'other_user'),
+        isEmpty,
+      );
+    },
+  );
 }
