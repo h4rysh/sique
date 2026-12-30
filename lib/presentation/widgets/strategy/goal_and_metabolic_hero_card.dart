@@ -12,10 +12,9 @@ import 'package:sique/presentation/widgets/charts/sique_sparkline.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
 import 'package:sique/presentation/widgets/sique_motion_primitives.dart';
 import 'package:sique/presentation/widgets/sique_tonal_card.dart';
-import 'package:sique/presentation/widgets/strategy/checkin_review_sheet.dart';
+import 'package:sique/presentation/screens/strategy/checkin_ritual_screen.dart';
 import 'package:sique/presentation/widgets/strategy/metabolic_analytics_sheet.dart';
 import 'package:sique/utils/unit_formatter.dart';
-import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 
 /// Card 1 of the minimal 3-card Strategy Hub: Goal summary + live Metabolic TDEE,
 /// trajectory progress, ETA, excluded-day signal pill, analytics sheet opener,
@@ -84,11 +83,8 @@ class GoalAndMetabolicHeroCard extends ConsumerWidget {
         () => Navigator.of(context).push(MetabolicAnalyticsSheet.route());
     final triggerCheckIn =
         onCheckInTap ??
-        () => showSiqueSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => const CheckinReviewSheet(),
+        () => Navigator.of(context, rootNavigator: true).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const CheckinRitualScreen()),
         );
 
     return Column(

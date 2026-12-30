@@ -277,15 +277,39 @@ class ChallengeSlotReplacer {
     required String weekStartIso,
   }) => db.loadDismissedChallengeTemplatesForWeek(weekStartIso, userId: uid);
 
+  /// Returns a collision-free challenge ID checked against both SQLite and any
+  /// unpersisted [inMemoryUsedIds] sibling slots.
+  static String ensureUniqueChallengeId(
+    AppDatabase db,
+    String uid,
+    String candidateId,
+    DateTime now, {
+    Set<String> inMemoryUsedIds = const {},
+  }) {
+    if (!inMemoryUsedIds.contains(candidateId) &&
+        !db.challengeIdExists(candidateId, userId: uid)) {
+      return candidateId;
+    }
+    var attempt = 0;
+    while (true) {
+      final suffix = fnv1a32FromParts([
+        candidateId,
+        now.toIso8601String(),
+        if (attempt > 0) '$attempt',
+      ]);
+      final nextId = '${candidateId}_$suffix';
+      if (!inMemoryUsedIds.contains(nextId) &&
+          !db.challengeIdExists(nextId, userId: uid)) {
+        return nextId;
+      }
+      attempt++;
+    }
+  }
+
   static String _ensureUniqueChallengeId(
     AppDatabase db,
     String uid,
     String candidateId,
     DateTime now,
-  ) {
-    final exists = db.challengeIdExists(candidateId, userId: uid);
-    if (!exists) return candidateId;
-    final suffix = fnv1a32FromParts([candidateId, now.toIso8601String()]);
-    return '${candidateId}_$suffix';
-  }
+  ) => ensureUniqueChallengeId(db, uid, candidateId, now);
 }

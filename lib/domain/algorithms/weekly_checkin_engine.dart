@@ -200,6 +200,11 @@ class WeeklyCheckInEngine {
   }) {
     final evalDate = currentDate ?? snapshot.asOfDate;
     final currentDay = DateTime(evalDate.year, evalDate.month, evalDate.day);
+    final currentDayUtc = DateTime.utc(
+      evalDate.year,
+      evalDate.month,
+      evalDate.day,
+    );
     final programLastCheckIn = currentProgram.lastCheckInDate;
     final cooldownLastCheckIn = snapshot.cooldowns.lastCheckInDate;
     final lastCheckInRaw =
@@ -207,12 +212,12 @@ class WeeklyCheckInEngine {
             cooldownLastCheckIn.isAfter(programLastCheckIn))
         ? cooldownLastCheckIn
         : programLastCheckIn;
-    final lastDay = DateTime(
+    final lastDayUtc = DateTime.utc(
       lastCheckInRaw.year,
       lastCheckInRaw.month,
       lastCheckInRaw.day,
     );
-    final daysSinceCheckIn = currentDay.difference(lastDay).inDays;
+    final daysSinceCheckIn = currentDayUtc.difference(lastDayUtc).inDays;
     final isDue = daysSinceCheckIn >= 7;
     final daysUntilNext = isDue ? 0 : (7 - daysSinceCheckIn).clamp(0, 7);
 

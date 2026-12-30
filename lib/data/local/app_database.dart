@@ -1220,4 +1220,39 @@ class AppDatabase {
     catalog: catalog,
     limit: limit,
   );
+
+  /// Returns full sorted gap and wildcard candidate pools with `signalGroup`
+  /// for inline swap cycling in the Weekly Check-In ritual.
+  AdaptiveChallengePoolV2 generateAdaptiveChallengePoolV2({
+    MinedDeficitMetricsV2? metrics,
+    AllDataWeeklySnapshot? snapshot,
+    required DateTime weekStart,
+    String? userId,
+    double proteinTargetG = 150.0,
+    double? dailyCalorieTargetKcal,
+    GoalType? goalType,
+    String? dietType,
+    Set<String>? allergies,
+    int plannedWorkoutDays = 3,
+    bool? extremeWildcardsEnabled,
+    Set<String>? retiredTemplateIds,
+    Set<String>? excludedTemplateIds,
+    List<ChallengeTemplateSpec>? catalog,
+  }) => ChallengeGenerationService.generateAdaptiveChallengePoolV2(
+    metrics: metrics,
+    snapshot: snapshot,
+    db: hasFoodsTable ? _db : null,
+    weekStart: weekStart,
+    userId: userId ?? currentUserId,
+    proteinTargetG: proteinTargetG,
+    dailyCalorieTargetKcal: dailyCalorieTargetKcal,
+    goalType: goalType,
+    dietType: dietType,
+    allergies: allergies,
+    plannedWorkoutDays: plannedWorkoutDays,
+    extremeWildcardsEnabled: extremeWildcardsEnabled,
+    retiredTemplateIds: retiredTemplateIds,
+    excludedTemplateIds: excludedTemplateIds,
+    catalog: catalog,
+  );
 }

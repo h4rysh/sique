@@ -17,6 +17,22 @@ export 'package:sique/domain/algorithms/whole_food_hint_service.dart'
 
 /// Generates tailored behavioral, nutrient-gap, and wildcard challenges via a
 /// declarative 57-template catalog and calibrated 6-step FNV-1a pipeline.
+/// Ranked, eligible challenge swap pools returned by
+/// [ChallengeGenerationService.generateAdaptiveChallengePoolV2].
+typedef AdaptiveChallengePoolV2 = ({
+  List<({WeeklyChallengeModel challenge, String signalGroup})> gapCandidates,
+  List<({WeeklyChallengeModel challenge, String signalGroup})>
+  wildcardCandidates,
+});
+
+typedef _RankedCandidatesResult = ({
+  List<InstantiatedChallengeCandidate> gapCandidates,
+  List<InstantiatedChallengeCandidate> wildcardCandidates,
+  Map<String, HistoryTemplateStats> historyByTemplate,
+  Set<String> recentWildcardSubtypes2w,
+  int seed,
+});
+
 class ChallengeGenerationService {
   const ChallengeGenerationService._();
 
@@ -193,6 +209,128 @@ class ChallengeGenerationService {
     List<ChallengeTemplateSpec>? catalog,
     int limit = 3,
   }) {
+    final ranked = _buildRankedCandidates(
+      metrics: metrics,
+      snapshot: snapshot,
+      db: db,
+      weekStart: weekStart,
+      userId: userId,
+      proteinTargetG: proteinTargetG,
+      dailyCalorieTargetKcal: dailyCalorieTargetKcal,
+      goalType: goalType,
+      dietType: dietType,
+      allergies: allergies,
+      plannedWorkoutDays: plannedWorkoutDays,
+      extremeWildcardsEnabled: extremeWildcardsEnabled,
+      retiredTemplateIds: retiredTemplateIds,
+      excludedTemplateIds: excludedTemplateIds,
+      challengeHistory: challengeHistory,
+      catalog: catalog,
+    );
+
+    final selectedGaps = _selectGapChallenges(
+      candidates: ranked.gapCandidates,
+      historyByTemplate: ranked.historyByTemplate,
+      maxCount: limit < 2 ? limit : 2,
+    );
+
+    final selectedWildcard = limit >= 3 || selectedGaps.length < limit
+        ? _selectWildcardChallenge(
+            candidates: ranked.wildcardCandidates,
+            historyByTemplate: ranked.historyByTemplate,
+            recentWildcardSubtypes2w: ranked.recentWildcardSubtypes2w,
+            seed: ranked.seed,
+          )
+        : null;
+
+    final deck = <WeeklyChallengeModel>[
+      ...selectedGaps,
+      if (selectedWildcard != null) selectedWildcard,
+    ];
+
+    // Safety net: ensure deck is never empty even under extreme exclusion lists
+    if (deck.length < math.min(3, limit)) {
+      final usedIds = deck.map((c) => c.templateId).whereType<String>().toSet();
+      for (final c in ranked.gapCandidates) {
+        if (deck.where((d) => !d.isWildcard).length >= 2) break;
+        if (!usedIds.contains(c.spec.id)) {
+          deck.add(c.challenge);
+          usedIds.add(c.spec.id);
+        }
+      }
+    }
+
+    return deck.take(limit).toList(growable: false);
+  }
+
+  /// Returns full sorted gap and wildcard candidate pools with each candidate's
+  /// `signalGroup` so callers can offer inline slot swapping without drifting
+  /// from [generateAdaptiveChallengesV2] eligibility or scoring rules.
+  static AdaptiveChallengePoolV2 generateAdaptiveChallengePoolV2({
+    MinedDeficitMetricsV2? metrics,
+    AllDataWeeklySnapshot? snapshot,
+    CommonDatabase? db,
+    required DateTime weekStart,
+    String userId = 'default_user',
+    double proteinTargetG = 150.0,
+    double? dailyCalorieTargetKcal,
+    GoalType? goalType,
+    String? dietType,
+    Set<String>? allergies,
+    int plannedWorkoutDays = 3,
+    bool? extremeWildcardsEnabled,
+    Set<String>? retiredTemplateIds,
+    Set<String>? excludedTemplateIds,
+    List<WeeklyChallengeModel>? challengeHistory,
+    List<ChallengeTemplateSpec>? catalog,
+  }) {
+    final ranked = _buildRankedCandidates(
+      metrics: metrics,
+      snapshot: snapshot,
+      db: db,
+      weekStart: weekStart,
+      userId: userId,
+      proteinTargetG: proteinTargetG,
+      dailyCalorieTargetKcal: dailyCalorieTargetKcal,
+      goalType: goalType,
+      dietType: dietType,
+      allergies: allergies,
+      plannedWorkoutDays: plannedWorkoutDays,
+      extremeWildcardsEnabled: extremeWildcardsEnabled,
+      retiredTemplateIds: retiredTemplateIds,
+      excludedTemplateIds: excludedTemplateIds,
+      challengeHistory: challengeHistory,
+      catalog: catalog,
+    );
+
+    return (
+      gapCandidates: ranked.gapCandidates
+          .map((c) => (challenge: c.challenge, signalGroup: c.spec.signalGroup))
+          .toList(growable: false),
+      wildcardCandidates: ranked.wildcardCandidates
+          .map((c) => (challenge: c.challenge, signalGroup: c.spec.signalGroup))
+          .toList(growable: false),
+    );
+  }
+
+  static _RankedCandidatesResult _buildRankedCandidates({
+    MinedDeficitMetricsV2? metrics,
+    AllDataWeeklySnapshot? snapshot,
+    CommonDatabase? db,
+    required DateTime weekStart,
+    String userId = 'default_user',
+    double proteinTargetG = 150.0,
+    double? dailyCalorieTargetKcal,
+    GoalType? goalType,
+    String? dietType,
+    Set<String>? allergies,
+    int plannedWorkoutDays = 3,
+    bool? extremeWildcardsEnabled,
+    Set<String>? retiredTemplateIds,
+    Set<String>? excludedTemplateIds,
+    List<WeeklyChallengeModel>? challengeHistory,
+    List<ChallengeTemplateSpec>? catalog,
+  }) {
     final normalizedStart = DateTime(
       weekStart.year,
       weekStart.month,
@@ -331,43 +469,16 @@ class ChallengeGenerationService {
       }
     }
 
-    // Step 5: Diversity 2+1 Selection
     gapCandidates.sort((a, b) => b.score.compareTo(a.score));
     wildcardCandidates.sort((a, b) => b.score.compareTo(a.score));
 
-    final selectedGaps = _selectGapChallenges(
-      candidates: gapCandidates,
+    return (
+      gapCandidates: gapCandidates,
+      wildcardCandidates: wildcardCandidates,
       historyByTemplate: historyByTemplate,
-      maxCount: limit < 2 ? limit : 2,
+      recentWildcardSubtypes2w: recentWildcardSubtypes2w,
+      seed: seed,
     );
-
-    final selectedWildcard = limit >= 3 || selectedGaps.length < limit
-        ? _selectWildcardChallenge(
-            candidates: wildcardCandidates,
-            historyByTemplate: historyByTemplate,
-            recentWildcardSubtypes2w: recentWildcardSubtypes2w,
-            seed: seed,
-          )
-        : null;
-
-    final deck = <WeeklyChallengeModel>[
-      ...selectedGaps,
-      if (selectedWildcard != null) selectedWildcard,
-    ];
-
-    // Safety net: ensure deck is never empty even under extreme exclusion lists
-    if (deck.length < math.min(3, limit)) {
-      final usedIds = deck.map((c) => c.templateId).whereType<String>().toSet();
-      for (final c in gapCandidates) {
-        if (deck.where((d) => !d.isWildcard).length >= 2) break;
-        if (!usedIds.contains(c.spec.id)) {
-          deck.add(c.challenge);
-          usedIds.add(c.spec.id);
-        }
-      }
-    }
-
-    return deck.take(limit).toList(growable: false);
   }
 
   /// Queries [db] for up to 3 diet- and allergen-safe single-ingredient

@@ -24,7 +24,7 @@ import 'package:sique/presentation/screens/plate_serving_sheet.dart';
 import 'package:sique/presentation/screens/quick_actions_sheet.dart';
 import 'package:sique/presentation/screens/weight_log_modal.dart';
 import 'package:sique/presentation/widgets/food/micronutrient_breakdown_sheet.dart';
-import 'package:sique/presentation/widgets/strategy/checkin_review_sheet.dart';
+import 'package:sique/presentation/screens/strategy/checkin_ritual_screen.dart';
 
 class _FakeAuthRepo implements AuthRepository {
   int signOutCalls = 0;
@@ -255,7 +255,7 @@ void main() {
     );
 
     testWidgets(
-      'CheckinReviewSheet displays observed 14d avg intake & trend velocity vs target and handles low expenditure',
+      'CheckinRitualScreen displays observed 14d avg intake & trend velocity vs target and handles low expenditure',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -281,7 +281,7 @@ void main() {
           ProviderScope(
             overrides: [databaseProvider.overrideWithValue(db)],
             child: MaterialApp(
-              home: Scaffold(body: CheckinReviewSheet(recommendationV2: rec)),
+              home: CheckinRitualScreen(recommendationV2: rec),
             ),
           ),
         );
@@ -299,7 +299,7 @@ void main() {
     );
 
     testWidgets(
-      'CheckinReviewSheet shows insufficient fallbacks when logs/weigh-ins < 3',
+      'CheckinRitualScreen shows insufficient fallbacks when logs/weigh-ins < 3',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -319,7 +319,7 @@ void main() {
           ProviderScope(
             overrides: [databaseProvider.overrideWithValue(db)],
             child: MaterialApp(
-              home: Scaffold(body: CheckinReviewSheet(recommendationV2: rec)),
+              home: CheckinRitualScreen(recommendationV2: rec),
             ),
           ),
         );
