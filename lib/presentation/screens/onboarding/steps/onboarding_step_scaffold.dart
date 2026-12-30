@@ -117,6 +117,8 @@ class OnboardingStepScaffold extends StatelessWidget {
                 Builder(
                   builder: (btnCtx) {
                     return Semantics(
+                      container: true,
+                      excludeSemantics: true,
                       button: true,
                       enabled: canContinue,
                       label: ctaLabel,

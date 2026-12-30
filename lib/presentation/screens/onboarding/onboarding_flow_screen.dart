@@ -408,7 +408,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final progress = 0.25 + 0.75 * (_currentStep / (_totalSteps - 1));
+    final progress = (_currentStep + 1) / _totalSteps;
     final tdee = _calculateBaselineTDEE();
     final bmr = _calculateBmr();
     final floorCalories = _calorieFloorType == 'aggressive'

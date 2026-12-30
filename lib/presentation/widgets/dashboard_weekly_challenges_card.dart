@@ -179,7 +179,7 @@ class _MiniChallengeRing extends StatelessWidget {
               return CustomPaint(
                 painter: _MiniRingPainter(
                   progress: value,
-                  trackColor: sc.cardBorder.withValues(alpha: 0.7),
+                  trackColor: sc.cardElevated,
                   fillColor: isDone ? sc.accentStrong : color,
                 ),
                 child: Center(

@@ -51,35 +51,34 @@ void main() {
   });
 
   group('Wave 5b Onboarding fixes', () {
-    testWidgets(
-      'Onboarding Step 1 progress bar starts at >= 0.25 without backwards jump',
-      (tester) async {
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              databaseProvider.overrideWithValue(db),
-              clockProvider.overrideWithValue(() => DateTime(2026, 12, 12, 9)),
-              healthSyncAdapterProvider.overrideWithValue(
-                MockHealthSyncAdapter(
-                  isAvailableResult: true,
-                  hasPermissionsResult: false,
-                ),
+    testWidgets('Onboarding Step 1 progress bar matches 1/12 linear progress', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => DateTime(2026, 12, 12, 9)),
+            healthSyncAdapterProvider.overrideWithValue(
+              MockHealthSyncAdapter(
+                isAvailableResult: true,
+                hasPermissionsResult: false,
               ),
-            ],
-            child: MaterialApp(
-              theme: AppTheme.darkTheme,
-              home: const OnboardingFlowScreen(initialStep: 0),
             ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const OnboardingFlowScreen(initialStep: 0),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        final ribbon = tester.widget<OnboardingProgressRibbon>(
-          find.byType(OnboardingProgressRibbon),
-        );
-        expect(ribbon.progress, closeTo(0.25, 0.001));
-      },
-    );
+      final ribbon = tester.widget<OnboardingProgressRibbon>(
+        find.byType(OnboardingProgressRibbon),
+      );
+      expect(ribbon.progress, closeTo(1 / 12, 0.001));
+    });
 
     testWidgets(
       'Card 7 defaults Health Connect toggle to false and shows dailyAverageCalories',
