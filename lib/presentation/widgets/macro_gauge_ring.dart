@@ -219,11 +219,14 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
                                   tipPulse: disableAnimations
                                       ? 1.0
                                       : _tipPulseController.value,
-                                  trackColor:
-                                      Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? const Color(0xFF2C2C33)
-                                      : sc.cardElevated,
+                                  trackColor: sc.cardElevated,
+                                  tickColor: sc.textPrimary.withValues(
+                                    alpha:
+                                        Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? 0.18
+                                        : 0.16,
+                                  ),
                                   progressColor: sc.accent,
                                   overflowColor: sc.calmOverBudget,
                                   isDark:
@@ -444,6 +447,7 @@ class _AnimatedRingPainter extends CustomPainter {
     required this.progress,
     required this.tipPulse,
     required this.trackColor,
+    required this.tickColor,
     required this.progressColor,
     required this.overflowColor,
     required this.isDark,
@@ -452,6 +456,7 @@ class _AnimatedRingPainter extends CustomPainter {
   final double progress;
   final double tipPulse;
   final Color trackColor;
+  final Color tickColor;
   final Color progressColor;
   final Color overflowColor;
   final bool isDark;
@@ -513,11 +518,7 @@ class _AnimatedRingPainter extends CustomPainter {
       final sinA = math.sin(angle);
       final passed = clampedProgress >= frac && clampedProgress > 0.0;
       final tickPaint = Paint()
-        ..color = passed
-            ? endColor.withValues(alpha: 0.35)
-            : (isDark
-                  ? Colors.white.withValues(alpha: 0.18)
-                  : Colors.black.withValues(alpha: 0.16))
+        ..color = passed ? endColor.withValues(alpha: 0.35) : tickColor
         ..strokeWidth = (i == 0 || i == 4 || i == 8) ? 1.4 : 0.9
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
@@ -607,6 +608,7 @@ class _AnimatedRingPainter extends CustomPainter {
       oldDelegate.progress != progress ||
       oldDelegate.tipPulse != tipPulse ||
       oldDelegate.trackColor != trackColor ||
+      oldDelegate.tickColor != tickColor ||
       oldDelegate.progressColor != progressColor ||
       oldDelegate.overflowColor != overflowColor ||
       oldDelegate.isDark != isDark;

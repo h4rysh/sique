@@ -640,16 +640,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           color: bgColor,
           borderRadius: BorderRadius.circular(AppRadii.pill),
           border: Border.all(
-            color: isPrimary
-                ? (isLight ? const Color(0x18000000) : sc.specularHighlightTop)
+            color: isPrimary && !isLight
+                ? sc.specularHighlightTop
                 : sc.cardBorder,
             width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: isLight
-                  ? const Color(0x0D000000)
-                  : Colors.black.withValues(alpha: 0.30),
+              color: sc.cardShadow,
               blurRadius: isLight ? 6 : 2,
               offset: Offset(0, isLight ? 2 : 1),
             ),
