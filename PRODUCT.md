@@ -24,7 +24,7 @@ Daily mobile food logging (timeline, search, barcode scan, nutrition-label OCR, 
 
 ## Capabilities and Constraints
 
-- Flutter / Dart Android application (`com.h4rysh.sique`, see `pubspec.yaml` for current version; currently `5.3.0+58`).
+- Flutter / Dart Android application (`com.h4rysh.sique`, see `pubspec.yaml` for current version; currently `5.3.1+59`).
 - Local-first SQLite v11 persistence with optional Google Sign-In, Firestore cloud sync, and encrypted backup/restore.
 - Google Health Connect read integration for workouts and scale weight.
 - Zero hardcoded secrets and zero `// ignore` analyzer suppressions in `lib/`.

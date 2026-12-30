@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.3.1] - 2026-12-30
+
+### 🎨 Full-App Visual Polish & Theme Token Hygiene
+- **22-Screen Visual Polish (Dark Obsidian & Light Ceramic):** Applied cohesive optical hierarchy, refined obsidian hairline borders, and improved typography/contrast across `Dashboard`, `Today`, `Strategy`, and all 19 secondary screens, with refreshed baseline goldens (`dashboard_screen.png`, `food_log_screen.png`, `strategy_screen.png`, `welcome_screen.png`).
+- **Semantic Token & Component Consolidation:** Replaced remaining inline color literals in `dashboard_screen.dart` and `macro_gauge_ring.dart` with `SiqueColors` tokens (`cardBorder`, `cardShadow`, `cardElevated`, `textPrimary`), and replaced the private `_SectionHeader` in `notifications_screen.dart` with the shared `SiqueSectionHeader`.
+- **Android Adaptive Launcher Icon:** Updated adaptive launcher foreground drawable and light/night icon color resources.
+
+### 🗂️ Catalog v5, Cleanup & Release Hardening
+- **Food Catalog v5:** Bumped `AppDatabase.currentCatalogVersion` (`4 → 5`) so existing installs pick up updated food icons automatically.
+- **Dead Code & Test Reliability:** Removed unused `card_01_goal.dart` and stale golden failure artifacts; pinned `clockProvider` and `selectedDateProvider` in `audit_v5_3_1_fixes_test.dart`.
+- **Release Gate & Documentation Alignment:** Added `firestore-rules-test` as a required gate in `.github/workflows/release.yml`, introduced concise repo `AGENTS.md`, and aligned docs with verified codebase metrics.
+
+---
+
 ## [5.3.0] - 2026-12-27
 
 ### ✨ 4K Welcome Shaders & 12-Step Swiss Onboarding
