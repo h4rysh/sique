@@ -4,6 +4,7 @@ import 'package:sique/domain/models/notification_preferences.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/sique_secondary_controls.dart';
+import 'package:sique/presentation/widgets/sique_section_header.dart';
 import 'package:sique/presentation/widgets/sique_snackbar_helper.dart';
 import 'package:sique/presentation/widgets/sique_tonal_card.dart';
 
@@ -278,7 +279,10 @@ class NotificationsScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // Morning Weigh-In
-                            const _SectionHeader(title: 'Morning Weigh-In'),
+                            const SiqueSectionHeader(
+                              title: 'Morning Weigh-In',
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                            ),
                             SiqueTonalCard(
                               padding: EdgeInsets.zero,
                               child: Column(
@@ -330,7 +334,10 @@ class NotificationsScreen extends ConsumerWidget {
                             const SizedBox(height: 16),
 
                             // Smart Meal Reminders
-                            const _SectionHeader(title: 'Meal Reminders'),
+                            const SiqueSectionHeader(
+                              title: 'Meal Reminders',
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                            ),
                             SiqueTonalCard(
                               padding: EdgeInsets.zero,
                               child: Column(
@@ -435,7 +442,10 @@ class NotificationsScreen extends ConsumerWidget {
                             const SizedBox(height: 16),
 
                             // Weekly Check-In & End-of-Day Wrap
-                            const _SectionHeader(title: 'Coaching & Wrap-Up'),
+                            const SiqueSectionHeader(
+                              title: 'Coaching & Wrap-Up',
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                            ),
                             SiqueTonalCard(
                               padding: EdgeInsets.zero,
                               child: Column(
@@ -532,7 +542,10 @@ class NotificationsScreen extends ConsumerWidget {
                             const SizedBox(height: 16),
 
                             // Quiet Hours
-                            const _SectionHeader(title: 'Quiet Hours'),
+                            const SiqueSectionHeader(
+                              title: 'Quiet Hours',
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                            ),
                             SiqueTonalCard(
                               padding: EdgeInsets.zero,
                               child: Column(
@@ -597,7 +610,10 @@ class NotificationsScreen extends ConsumerWidget {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const _SectionHeader(title: 'Included Reminders'),
+                            const SiqueSectionHeader(
+                              title: 'Included Reminders',
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                            ),
                             SiqueTonalCard(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -695,28 +711,6 @@ class _ReminderPreviewRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: context.sc.textSecondary,
-        ),
-      ),
     );
   }
 }
