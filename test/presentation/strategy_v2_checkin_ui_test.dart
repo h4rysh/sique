@@ -12,7 +12,7 @@ import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/screens/strategy_screen.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/strategy/checkin_history_sheet.dart';
-import 'package:sique/presentation/widgets/strategy/checkin_review_sheet.dart';
+import 'package:sique/presentation/screens/strategy/checkin_ritual_screen.dart';
 import 'package:sique/presentation/widgets/strategy/goal_and_metabolic_hero_card.dart';
 import 'package:sique/presentation/widgets/strategy/seven_day_distribution_chart.dart';
 import 'package:sique/presentation/widgets/weekly_challenge_card.dart';
@@ -230,12 +230,12 @@ void main() {
     }
 
     testWidgets(
-      'Frozen CheckinReviewSheet ignores concurrent background food log added after open',
+      'Frozen CheckinRitualScreen ignores concurrent background food log added after open',
       (tester) async {
-        await tester.pumpWidget(wrap(const CheckinReviewSheet()));
+        await tester.pumpWidget(wrap(const CheckinRitualScreen()));
         await tester.pumpAndSettle();
 
-        final element = tester.element(find.byType(CheckinReviewSheet));
+        final element = tester.element(find.byType(CheckinRitualScreen));
         final container = ProviderScope.containerOf(element);
         final initialV2 = container.read(checkInRecommendationV2Provider);
         final frozenCalories = initialV2.recommendedAverageCalories.round();
@@ -243,9 +243,9 @@ void main() {
             .map((c) => c.id)
             .toList();
 
-        expect(find.text('$frozenCalories'), findsWidgets);
+        expect(find.textContaining('$frozenCalories'), findsWidgets);
 
-        // Simulate concurrent background food log arriving AFTER sheet opened.
+        // Simulate concurrent background food log arriving AFTER screen opened.
         db.insertFoodLog(
           FoodLogEntry(
             id: 0,
@@ -269,10 +269,13 @@ void main() {
         await tester.pumpAndSettle();
 
         // Displayed calories remain frozen at initial snapshot.
-        expect(find.text('$frozenCalories'), findsWidgets);
+        expect(find.textContaining('$frozenCalories'), findsWidgets);
 
-        // Accept & Update Program commits the frozen challenges & calories.
-        final acceptBtn = find.text('Accept & Update Program');
+        // Advance to Step 2 and commit the frozen challenges & calories.
+        await tester.tap(find.text('Continue to Challenges'));
+        await tester.pumpAndSettle();
+
+        final acceptBtn = find.text('Accept & Start Week');
         await tester.ensureVisible(acceptBtn);
         await tester.pumpAndSettle();
         await tester.tap(acceptBtn);
@@ -296,7 +299,7 @@ void main() {
     );
 
     testWidgets(
-      'CheckinReviewSheet renders read-only preview when !isDue (no commit CTAs)',
+      'CheckinRitualScreen renders read-only preview when !isDue (no commit CTAs)',
       (tester) async {
         final previewV2 = _buildCustomV2(
           baseProgram: baseProgram,
@@ -309,21 +312,24 @@ void main() {
         );
 
         await tester.pumpWidget(
-          wrap(CheckinReviewSheet(recommendationV2: previewV2)),
+          wrap(CheckinRitualScreen(recommendationV2: previewV2)),
         );
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Preview'), findsWidgets);
         expect(find.textContaining('4 days'), findsWidgets);
-        expect(find.text('Accept & Update Program'), findsNothing);
+        await tester.tap(find.text('Continue to Challenges'));
+        await tester.pumpAndSettle();
+        expect(find.text('Accept & Start Week'), findsNothing);
         expect(find.text('Keep Current Program'), findsNothing);
         expect(find.text('Roll Over Weekly Challenges'), findsNothing);
         expect(find.text('Skip This Week'), findsNothing);
+        expect(find.text('Next check-in unlocks in 4 days.'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'CheckinReviewSheet in Manual mode renders Roll Over Weekly Challenges & Skip This Week CTAs',
+      'CheckinRitualScreen in Manual mode renders Roll Over Weekly Challenges & Skip This Week CTAs',
       (tester) async {
         final manualV2 = _buildCustomV2(
           baseProgram: baseProgram,
@@ -337,14 +343,18 @@ void main() {
         );
 
         await tester.pumpWidget(
-          wrap(CheckinReviewSheet(recommendationV2: manualV2)),
+          wrap(CheckinRitualScreen(recommendationV2: manualV2)),
         );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Locked'), findsOneWidget);
+        await tester.tap(find.text('Continue to Challenges'));
         await tester.pumpAndSettle();
 
         final rolloverBtn = find.text('Roll Over Weekly Challenges');
         expect(rolloverBtn, findsOneWidget);
         expect(find.text('Skip This Week'), findsOneWidget);
-        expect(find.text('Accept & Update Program'), findsNothing);
+        expect(find.text('Accept & Start Week'), findsNothing);
 
         await tester.ensureVisible(rolloverBtn);
         await tester.pumpAndSettle();
@@ -359,7 +369,7 @@ void main() {
     );
 
     testWidgets(
-      'CheckinReviewSheet shows Intake and weight trend disagree notice & toggles Coached chips via frozen branch',
+      'CheckinRitualScreen shows Intake and weight trend disagree notice & toggles Coached chips via frozen branch',
       (tester) async {
         final v2WithNotice = _buildCustomV2(
           baseProgram: baseProgram,
@@ -386,7 +396,7 @@ void main() {
         );
 
         await tester.pumpWidget(
-          wrap(CheckinReviewSheet(recommendationV2: v2WithNotice)),
+          wrap(CheckinRitualScreen(recommendationV2: v2WithNotice)),
         );
         await tester.pumpAndSettle();
 

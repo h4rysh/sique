@@ -691,6 +691,56 @@ final coachingCheckInStatusProvider = Provider<CheckInRecommendation>((ref) {
   );
 });
 
+/// Lightweight O(1) schedule state for Dashboard check-in visibility.
+///
+/// Avoids watching [checkInRecommendationV2Provider] (which aggregates food,
+/// weight, workout, and challenge tables) on every food log.
+typedef CheckInScheduleState = ({
+  bool isDue,
+  int daysUntilNextCheckIn,
+  bool shouldShowCountdownPill,
+});
+
+/// Computes check-in cadence using UTC day subtraction (DST-safe) and hides
+/// the countdown pill on Day 0 for brand-new users.
+final checkInScheduleProvider = Provider<CheckInScheduleState>((ref) {
+  ref.watch(userDataEpochProvider);
+  final program = ref.watch(weeklyMacroProgramProvider);
+  final history = ref.watch(coachingCheckInHistoryProvider);
+  final now = ref.watch(clockProvider)();
+
+  final todayUtc = DateTime.utc(now.year, now.month, now.day);
+  var lastCheckInRaw = program.lastCheckInDate;
+  if (history.isNotEmpty) {
+    final latest = history.first.checkInDate;
+    if (latest.isAfter(lastCheckInRaw)) {
+      lastCheckInRaw = latest;
+    }
+  }
+  final lastDayUtc = DateTime.utc(
+    lastCheckInRaw.year,
+    lastCheckInRaw.month,
+    lastCheckInRaw.day,
+  );
+  final daysSinceCheckIn = todayUtc.difference(lastDayUtc).inDays;
+  final isDue = daysSinceCheckIn >= 7;
+  final daysUntilNext = isDue ? 0 : (7 - daysSinceCheckIn).clamp(0, 7);
+
+  final createdUtc = DateTime.utc(
+    program.createdAt.year,
+    program.createdAt.month,
+    program.createdAt.day,
+  );
+  final isDayZero = history.isEmpty && todayUtc == createdUtc;
+  final shouldShowCountdownPill = !isDue && !isDayZero && daysUntilNext > 0;
+
+  return (
+    isDue: isDue,
+    daysUntilNextCheckIn: daysUntilNext,
+    shouldShowCountdownPill: shouldShowCountdownPill,
+  );
+});
+
 /// Evaluates the multi-signal V2 weekly check-in recommendation including
 /// frozen modification branches and proposed weekly challenges.
 final checkInRecommendationV2Provider = Provider<CheckInRecommendationV2>((

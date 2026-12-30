@@ -269,7 +269,7 @@ class _SiqueMetabolicOrbPainter extends CustomPainter {
       oldDelegate.coreColor != coreColor;
 }
 
-/// Minimal geometric completion emblem for WeeklyChallengeCard & CheckinReviewSheet.
+/// Minimal geometric completion emblem for WeeklyChallengeCard & CheckinRitualScreen.
 class SiqueTrophyRingIllustration extends StatelessWidget {
   const SiqueTrophyRingIllustration({super.key, this.size = 44});
 

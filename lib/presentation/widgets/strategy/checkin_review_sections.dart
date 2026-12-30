@@ -5,7 +5,7 @@ import 'package:sique/domain/models/weekly_challenge_model.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/utils/unit_formatter.dart';
 
-/// Compact notice banner used in [CheckinReviewSheet] for preview, warning,
+/// Compact notice banner used in [CheckinRitualScreen] for preview, warning,
 /// clamping, and silent-recomp callouts.
 class CheckInNoticeBanner extends StatelessWidget {
   const CheckInNoticeBanner({
@@ -132,7 +132,7 @@ class CheckInAdaptationsSection extends StatelessWidget {
   }
 }
 
-/// Driver summary and metabolic math breakdown card for [CheckinReviewSheet].
+/// Driver summary and metabolic math breakdown card for [CheckinRitualScreen].
 class CheckInMathBreakdownCard extends StatelessWidget {
   const CheckInMathBreakdownCard({
     super.key,

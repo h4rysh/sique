@@ -16,7 +16,7 @@ import 'package:sique/presentation/screens/strategy_screen.dart';
 import 'package:sique/presentation/screens/weight_log_modal.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/onboarding/wizard_input_tiles.dart';
-import 'package:sique/presentation/widgets/strategy/checkin_review_sheet.dart';
+import 'package:sique/presentation/screens/strategy/checkin_ritual_screen.dart';
 
 void main() {
   late AppDatabase db;
@@ -234,7 +234,7 @@ void main() {
       );
 
       testWidgets(
-        'CheckinReviewSheet renders with 0 overflows at ${scale}x scale',
+        'CheckinRitualScreen renders with 0 overflows at ${scale}x scale',
         (tester) async {
           tester.view.physicalSize = const Size(360, 780);
           tester.view.devicePixelRatio = 1.0;
@@ -249,9 +249,7 @@ void main() {
               child: Consumer(
                 builder: (context, ref, _) {
                   rec = ref.watch(coachingCheckInStatusProvider);
-                  return Scaffold(
-                    body: CheckinReviewSheet(recommendation: rec),
-                  );
+                  return CheckinRitualScreen(recommendation: rec);
                 },
               ),
             ),
@@ -260,7 +258,7 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('Weekly Check-In'), findsOneWidget);
-          expect(find.text('Accept & Update Program'), findsOneWidget);
+          expect(find.text('Continue to Challenges'), findsOneWidget);
         },
       );
 

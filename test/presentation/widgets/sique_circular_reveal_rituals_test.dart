@@ -9,10 +9,9 @@ import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/screens/onboarding/cards/card_07_save_strategy.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
-import 'package:sique/presentation/widgets/sique_sheet_depth_host.dart';
 import 'package:sique/presentation/widgets/sique_snackbar_helper.dart';
 import 'package:sique/presentation/widgets/sique_theme_wipe.dart';
-import 'package:sique/presentation/widgets/strategy/checkin_review_sheet.dart';
+import 'package:sique/presentation/screens/strategy/checkin_ritual_screen.dart';
 
 WeeklyMacroProgram _sampleProgram() => WeeklyMacroProgram(
   id: 'prog_test_1',
@@ -233,7 +232,7 @@ void main() {
     );
 
     testWidgets(
-      'CheckinReviewSheet Accept removes modal route without deactivated-context errors and shows confirmation snackbar',
+      'CheckinRitualScreen Accept pops route without deactivated-context errors and shows confirmation snackbar',
       (tester) async {
         final baseProgram = _sampleProgram();
         final baseProfile = _sampleProfile();
@@ -241,8 +240,6 @@ void main() {
           baseProgram: baseProgram,
           baseProfile: baseProfile,
         );
-        final depthController = SiqueSheetDepthController();
-        addTearDown(depthController.dispose);
 
         await tester.pumpWidget(
           ProviderScope(
@@ -251,24 +248,21 @@ void main() {
               clockProvider.overrideWithValue(() => DateTime(2026, 5, 20, 9)),
             ],
             child: SiqueThemeWipeHost(
-              child: SiqueSheetDepthScope(
-                controller: depthController,
-                child: MaterialApp(
-                  theme: AppTheme.darkTheme,
-                  home: Scaffold(
-                    body: Center(
-                      child: Builder(
-                        builder: (context) => ElevatedButton(
-                          onPressed: () {
-                            showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
+              child: MaterialApp(
+                theme: AppTheme.darkTheme,
+                home: Scaffold(
+                  body: Center(
+                    child: Builder(
+                      builder: (context) => ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(context, rootNavigator: true).push<void>(
+                            MaterialPageRoute<void>(
                               builder: (_) =>
-                                  CheckinReviewSheet(recommendationV2: rec),
-                            );
-                          },
-                          child: const Text('Open Check-In'),
-                        ),
+                                  CheckinRitualScreen(recommendationV2: rec),
+                            ),
+                          );
+                        },
+                        child: const Text('Open Check-In'),
                       ),
                     ),
                   ),
@@ -281,17 +275,22 @@ void main() {
         await tester.tap(find.text('Open Check-In'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(CheckinReviewSheet), findsOneWidget);
+        expect(find.byType(CheckinRitualScreen), findsOneWidget);
 
-        final acceptBtn = find.text('Accept & Update Program');
+        await tester.tap(find.text('Continue to Challenges'));
+        await tester.pumpAndSettle();
+
+        final acceptBtn = find.text('Accept & Start Week');
         expect(acceptBtn, findsOneWidget);
         await tester.tap(acceptBtn);
         await tester.pumpAndSettle();
 
-        expect(find.byType(CheckinReviewSheet), findsNothing);
+        expect(find.byType(CheckinRitualScreen), findsNothing);
         expect(find.byType(SiqueToastCard), findsOneWidget);
-        expect(find.text('Strategy updated for the week'), findsOneWidget);
-        expect(depthController.progress, 0.0);
+        expect(
+          find.text('Weekly targets and challenges updated!'),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../domain/models/food_models.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/dashboard_checkin_banner.dart';
 import '../widgets/dashboard_weekly_challenges_card.dart';
 import '../widgets/expenditure_card.dart';
 import '../widgets/macro_gauge_ring.dart';
@@ -257,6 +258,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                       ),
                       actions: [
+                        const DashboardCheckInHeaderPill(),
                         Padding(
                           padding: const EdgeInsets.only(right: 12.0),
                           child: SizedBox(
@@ -297,6 +299,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
+                          const DashboardCheckInBanner(),
                           // A. Nutrition Focus Tile: Macro Gauge Ring (Calories + P/F/C breakdown)
                           SiqueEntrance(
                             index: 0,

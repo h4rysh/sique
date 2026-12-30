@@ -516,6 +516,42 @@ class CheckInRecommendationV2 {
     );
   }
 
+  /// Returns a copy with [proposedChallenges] replaced while preserving all
+  /// other fields (including [frozenBaseline], [suggestedProgram], adaptation
+  /// toggles, and [challengeSeed]).
+  CheckInRecommendationV2 withProposedChallenges(
+    List<WeeklyChallengeModel> challenges,
+  ) {
+    return CheckInRecommendationV2(
+      isDue: isDue,
+      daysUntilNextCheckIn: daysUntilNextCheckIn,
+      programMode: programMode,
+      currentExpenditureKcal: currentExpenditureKcal,
+      previousAverageCalories: previousAverageCalories,
+      recommendedAverageCalories: recommendedAverageCalories,
+      calorieDelta: calorieDelta,
+      rawCalorieDelta: rawCalorieDelta,
+      dampedCalorieDelta: dampedCalorieDelta,
+      wasClamped: wasClamped,
+      silentRecompDetected: silentRecompDetected,
+      metabolicInsight: metabolicInsight,
+      suggestedProgram: suggestedProgram,
+      suggestedProfile: suggestedProfile,
+      signalSummary: signalSummary,
+      availableModifications: availableModifications,
+      proteinProtectionEnabled: proteinProtectionEnabled,
+      workoutSyncEnabled: workoutSyncEnabled,
+      weekendShiftEnabled: weekendShiftEnabled,
+      deficitSoftened: deficitSoftened,
+      rateFloorGuardTriggered: rateFloorGuardTriggered,
+      intakeWeightDisagreementNotice: intakeWeightDisagreementNotice,
+      excludedPartialDaysCount: excludedPartialDaysCount,
+      proposedChallenges: List<WeeklyChallengeModel>.unmodifiable(challenges),
+      challengeSeed: challengeSeed,
+      frozenBaseline: frozenBaseline,
+    );
+  }
+
   /// Toggles a single adaptation chip purely from [frozenBaseline].
   CheckInRecommendationV2 toggleModification(CheckInModificationKind kind) {
     return switch (kind) {
