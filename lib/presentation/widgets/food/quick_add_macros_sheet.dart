@@ -245,16 +245,18 @@ class _QuickAddMacrosSheetState extends ConsumerState<QuickAddMacrosSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SiqueSheetGrabber(margin: EdgeInsets.only(bottom: 10)),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Quick Add Macros',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: context.sc.textPrimary,
-                      ),
+                  Text(
+                    'Quick Add Macros',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: context.sc.textPrimary,
                     ),
                   ),
                   Semantics(
@@ -266,45 +268,55 @@ class _QuickAddMacrosSheetState extends ConsumerState<QuickAddMacrosSheet> {
                       scaleDown: 0.95,
                       onTap: _pickTime,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 40),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.sc.cardElevated,
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
-                            border: Border.all(
-                              color: _hasCustomTime
-                                  ? context.sc.accent.withValues(alpha: 0.6)
-                                  : context.sc.cardBorder,
-                              width: 0.8,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        child: Center(
+                          widthFactor: 1.0,
+                          heightFactor: 1.0,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 36),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.schedule_rounded,
-                                size: 14,
+                            decoration: BoxDecoration(
+                              color: context.sc.cardElevated,
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.pill,
+                              ),
+                              border: Border.all(
                                 color: _hasCustomTime
-                                    ? context.sc.accent
-                                    : context.sc.textSecondary,
+                                    ? context.sc.accent.withValues(alpha: 0.6)
+                                    : context.sc.cardBorder,
+                                width: 0.8,
                               ),
-                              const SizedBox(width: 5),
-                              Text(
-                                _formatTime(_loggedAt),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.sc.textPrimary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  size: 14,
+                                  color: _hasCustomTime
+                                      ? context.sc.accent
+                                      : context.sc.textSecondary,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 5),
+                                Text(
+                                  _formatTime(_loggedAt),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.sc.textPrimary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
