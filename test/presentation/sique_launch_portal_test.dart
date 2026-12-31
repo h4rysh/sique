@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sique/data/local/app_database.dart';
+import 'package:sique/data/services/home_widget_sync_service.dart';
+import 'package:sique/domain/models/user_account.dart';
 import 'package:sique/main.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
@@ -275,5 +277,133 @@ void main() {
       );
       await tester.pumpAndSettle();
     });
+  });
+
+  group('resolveLaunchPortalDecision', () {
+    test(
+      'enables portal for authenticated returning user with uid-scoped onboarding flag',
+      () {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
+        final now = DateTime(2026, 12, 31);
+        db.saveAccountSession(
+          UserAccount(
+            id: 'uid_42',
+            googleUserId: 'gid_42',
+            email: 'user@example.com',
+            displayName: 'Test User',
+            createdAt: now,
+            updatedAt: now,
+            isAuthenticated: true,
+          ),
+        );
+        db.setUserId('uid_42');
+        db.setSetting('onboarding_completed', 'true');
+        // Simulate fresh startup where AppDatabase.currentUserId is still default_user.
+        db.setUserId('default_user');
+
+        final decision = resolveLaunchPortalDecision(
+          db: db,
+          launchCtx: const LaunchPortalContext(
+            hasPendingWidgetAction: false,
+            isNonLauncherIntent: false,
+            isRestoredState: false,
+            isPreApi31: false,
+          ),
+          didNotifLaunch: false,
+        );
+        expect(decision.showLaunchPortal, isTrue);
+        expect(decision.outcome, 'completed');
+      },
+    );
+
+    test(
+      'bypasses on widget, notification, intent, restore, and unonboarded user',
+      () {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
+        final now = DateTime(2026, 12, 31);
+
+        final unonboarded = resolveLaunchPortalDecision(
+          db: db,
+          launchCtx: const LaunchPortalContext(
+            hasPendingWidgetAction: false,
+            isNonLauncherIntent: false,
+            isRestoredState: false,
+            isPreApi31: false,
+          ),
+          didNotifLaunch: false,
+        );
+        expect(unonboarded.showLaunchPortal, isFalse);
+        expect(unonboarded.outcome, 'bypass_onboarding');
+
+        db.saveAccountSession(
+          UserAccount(
+            id: 'uid_99',
+            googleUserId: 'gid_99',
+            email: 'u@example.com',
+            displayName: 'U',
+            createdAt: now,
+            updatedAt: now,
+            isAuthenticated: true,
+          ),
+        );
+        db.setUserId('uid_99');
+        db.setSetting('onboarding_completed', 'TRUE');
+        db.setUserId('default_user');
+
+        final widgetBypass = resolveLaunchPortalDecision(
+          db: db,
+          launchCtx: const LaunchPortalContext(
+            hasPendingWidgetAction: true,
+            isNonLauncherIntent: false,
+            isRestoredState: false,
+            isPreApi31: false,
+          ),
+          didNotifLaunch: false,
+        );
+        expect(widgetBypass.showLaunchPortal, isFalse);
+        expect(widgetBypass.outcome, 'bypass_widget');
+
+        final notifBypass = resolveLaunchPortalDecision(
+          db: db,
+          launchCtx: const LaunchPortalContext(
+            hasPendingWidgetAction: false,
+            isNonLauncherIntent: false,
+            isRestoredState: false,
+            isPreApi31: false,
+          ),
+          didNotifLaunch: true,
+        );
+        expect(notifBypass.showLaunchPortal, isFalse);
+        expect(notifBypass.outcome, 'bypass_notif');
+
+        final intentBypass = resolveLaunchPortalDecision(
+          db: db,
+          launchCtx: const LaunchPortalContext(
+            hasPendingWidgetAction: false,
+            isNonLauncherIntent: true,
+            isRestoredState: false,
+            isPreApi31: false,
+          ),
+          didNotifLaunch: false,
+        );
+        expect(intentBypass.showLaunchPortal, isFalse);
+        expect(intentBypass.outcome, 'bypass_intent');
+
+        final restoreBypass = resolveLaunchPortalDecision(
+          db: db,
+          launchCtx: const LaunchPortalContext(
+            hasPendingWidgetAction: false,
+            isNonLauncherIntent: false,
+            isRestoredState: true,
+            isPreApi31: false,
+          ),
+          didNotifLaunch: false,
+        );
+        expect(restoreBypass.showLaunchPortal, isFalse);
+        expect(restoreBypass.outcome, 'bypass_restore');
+      },
+    );
   });
 }

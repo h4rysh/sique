@@ -162,6 +162,44 @@ final class _SiqueProviderObserver extends ProviderObserver {
   }
 }
 
+/// Pure launch-portal gating decision evaluated synchronously before `runApp()`
+/// so authenticated users' tenant-scoped `onboarding_completed` flag is read
+/// from the active session rather than `'default_user'`.
+@visibleForTesting
+({bool showLaunchPortal, String outcome}) resolveLaunchPortalDecision({
+  required AppDatabase db,
+  required LaunchPortalContext launchCtx,
+  required bool didNotifLaunch,
+}) {
+  if (launchCtx.hasPendingWidgetAction) {
+    return (showLaunchPortal: false, outcome: 'bypass_widget');
+  }
+  if (didNotifLaunch) {
+    return (showLaunchPortal: false, outcome: 'bypass_notif');
+  }
+  if (launchCtx.isNonLauncherIntent) {
+    return (showLaunchPortal: false, outcome: 'bypass_intent');
+  }
+  if (launchCtx.isRestoredState) {
+    return (showLaunchPortal: false, outcome: 'bypass_restore');
+  }
+  final session = db.getAccountSession();
+  final hasActiveSession =
+      session != null && session.isAuthenticated && session.id.isNotEmpty;
+  final rawFlag = hasActiveSession
+      ? db.settingsDao.getSetting(
+          'onboarding_completed',
+          'false',
+          userId: session.id,
+        )
+      : db.getSetting('onboarding_completed', 'false');
+  final isOnboarded = rawFlag.toLowerCase() == 'true';
+  if (!hasActiveSession || !isOnboarded) {
+    return (showLaunchPortal: false, outcome: 'bypass_onboarding');
+  }
+  return (showLaunchPortal: true, outcome: 'completed');
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _configureGlobalErrorBoundaries();
@@ -274,28 +312,13 @@ Future<void> main() async {
   if (db.isInMemory) {
     CrashlyticsTelemetry.logBreadcrumb('startup:volatile_storage_fallback');
   }
-  final isOnboarded = db.getSetting('onboarding_completed', 'false') == 'true';
-  final String launchPortalOutcome;
-  final bool showLaunchPortal;
-  if (launchCtx.hasPendingWidgetAction) {
-    showLaunchPortal = false;
-    launchPortalOutcome = 'bypass_widget';
-  } else if (didNotifLaunch) {
-    showLaunchPortal = false;
-    launchPortalOutcome = 'bypass_notif';
-  } else if (launchCtx.isNonLauncherIntent) {
-    showLaunchPortal = false;
-    launchPortalOutcome = 'bypass_intent';
-  } else if (launchCtx.isRestoredState) {
-    showLaunchPortal = false;
-    launchPortalOutcome = 'bypass_restore';
-  } else if (!isOnboarded) {
-    showLaunchPortal = false;
-    launchPortalOutcome = 'bypass_onboarding';
-  } else {
-    showLaunchPortal = true;
-    launchPortalOutcome = 'completed';
-  }
+  final decision = resolveLaunchPortalDecision(
+    db: db,
+    launchCtx: launchCtx,
+    didNotifLaunch: didNotifLaunch,
+  );
+  final showLaunchPortal = decision.showLaunchPortal;
+  final launchPortalOutcome = decision.outcome;
 
   runApp(
     ProviderScope(

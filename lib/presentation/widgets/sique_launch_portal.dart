@@ -227,6 +227,7 @@ class _SiqueLaunchPortalHostState extends State<SiqueLaunchPortalHost>
                       : Brightness.dark,
                   systemNavigationBarDividerColor: Colors.transparent,
                   systemNavigationBarContrastEnforced: false,
+                  systemStatusBarContrastEnforced: false,
                 ),
                 child: gated,
               );
@@ -296,10 +297,10 @@ class SiqueLaunchPortalPainter extends CustomPainter {
         1.0,
       );
       final eased = AppMotion.easeOut.transform(local);
-      final portalOrigin = screenCenter + coreLocalOffset * 0.90;
-      final maxRadius = _maxCornerRadius(size, portalOrigin) + 12.0;
-      holeRadius = maxRadius * eased;
       markScale = 0.90 + 0.16 * eased;
+      final expandedOrigin = screenCenter + coreLocalOffset * markScale;
+      final maxRadius = _maxCornerRadius(size, expandedOrigin) + 12.0;
+      holeRadius = maxRadius * eased;
       crescentAlpha = markOpacity * (1.0 - (local * 2.2).clamp(0.0, 1.0));
       coreAlpha = markOpacity * (1.0 - (local * 3.0).clamp(0.0, 1.0));
       rimAlpha = (1.0 - local).clamp(0.0, 1.0) * 0.55;
