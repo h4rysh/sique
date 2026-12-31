@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'package:sique/data/local/dao/food_dao_mappers.dart';
 import 'package:sique/data/local/dao/food_search_filter_sql.dart';
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/food_models.dart';
 import 'package:sique/domain/nutrition/food_search_ranker.dart';
 import 'package:sqlite3/common.dart';
@@ -475,7 +476,7 @@ class FoodDao {
   ///
   /// Custom foods (`id < 0` or non-catalog source) record [created_by_user_id]
   /// for multi-tenant isolation during account switching and `clearUserData()`.
-  void insertFood(FoodItem food, {String? userId}) {
+  void insertFood(FoodItem food, {String? userId, bool markDirty = true}) {
     final isCustom = food.id < 0 || !_catalogSources.contains(food.source);
     final ownerUid = isCustom ? (userId ?? effectiveUserId) : null;
     final stmt = _db.prepare('''
@@ -530,6 +531,24 @@ class FoodDao {
       ]);
     } finally {
       stmt.close();
+    }
+    if (isCustom && markDirty && ownerUid != null) {
+      final docId = SyncEntityType.customFoodDocId(
+        id: food.id,
+        uuid: food.uuid,
+      );
+      SyncEntityType.clearPendingDelete(
+        _db,
+        userId: ownerUid,
+        entityType: SyncEntityType.customFood,
+        entityId: docId,
+      );
+      SyncEntityType.markDirty(
+        _db,
+        userId: ownerUid,
+        entityType: SyncEntityType.customFood,
+        entityId: docId,
+      );
     }
   }
 

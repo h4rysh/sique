@@ -77,7 +77,11 @@ abstract class UserCloudRepository {
 
   Future<void> deleteCustomRecipe({required String uid, required String id});
 
-  Future<void> pushCustomFood({required String uid, required FoodItem food});
+  Future<void> pushCustomFood({
+    required String uid,
+    required FoodItem food,
+    List<PortionUnit> portionUnits = const [],
+  });
 
   Future<void> deleteCustomFood({required String uid, required String docId});
 
@@ -120,6 +124,8 @@ class FirestoreUserRepository implements UserCloudRepository {
   bool _persistenceConfigured = false;
 
   static const int _batchLimit = 450;
+  static const int _pageSize = 500;
+  static const Duration _opTimeout = Duration(seconds: 20);
 
   static const List<String> userSubcollections = [
     'daily_logs',
@@ -135,8 +141,8 @@ class FirestoreUserRepository implements UserCloudRepository {
 
   FirebaseFirestore? get _firestore {
     if (_injectedFirestore != null) return _injectedFirestore;
+    if (Firebase.apps.isEmpty) return null;
     try {
-      if (Firebase.apps.isEmpty) return null;
       final instance = FirebaseFirestore.instance;
       if (!_persistenceConfigured) {
         _persistenceConfigured = true;
@@ -160,12 +166,12 @@ class FirestoreUserRepository implements UserCloudRepository {
       return instance;
     } catch (e, st) {
       developer.log(
-        'FirebaseFirestore unavailable; cloud sync disabled for this call',
+        'FirebaseFirestore unavailable while Firebase is initialized',
         name: 'FirestoreUserRepository',
         error: e,
         stackTrace: st,
       );
-      return null;
+      throw StateError('FirebaseFirestore unavailable: $e');
     }
   }
 
@@ -200,10 +206,31 @@ class FirestoreUserRepository implements UserCloudRepository {
 
   /// Returns a collision-free Firestore document ID for a custom food.
   /// Prefers [FoodItem.uuid] (sanitized) over local negative SQLite IDs.
-  static String customFoodDocId(FoodItem food) {
-    final trimmed = food.uuid.trim().replaceAll('/', '_');
-    if (trimmed.isNotEmpty) return trimmed;
-    return 'custom_${food.id}';
+  static String customFoodDocId(FoodItem food) =>
+      SyncEntityType.customFoodDocId(id: food.id, uuid: food.uuid);
+
+  /// Serializes a custom food for Firestore with anti-forgery flags forced off
+  /// and bounded embedded [portionUnits].
+  static Map<String, dynamic> buildCustomFoodMap(
+    FoodItem food, {
+    List<PortionUnit> portionUnits = const [],
+  }) {
+    final map = BackupCodec.foodToMap(food);
+    map['isVerified'] = false;
+    map['tags_verified'] = 0;
+    map['portionUnits'] = portionUnits
+        .take(20)
+        .map(
+          (u) => {
+            'unitName': u.unitName.trim().length > 64
+                ? u.unitName.trim().substring(0, 64)
+                : u.unitName.trim(),
+            'gramWeight': u.gramWeight,
+            'isDefault': u.isDefault,
+          },
+        )
+        .toList(growable: false);
+    return map;
   }
 
   /// Serializes a single `users/{uid}/daily_logs/{YYYY-MM-DD}` bucket.
@@ -252,7 +279,10 @@ class FirestoreUserRepository implements UserCloudRepository {
       onboardingCompleted: onboardingCompleted,
       updatedAt: FieldValue.serverTimestamp(),
     );
-    await _userDoc(fs, uid).set(payload, SetOptions(merge: true));
+    await _userDoc(
+      fs,
+      uid,
+    ).set(payload, SetOptions(merge: true)).timeout(_opTimeout);
   }
 
   @override
@@ -285,7 +315,8 @@ class FirestoreUserRepository implements UserCloudRepository {
     await _userDoc(fs, uid)
         .collection('daily_logs')
         .doc(dateStr)
-        .set(payload, SetOptions(merge: true));
+        .set(payload, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -303,7 +334,8 @@ class FirestoreUserRepository implements UserCloudRepository {
     await _userDoc(fs, uid)
         .collection('weight_logs')
         .doc(dateStr)
-        .set(payload, SetOptions(merge: true));
+        .set(payload, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -313,7 +345,10 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('weight_logs').doc(dateStr).delete();
+    await _userDoc(
+      fs,
+      uid,
+    ).collection('weight_logs').doc(dateStr).delete().timeout(_opTimeout);
   }
 
   @override
@@ -323,11 +358,15 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('body_measurements').doc(entry.id).set({
-      ...entry.toMap(),
-      'user_id': uid,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _userDoc(fs, uid)
+        .collection('body_measurements')
+        .doc(entry.id)
+        .set({
+          ...entry.toMap(),
+          'user_id': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -337,7 +376,10 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('body_measurements').doc(id).delete();
+    await _userDoc(
+      fs,
+      uid,
+    ).collection('body_measurements').doc(id).delete().timeout(_opTimeout);
   }
 
   @override
@@ -347,17 +389,24 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('check_ins').doc(checkIn.id).set({
-      ...checkIn.toJson(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _userDoc(fs, uid)
+        .collection('check_ins')
+        .doc(checkIn.id)
+        .set({
+          ...checkIn.toJson(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
   Future<void> deleteCheckIn({required String uid, required String id}) async {
     final fs = _firestore;
     if (fs == null || uid.isEmpty || id.isEmpty) return;
-    await _userDoc(fs, uid).collection('check_ins').doc(id).delete();
+    await _userDoc(
+      fs,
+      uid,
+    ).collection('check_ins').doc(id).delete().timeout(_opTimeout);
   }
 
   @override
@@ -367,14 +416,15 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(
-      fs,
-      uid,
-    ).collection('weekly_challenges').doc(challenge.id).set({
-      ...challenge.toMap(),
-      'user_id': uid,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _userDoc(fs, uid)
+        .collection('weekly_challenges')
+        .doc(challenge.id)
+        .set({
+          ...challenge.toMap(),
+          'user_id': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -384,7 +434,10 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null || uid.isEmpty || id.isEmpty) return;
-    await _userDoc(fs, uid).collection('weekly_challenges').doc(id).delete();
+    await _userDoc(
+      fs,
+      uid,
+    ).collection('weekly_challenges').doc(id).delete().timeout(_opTimeout);
   }
 
   @override
@@ -394,11 +447,15 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('custom_recipes').doc(recipe.id).set({
-      ...BackupCodec.recipeToMap(recipe),
-      'user_id': uid,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _userDoc(fs, uid)
+        .collection('custom_recipes')
+        .doc(recipe.id)
+        .set({
+          ...BackupCodec.recipeToMap(recipe),
+          'user_id': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -408,23 +465,28 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('custom_recipes').doc(id).delete();
+    await _userDoc(
+      fs,
+      uid,
+    ).collection('custom_recipes').doc(id).delete().timeout(_opTimeout);
   }
 
   @override
   Future<void> pushCustomFood({
     required String uid,
     required FoodItem food,
+    List<PortionUnit> portionUnits = const [],
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(
-      fs,
-      uid,
-    ).collection('custom_foods').doc(customFoodDocId(food)).set({
-      ...BackupCodec.foodToMap(food),
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _userDoc(fs, uid)
+        .collection('custom_foods')
+        .doc(customFoodDocId(food))
+        .set({
+          ...buildCustomFoodMap(food, portionUnits: portionUnits),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -434,10 +496,11 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null || uid.isEmpty || docId.isEmpty) return;
-    await _userDoc(
-      fs,
-      uid,
-    ).collection('custom_foods').doc(docId.replaceAll('/', '_')).delete();
+    await _userDoc(fs, uid)
+        .collection('custom_foods')
+        .doc(docId.replaceAll('/', '_'))
+        .delete()
+        .timeout(_opTimeout);
   }
 
   @override
@@ -447,11 +510,15 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('repeat_items').doc(item.id).set({
-      ...BackupCodec.repeatItemToMap(item),
-      'user_id': uid,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _userDoc(fs, uid)
+        .collection('repeat_items')
+        .doc(item.id)
+        .set({
+          ...BackupCodec.repeatItemToMap(item),
+          'user_id': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -461,7 +528,10 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null || uid.isEmpty || id.isEmpty) return;
-    await _userDoc(fs, uid).collection('repeat_items').doc(id).delete();
+    await _userDoc(
+      fs,
+      uid,
+    ).collection('repeat_items').doc(id).delete().timeout(_opTimeout);
   }
 
   @override
@@ -472,11 +542,15 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) async {
     final fs = _firestore;
     if (fs == null) return;
-    await _userDoc(fs, uid).collection('micro_goals').doc('$nutrientId').set({
-      'nutrientId': nutrientId,
-      'target': target,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _userDoc(fs, uid)
+        .collection('micro_goals')
+        .doc('$nutrientId')
+        .set({
+          'nutrientId': nutrientId,
+          'target': target,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(_opTimeout);
   }
 
   @override
@@ -489,7 +563,44 @@ class FirestoreUserRepository implements UserCloudRepository {
     await _userDoc(
       fs,
       uid,
-    ).collection('micro_goals').doc('$nutrientId').delete();
+    ).collection('micro_goals').doc('$nutrientId').delete().timeout(_opTimeout);
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchCollectionPaged(
+    CollectionReference<Map<String, dynamic>> col,
+  ) async {
+    final results = <Map<String, dynamic>>[];
+    DocumentSnapshot<Map<String, dynamic>>? lastDoc;
+    while (true) {
+      Query<Map<String, dynamic>> query = col.limit(_pageSize);
+      if (lastDoc != null) {
+        query = query.startAfterDocument(lastDoc);
+      }
+      final snap = await query.get().timeout(_opTimeout);
+      if (snap.docs.isEmpty) break;
+      for (final d in snap.docs) {
+        results.add(d.data());
+      }
+      if (snap.docs.length < _pageSize) break;
+      lastDoc = snap.docs.last;
+    }
+    return results;
+  }
+
+  Future<void> _deleteCollectionPaged(
+    FirebaseFirestore fs,
+    CollectionReference<Map<String, dynamic>> col,
+  ) async {
+    while (true) {
+      final snap = await col.limit(_batchLimit).get().timeout(_opTimeout);
+      if (snap.docs.isEmpty) break;
+      final batch = fs.batch();
+      for (final d in snap.docs) {
+        batch.delete(d.reference);
+      }
+      await batch.commit().timeout(_opTimeout);
+      if (snap.docs.length < _batchLimit) break;
+    }
   }
 
   @override
@@ -502,29 +613,25 @@ class FirestoreUserRepository implements UserCloudRepository {
     if (fs == null) return;
 
     final userRef = _userDoc(fs, uid);
-    final rootSnapFuture = userRef.get();
+    final rootSnapFuture = userRef.get().timeout(_opTimeout);
     final subFutures = userSubcollections
-        .map((sub) => userRef.collection(sub).get())
+        .map((sub) => _fetchCollectionPaged(userRef.collection(sub)))
         .toList(growable: false);
 
     final rootSnap = await rootSnapFuture;
-    final subSnaps = await Future.wait(subFutures);
-
-    List<Map<String, dynamic>> docsToMaps(
-      QuerySnapshot<Map<String, dynamic>> snap,
-    ) => snap.docs.map((d) => d.data()).toList(growable: false);
+    final subLists = await Future.wait(subFutures);
 
     final snapshot = CloudUserSnapshot(
       rootData: rootSnap.exists ? rootSnap.data() : null,
-      dailyLogs: docsToMaps(subSnaps[0]),
-      weightLogs: docsToMaps(subSnaps[1]),
-      bodyMeasurements: docsToMaps(subSnaps[2]),
-      checkIns: docsToMaps(subSnaps[3]),
-      weeklyChallenges: docsToMaps(subSnaps[4]),
-      customRecipes: docsToMaps(subSnaps[5]),
-      customFoods: docsToMaps(subSnaps[6]),
-      repeatItems: docsToMaps(subSnaps[7]),
-      microGoals: docsToMaps(subSnaps[8]),
+      dailyLogs: subLists[0],
+      weightLogs: subLists[1],
+      bodyMeasurements: subLists[2],
+      checkIns: subLists[3],
+      weeklyChallenges: subLists[4],
+      customRecipes: subLists[5],
+      customFoods: subLists[6],
+      repeatItems: subLists[7],
+      microGoals: subLists[8],
     );
 
     if (snapshot.isEmpty) return;
@@ -687,10 +794,11 @@ class FirestoreUserRepository implements UserCloudRepository {
     }
 
     for (final cf in db.foodDao.getCustomFoods(userId: uid)) {
+      final units = db.foodDao.getPortionUnitsForFood(cf.id);
       writes.add((
         ref: userRef.collection('custom_foods').doc(customFoodDocId(cf)),
         data: {
-          ...BackupCodec.foodToMap(cf),
+          ...buildCustomFoodMap(cf, portionUnits: units),
           'updatedAt': FieldValue.serverTimestamp(),
         },
       ));
@@ -726,7 +834,7 @@ class FirestoreUserRepository implements UserCloudRepository {
       for (var j = i; j < end; j++) {
         batch.set(writes[j].ref, writes[j].data, SetOptions(merge: true));
       }
-      await batch.commit();
+      await batch.commit().timeout(_opTimeout);
     }
   }
 
@@ -737,19 +845,9 @@ class FirestoreUserRepository implements UserCloudRepository {
 
     final userRef = _userDoc(fs, uid);
     for (final sub in userSubcollections) {
-      final snap = await userRef.collection(sub).get();
-      for (var i = 0; i < snap.docs.length; i += _batchLimit) {
-        final batch = fs.batch();
-        final end = (i + _batchLimit < snap.docs.length)
-            ? i + _batchLimit
-            : snap.docs.length;
-        for (var j = i; j < end; j++) {
-          batch.delete(snap.docs[j].reference);
-        }
-        await batch.commit();
-      }
+      await _deleteCollectionPaged(fs, userRef.collection(sub));
     }
-    await userRef.delete();
+    await userRef.delete().timeout(_opTimeout);
   }
 
   @override
@@ -823,6 +921,7 @@ class NoopUserCloudRepository implements UserCloudRepository {
   Future<void> pushCustomFood({
     required String uid,
     required FoodItem food,
+    List<PortionUnit> portionUnits = const [],
   }) async {}
 
   @override

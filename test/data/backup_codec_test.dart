@@ -91,7 +91,7 @@ void main() {
       previousCalories: 2400.0,
       recommendedCalories: 2350.0,
       expenditureKcal: 2650.0,
-      weightTrendKg: -0.4,
+      weightTrendKg: 74.6,
       isAccepted: true,
       statusNote: 'Metabolic adaptation on target',
       createdAt: DateTime(2026, 11, 20, 9, 0),

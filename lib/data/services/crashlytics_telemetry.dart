@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 
@@ -16,6 +17,12 @@ class CrashlyticsTelemetry {
 
   static final Sha256 _sha256 = Sha256();
   static const int _hashedIdHexLength = 16;
+  static Future<void> _serialQueue = Future<void>.value();
+
+  static void _enqueue(Future<void> Function() op) {
+    _serialQueue = _serialQueue.then((_) => op(), onError: (_) => op());
+    unawaited(_serialQueue);
+  }
 
   static bool get _isActive => !kDebugMode && Firebase.apps.isNotEmpty;
 
@@ -88,42 +95,53 @@ class CrashlyticsTelemetry {
 
   /// Records a short, non-PII operational breadcrumb in Crashlytics logs.
   static void logBreadcrumb(String message) {
-    if (!_isActive) return;
-    try {
-      FirebaseCrashlytics.instance.log(message);
-    } catch (e, st) {
-      developer.log(
-        'CrashlyticsTelemetry.logBreadcrumb failed',
-        name: 'CrashlyticsTelemetry',
-        error: e,
-        stackTrace: st,
-      );
-    }
+    _enqueue(() async {
+      try {
+        if (!_isActive) return;
+        await FirebaseCrashlytics.instance.log(message);
+      } catch (e, st) {
+        developer.log(
+          'CrashlyticsTelemetry.logBreadcrumb failed',
+          name: 'CrashlyticsTelemetry',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    });
   }
 
-  /// Records a non-fatal error with optional low-cardinality custom keys.
+  /// Records a non-fatal error with optional per-error metadata.
+  ///
+  /// Uses a single serial async queue and passes [keys] via `information:`
+  /// instead of mutating global session `setCustomKey` values so concurrent
+  /// non-fatal errors never cross-contaminate metadata or leak rejections.
   static void recordNonFatal(
     Object error,
     StackTrace stackTrace, {
     required String reason,
     Map<String, Object>? keys,
   }) {
-    if (!_isActive) return;
-    try {
-      final crashlytics = FirebaseCrashlytics.instance;
-      if (keys != null) {
-        for (final entry in keys.entries) {
-          crashlytics.setCustomKey(entry.key, entry.value);
-        }
+    final info = keys == null
+        ? const <String>[]
+        : [for (final e in keys.entries) '${e.key}=${e.value}'];
+    _enqueue(() async {
+      try {
+        if (!_isActive) return;
+        await FirebaseCrashlytics.instance.recordError(
+          error,
+          stackTrace,
+          reason: reason,
+          information: info,
+          fatal: false,
+        );
+      } catch (e, st) {
+        developer.log(
+          'CrashlyticsTelemetry.recordNonFatal failed',
+          name: 'CrashlyticsTelemetry',
+          error: e,
+          stackTrace: st,
+        );
       }
-      crashlytics.recordError(error, stackTrace, reason: reason, fatal: false);
-    } catch (e, st) {
-      developer.log(
-        'CrashlyticsTelemetry.recordNonFatal failed',
-        name: 'CrashlyticsTelemetry',
-        error: e,
-        stackTrace: st,
-      );
-    }
+    });
   }
 }

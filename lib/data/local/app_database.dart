@@ -21,6 +21,7 @@ import 'package:sique/data/local/dao/water_dao.dart';
 import 'package:sique/data/local/dao/weight_dao.dart';
 import 'package:sique/data/local/dao/workout_dao.dart';
 import 'package:sique/data/local/database_migrations.dart';
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/algorithms/challenge_generation_service.dart';
 import 'package:sique/domain/models/all_data_snapshot.dart';
 import 'package:sique/domain/models/challenge_template_spec.dart';
@@ -33,6 +34,7 @@ import 'package:sique/domain/models/workout_session.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 export 'app_database_coaching.dart';
+export 'sync_entity_types.dart';
 export 'app_database_expenditure.dart';
 export 'dao/barcode_dao.dart';
 export 'dao/biometrics_dao.dart';
@@ -520,8 +522,12 @@ class AppDatabase {
     if (dateStr.isEmpty) return;
     final uid = userId ?? _currentUserId;
     final stmt = _db.prepare('''
-      INSERT OR REPLACE INTO pending_dirty_days (user_id, date, updated_at)
-      VALUES (?, ?, ?);
+      INSERT INTO pending_dirty_days (user_id, date, revision, updated_at)
+      VALUES (?, ?, 1, ?)
+      ON CONFLICT (user_id, date)
+      DO UPDATE SET
+        revision = pending_dirty_days.revision + 1,
+        updated_at = excluded.updated_at;
     ''');
     try {
       stmt.execute([uid, dateStr, DateTime.now().toUtc().toIso8601String()]);
@@ -531,17 +537,53 @@ class AppDatabase {
   }
 
   /// Clears a dirty-day flag after a successful cloud upload.
-  void clearDirtyDay(String dateStr, {String? userId}) {
+  void clearDirtyDay(String dateStr, {String? userId, int? maxRevision}) {
     if (dateStr.isEmpty) return;
     final uid = userId ?? _currentUserId;
-    final stmt = _db.prepare(
-      'DELETE FROM pending_dirty_days WHERE user_id = ? AND date = ?;',
-    );
+    final stmt = maxRevision != null
+        ? _db.prepare(
+            'DELETE FROM pending_dirty_days WHERE user_id = ? AND date = ? AND revision <= ?;',
+          )
+        : _db.prepare(
+            'DELETE FROM pending_dirty_days WHERE user_id = ? AND date = ?;',
+          );
     try {
-      stmt.execute([uid, dateStr]);
+      if (maxRevision != null) {
+        stmt.execute([uid, dateStr, maxRevision]);
+      } else {
+        stmt.execute([uid, dateStr]);
+      }
     } finally {
       stmt.close();
     }
+  }
+
+  /// Clears only dirty-day flags whose revision is `<=` the snapshotted revision.
+  void clearDirtyDaysUpToSnapshot(Map<String, int> snapshot, {String? userId}) {
+    if (snapshot.isEmpty) return;
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare(
+      'DELETE FROM pending_dirty_days WHERE user_id = ? AND date = ? AND revision <= ?;',
+    );
+    try {
+      for (final entry in snapshot.entries) {
+        stmt.execute([uid, entry.key, entry.value]);
+      }
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Returns dirty-day revisions keyed by ISO date (`YYYY-MM-DD`).
+  Map<String, int> getDirtyDayRevisions({String? userId}) {
+    final uid = userId ?? _currentUserId;
+    final rows = _db.select(
+      'SELECT date, revision FROM pending_dirty_days WHERE user_id = ?;',
+      [uid],
+    );
+    return {
+      for (final row in rows) row['date'] as String: row['revision'] as int,
+    };
   }
 
   /// Clears all dirty-day flags for [userId] after a full local-to-cloud push.
@@ -565,6 +607,90 @@ class AppDatabase {
       [uid],
     );
     return {for (final row in rows) row['date'] as String};
+  }
+
+  /// Marks an entity as having unpushed local changes with a monotonic revision.
+  void markEntityDirty(String entityType, String entityId, {String? userId}) {
+    SyncEntityType.markDirty(
+      _db,
+      userId: userId ?? _currentUserId,
+      entityType: entityType,
+      entityId: entityId,
+    );
+  }
+
+  /// Clears a dirty-entity flag only if its revision is `<= maxRevision`.
+  void clearDirtyEntityIfRevision(
+    String entityType,
+    String entityId,
+    int maxRevision, {
+    String? userId,
+  }) {
+    if (entityType.isEmpty || entityId.isEmpty) return;
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare(
+      'DELETE FROM pending_dirty_entities WHERE user_id = ? AND entity_type = ? AND entity_id = ? AND revision <= ?;',
+    );
+    try {
+      stmt.execute([uid, entityType, entityId, maxRevision]);
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Clears dirty-entity flags whose revision is `<=` the snapshotted revision.
+  void clearDirtyEntitiesUpToSnapshot(
+    Map<String, int> snapshot, {
+    String? userId,
+  }) {
+    if (snapshot.isEmpty) return;
+    final uid = userId ?? _currentUserId;
+    final stmt = _db.prepare(
+      'DELETE FROM pending_dirty_entities WHERE user_id = ? AND entity_type = ? AND entity_id = ? AND revision <= ?;',
+    );
+    try {
+      for (final entry in snapshot.entries) {
+        final sep = entry.key.indexOf('\x00');
+        if (sep <= 0) continue;
+        final entityType = entry.key.substring(0, sep);
+        final entityId = entry.key.substring(sep + 1);
+        stmt.execute([uid, entityType, entityId, entry.value]);
+      }
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Returns dirty-entity revisions keyed by [SyncEntityType.snapshotKey].
+  Map<String, int> getPendingDirtyEntityRevisions({String? userId}) {
+    final uid = userId ?? _currentUserId;
+    final rows = _db.select(
+      'SELECT entity_type, entity_id, revision FROM pending_dirty_entities WHERE user_id = ?;',
+      [uid],
+    );
+    return {
+      for (final row in rows)
+        SyncEntityType.snapshotKey(
+          row['entity_type'] as String,
+          row['entity_id'] as String,
+        ): row['revision'] as int,
+    };
+  }
+
+  /// Returns pending dirty entity IDs grouped by `entity_type` for fast lookup.
+  Map<String, Set<String>> getPendingDirtyEntityMap({String? userId}) {
+    final uid = userId ?? _currentUserId;
+    final rows = _db.select(
+      'SELECT entity_type, entity_id FROM pending_dirty_entities WHERE user_id = ?;',
+      [uid],
+    );
+    final result = <String, Set<String>>{};
+    for (final row in rows) {
+      result
+          .putIfAbsent(row['entity_type'] as String, () => <String>{})
+          .add(row['entity_id'] as String);
+    }
+    return result;
   }
 
   /// Loads rolling 36-biomarker intake and RDA coverage for [windowDays].

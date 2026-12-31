@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:sique/data/local/dao/challenge_nutrient_evaluator.dart';
 import 'package:sique/data/local/dao/challenge_rule_evaluator.dart';
 import 'package:sique/data/local/dao/deficit_mining_v2.dart';
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
 import 'package:sqlite3/common.dart';
 
@@ -49,7 +50,11 @@ class ChallengesDao {
       _userIdProvider != null ? _userIdProvider!() : userId;
 
   /// Saves or updates a weekly challenge record.
-  void upsertChallenge(WeeklyChallengeModel challenge, {String? userId}) {
+  void upsertChallenge(
+    WeeklyChallengeModel challenge, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? effectiveUserId;
     final stmt = _db.prepare('''
       INSERT INTO weekly_challenges (
@@ -101,6 +106,20 @@ class ChallengesDao {
       ]);
     } finally {
       stmt.close();
+    }
+    if (markDirty) {
+      SyncEntityType.clearPendingDelete(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.weeklyChallenge,
+        entityId: challenge.id,
+      );
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.weeklyChallenge,
+        entityId: challenge.id,
+      );
     }
   }
 
@@ -217,26 +236,28 @@ class ChallengesDao {
     }
     try {
       if (idsToDiscard.isNotEmpty) {
-        final delProgressStmt = _db.prepare('''
-          DELETE FROM challenge_daily_progress
-          WHERE challenge_id = ?
-            AND EXISTS (
-              SELECT 1 FROM weekly_challenges wc
-              WHERE wc.id = challenge_daily_progress.challenge_id
-                AND wc.user_id = ?
-            );
-        ''');
-        final delChallengeStmt = _db.prepare(
-          'DELETE FROM weekly_challenges WHERE id = ? AND user_id = ?;',
-        );
+        CommonPreparedStatement? delProgressStmt;
+        CommonPreparedStatement? delChallengeStmt;
         try {
+          delProgressStmt = _db.prepare('''
+            DELETE FROM challenge_daily_progress
+            WHERE challenge_id = ?
+              AND EXISTS (
+                SELECT 1 FROM weekly_challenges wc
+                WHERE wc.id = challenge_daily_progress.challenge_id
+                  AND wc.user_id = ?
+              );
+          ''');
+          delChallengeStmt = _db.prepare(
+            'DELETE FROM weekly_challenges WHERE id = ? AND user_id = ?;',
+          );
           for (final id in idsToDiscard) {
             delProgressStmt.execute([id, uid]);
             delChallengeStmt.execute([id, uid]);
           }
         } finally {
-          delProgressStmt.close();
-          delChallengeStmt.close();
+          delProgressStmt?.close();
+          delChallengeStmt?.close();
         }
       }
 
@@ -349,6 +370,12 @@ class ChallengesDao {
     } finally {
       stmt.close();
     }
+    SyncEntityType.markDirty(
+      _db,
+      userId: uid,
+      entityType: SyncEntityType.weeklyChallenge,
+      entityId: challengeId,
+    );
   }
 
   /// Updates only the status and completion time of a challenge.
@@ -380,6 +407,12 @@ class ChallengesDao {
     } finally {
       stmt.close();
     }
+    SyncEntityType.markDirty(
+      _db,
+      userId: uid,
+      entityType: SyncEntityType.weeklyChallenge,
+      entityId: challengeId,
+    );
   }
 
   /// Records daily progress entry for a challenge.

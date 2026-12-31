@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/lifestyle_models.dart';
 import 'package:sqlite3/common.dart';
 
@@ -75,6 +76,15 @@ class FastingDao {
       }
       rethrow;
     }
+    final localStart = session.startTime.toLocal();
+    final dateStr =
+        '${localStart.year.toString().padLeft(4, '0')}-${localStart.month.toString().padLeft(2, '0')}-${localStart.day.toString().padLeft(2, '0')}';
+    SyncEntityType.markDirty(
+      _db,
+      userId: uid,
+      entityType: SyncEntityType.dayFasting,
+      entityId: dateStr,
+    );
   }
 
   /// Retrieves the currently active fasting session, or null if no active fast.
@@ -96,7 +106,11 @@ class FastingDao {
   }
 
   /// Inserts or updates a historical/restored fasting session idempotently.
-  void upsertFastingSession(FastingSession session, {String? userId}) {
+  void upsertFastingSession(
+    FastingSession session, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? effectiveUserId;
 
     final stmt = _db.prepare('''
@@ -127,6 +141,17 @@ class FastingDao {
     } finally {
       stmt.close();
     }
+    if (markDirty) {
+      final d = session.startTime.toLocal();
+      final dateStr =
+          '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.dayFasting,
+        entityId: dateStr,
+      );
+    }
   }
 
   /// Ends an active fasting session.
@@ -138,6 +163,18 @@ class FastingDao {
   }) {
     final uid = userId ?? effectiveUserId;
     final actualEnd = endTime ?? DateTime.now();
+    String? startStr;
+    final lookup = _db.prepare(
+      'SELECT start_time FROM fasting_sessions WHERE id = ? AND user_id = ? LIMIT 1;',
+    );
+    try {
+      final rows = lookup.select([id, uid]);
+      if (rows.isNotEmpty) {
+        startStr = rows.first['start_time'] as String?;
+      }
+    } finally {
+      lookup.close();
+    }
     final stmt = _db.prepare('''
       UPDATE fasting_sessions
       SET state = ?, actual_end_time = ?
@@ -153,6 +190,18 @@ class FastingDao {
       ]);
     } finally {
       stmt.close();
+    }
+    final parsedStart = startStr != null ? DateTime.tryParse(startStr) : null;
+    if (parsedStart != null) {
+      final d = parsedStart.toLocal();
+      final dateStr =
+          '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.dayFasting,
+        entityId: dateStr,
+      );
     }
   }
 

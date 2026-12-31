@@ -197,6 +197,7 @@ class ExpenditureDao {
     bool isComplete, {
     String? userId,
     DateTime? now,
+    bool markDirty = true,
   }) {
     final uid = userId ?? effectiveUserId;
     final nowIso = (now ?? clock.now()).toUtc().toIso8601String();
@@ -211,6 +212,28 @@ class ExpenditureDao {
       stmt.execute([uid, date, isComplete ? 1 : 0, nowIso]);
     } finally {
       stmt.close();
+    }
+    if (markDirty && date.isNotEmpty) {
+      final hasTable = _db
+          .select(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_dirty_days' LIMIT 1;",
+          )
+          .isNotEmpty;
+      if (hasTable) {
+        final dirtyStmt = _db.prepare('''
+          INSERT INTO pending_dirty_days (user_id, date, revision, updated_at)
+          VALUES (?, ?, 1, ?)
+          ON CONFLICT (user_id, date)
+          DO UPDATE SET
+            revision = pending_dirty_days.revision + 1,
+            updated_at = excluded.updated_at;
+        ''');
+        try {
+          dirtyStmt.execute([uid, date, nowIso]);
+        } finally {
+          dirtyStmt.close();
+        }
+      }
     }
   }
 

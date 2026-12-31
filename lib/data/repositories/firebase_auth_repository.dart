@@ -43,14 +43,29 @@ class FirebaseAuthRepository implements AuthRepository {
     defaultValue: '',
   );
 
+  Future<void>? _initFuture;
   bool _isGoogleSignInInitialized = false;
 
   Future<void> _ensureInitialized() async {
     if (_isGoogleSignInInitialized) return;
-    await _googleSignIn.initialize(
-      serverClientId: _serverClientId.isNotEmpty ? _serverClientId : null,
-    );
-    _isGoogleSignInInitialized = true;
+    final inFlight = _initFuture;
+    if (inFlight != null) return inFlight;
+    final current = _googleSignIn
+        .initialize(
+          serverClientId: _serverClientId.isNotEmpty ? _serverClientId : null,
+        )
+        .then((_) {
+          _isGoogleSignInInitialized = true;
+        });
+    _initFuture = current;
+    try {
+      await current;
+    } catch (_) {
+      if (identical(_initFuture, current)) {
+        _initFuture = null;
+      }
+      rethrow;
+    }
   }
 
   final AppDatabase _db;
@@ -171,7 +186,26 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<UserAccount?> getCurrentUser() async {
     final auth = _firebaseAuth;
     if (auth != null) {
-      final liveUser = auth.currentUser;
+      fb_auth.User? liveUser = auth.currentUser;
+      if (liveUser == null) {
+        // Wait briefly for Firebase Auth to emit its initial restored session
+        // on cold start / offline launch before treating null as signed out.
+        try {
+          liveUser = await auth.authStateChanges().first.timeout(
+            const Duration(seconds: 2),
+          );
+        } on TimeoutException {
+          liveUser = auth.currentUser;
+        } catch (e, st) {
+          developer.log(
+            'Error awaiting initial authStateChanges emission',
+            name: 'FirebaseAuthRepository',
+            error: e,
+            stackTrace: st,
+          );
+          liveUser = auth.currentUser;
+        }
+      }
       if (liveUser == null) return null;
       final mapped = _mapFirebaseUser(liveUser);
       _currentCachedUser = mapped;

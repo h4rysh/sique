@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sqlite3/common.dart';
 
 /// Data Access Object managing key-value application settings in `app_settings` scoped by user_id.
@@ -56,7 +57,13 @@ class SettingsDao {
   }
 
   /// Sets or updates a key-value setting scoped to user_id.
-  void setSetting(String key, String value, {String? userId}) {
+  void setSetting(
+    String key,
+    String value, {
+    String? userId,
+    bool markDirty = true,
+  }) {
+    final uid = userId ?? effectiveUserId;
     final scopedKey = _scopedKey(key, userId);
     final stmt = _db.prepare('''
       INSERT INTO app_settings (key, value)
@@ -67,6 +74,35 @@ class SettingsDao {
       stmt.execute([scopedKey, value]);
     } finally {
       stmt.close();
+    }
+    if (markDirty) {
+      final bareKey = key.startsWith('$uid:')
+          ? key.substring(uid.length + 1)
+          : key;
+      if (bareKey == 'onboarding_completed') {
+        SyncEntityType.markDirty(
+          _db,
+          userId: uid,
+          entityType: SyncEntityType.rootOnboarding,
+          entityId: SyncEntityType.rootSingletonId,
+        );
+      } else if (bareKey == 'active_coaching_program') {
+        SyncEntityType.markDirty(
+          _db,
+          userId: uid,
+          entityType: SyncEntityType.rootProgram,
+          entityId: SyncEntityType.rootSingletonId,
+        );
+      } else if (!bareKey.startsWith('hc_') &&
+          bareKey != 'bundled_catalog_version' &&
+          bareKey != 'last_rebalance_week_signature') {
+        SyncEntityType.markDirty(
+          _db,
+          userId: uid,
+          entityType: SyncEntityType.rootSettings,
+          entityId: SyncEntityType.rootSingletonId,
+        );
+      }
     }
   }
 

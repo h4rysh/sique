@@ -468,8 +468,22 @@ class DatabaseSchema {
     CREATE TABLE IF NOT EXISTS pending_dirty_days (
       user_id TEXT NOT NULL,
       date TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT NOT NULL,
       PRIMARY KEY (user_id, date)
+    );
+  ''';
+
+  // --- Migration v12: Dirty-Entity Outbox with Monotonic Revisions ---
+
+  static const String createPendingDirtyEntitiesTable = '''
+    CREATE TABLE IF NOT EXISTS pending_dirty_entities (
+      user_id TEXT NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, entity_type, entity_id)
     );
   ''';
 
@@ -516,5 +530,6 @@ class DatabaseSchema {
     createDailyBiometricsTable,
     createPendingSyncDeletesTable,
     createPendingDirtyDaysTable,
+    createPendingDirtyEntitiesTable,
   ];
 }

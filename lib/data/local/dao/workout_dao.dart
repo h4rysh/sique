@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/workout_session.dart';
 import 'package:sqlite3/common.dart';
 
@@ -36,6 +37,7 @@ class WorkoutDao {
     List<WorkoutSession> sessions, {
     String? userId,
     bool manageTransaction = true,
+    bool markDirty = true,
   }) {
     if (sessions.isEmpty) return;
     final uid = userId ?? effectiveUserId;
@@ -103,6 +105,17 @@ class WorkoutDao {
             session.notes,
             session.createdAt.toIso8601String(),
           ]);
+          if (markDirty) {
+            final d = session.startTime.toLocal();
+            final dateStr =
+                '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+            SyncEntityType.markDirty(
+              _db,
+              userId: uid,
+              entityType: SyncEntityType.dayWorkouts,
+              entityId: dateStr,
+            );
+          }
         }
         if (manageTransaction) {
           _db.execute('COMMIT;');
@@ -205,14 +218,39 @@ class WorkoutDao {
   /// Deletes a workout session by its identifier.
   void deleteWorkoutSession(dynamic id, {String? userId}) {
     final uid = userId ?? effectiveUserId;
+    final idStr = id.toString();
+    String? startStr;
+    final lookup = _db.prepare(
+      'SELECT start_time FROM workout_sessions WHERE id = ? AND user_id = ? LIMIT 1;',
+    );
+    try {
+      final rows = lookup.select([idStr, uid]);
+      if (rows.isNotEmpty) {
+        startStr = rows.first['start_time'] as String?;
+      }
+    } finally {
+      lookup.close();
+    }
 
     final stmt = _db.prepare(
       'DELETE FROM workout_sessions WHERE id = ? AND user_id = ?;',
     );
     try {
-      stmt.execute([id.toString(), uid]);
+      stmt.execute([idStr, uid]);
     } finally {
       stmt.close();
+    }
+    final parsedStart = startStr != null ? DateTime.tryParse(startStr) : null;
+    if (parsedStart != null) {
+      final d = parsedStart.toLocal();
+      final dateStr =
+          '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.dayWorkouts,
+        entityId: dateStr,
+      );
     }
   }
 

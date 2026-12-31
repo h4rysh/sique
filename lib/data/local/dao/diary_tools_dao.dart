@@ -1,3 +1,4 @@
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sqlite3/common.dart';
 
 class RepeatItemRecord {
@@ -109,7 +110,11 @@ class DiaryToolsDao {
 
   // --- Repeat Items ---
 
-  void upsertRepeatItem(RepeatItemRecord item, {String? userId}) {
+  void upsertRepeatItem(
+    RepeatItemRecord item, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? effectiveUserId;
     final stmt = _db.prepare('''
       INSERT INTO repeat_items (
@@ -159,6 +164,20 @@ class DiaryToolsDao {
     } finally {
       stmt.close();
     }
+    if (markDirty) {
+      SyncEntityType.clearPendingDelete(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.repeatItem,
+        entityId: item.id,
+      );
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.repeatItem,
+        entityId: item.id,
+      );
+    }
   }
 
   List<RepeatItemRecord> getPendingRepeatItemsForDate(
@@ -195,6 +214,12 @@ class DiaryToolsDao {
     } finally {
       stmt.close();
     }
+    SyncEntityType.markDirty(
+      _db,
+      userId: uid,
+      entityType: SyncEntityType.repeatItem,
+      entityId: id,
+    );
   }
 
   void deleteRepeatItem(String id, {String? userId}) {
@@ -257,7 +282,12 @@ class DiaryToolsDao {
     }
   }
 
-  void saveDayNote(String dateStr, String note, {String? userId}) {
+  void saveDayNote(
+    String dateStr,
+    String note, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? effectiveUserId;
     final trimmed = note.trim();
     if (trimmed.isEmpty) {
@@ -268,6 +298,14 @@ class DiaryToolsDao {
         del.execute([uid, dateStr]);
       } finally {
         del.close();
+      }
+      if (markDirty) {
+        SyncEntityType.markDirty(
+          _db,
+          userId: uid,
+          entityType: SyncEntityType.dayNote,
+          entityId: dateStr,
+        );
       }
       return;
     }
@@ -282,6 +320,14 @@ class DiaryToolsDao {
       stmt.execute([uid, dateStr, trimmed, DateTime.now().toIso8601String()]);
     } finally {
       stmt.close();
+    }
+    if (markDirty) {
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.dayNote,
+        entityId: dateStr,
+      );
     }
   }
 
@@ -304,7 +350,12 @@ class DiaryToolsDao {
     }
   }
 
-  void setCustomMicroGoal(int nutrientId, double target, {String? userId}) {
+  void setCustomMicroGoal(
+    int nutrientId,
+    double target, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? effectiveUserId;
     final stmt = _db.prepare('''
       INSERT INTO micro_goals (user_id, nutrient_id, custom_target, updated_at)
@@ -317,6 +368,20 @@ class DiaryToolsDao {
       stmt.execute([uid, nutrientId, target, DateTime.now().toIso8601String()]);
     } finally {
       stmt.close();
+    }
+    if (markDirty) {
+      SyncEntityType.clearPendingDelete(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.microGoal,
+        entityId: nutrientId.toString(),
+      );
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.microGoal,
+        entityId: nutrientId.toString(),
+      );
     }
   }
 

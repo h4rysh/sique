@@ -448,7 +448,10 @@ void main() {
       DatabaseMigrations.initializeAndMigrate(rawDb, isInMemory: true);
 
       final versionResult = rawDb.select('PRAGMA user_version;');
-      expect(versionResult.first.values.first, equals(11));
+      expect(
+        versionResult.first.values.first,
+        equals(DatabaseMigrations.currentVersion),
+      );
 
       rawDb.close();
     });
@@ -458,7 +461,7 @@ void main() {
     test(
       'Fresh v8 schema creates daily_biometrics without active_kcal and adds v8 columns',
       () {
-        expect(DatabaseMigrations.currentVersion, equals(11));
+        expect(DatabaseMigrations.currentVersion, equals(12));
 
         final appDb = AppDatabase.inMemory();
         final rawDb = appDb.rawDb;
@@ -606,7 +609,7 @@ void main() {
         DatabaseMigrations.initializeAndMigrate(rawDb, isInMemory: true);
         expect(
           rawDb.select('PRAGMA user_version;').first.values.first,
-          equals(11),
+          equals(DatabaseMigrations.currentVersion),
         );
 
         final foodRow = rawDb
@@ -929,7 +932,7 @@ void main() {
             final db = upgradedAppDb.rawDb;
             expect(
               db.select('PRAGMA user_version;').first.values.first,
-              equals(11),
+              equals(DatabaseMigrations.currentVersion),
             );
 
             // 1. Category fixup & tags synced onto 98 and 5839

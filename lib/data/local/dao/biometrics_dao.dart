@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'dart:developer' as developer;
 
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sqlite3/common.dart';
 
 /// Persisted daily biometric record (currently daily step count and pedometer source).
@@ -90,6 +91,7 @@ class BiometricsDao {
     int? steps, {
     String? stepSource = 'health_connect',
     String? userId,
+    bool markDirty = true,
   }) {
     final uid = userId ?? effectiveUserId;
     final nowIso = DateTime.now().toUtc().toIso8601String();
@@ -106,6 +108,14 @@ class BiometricsDao {
     } finally {
       stmt.close();
     }
+    if (markDirty) {
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.daySteps,
+        entityId: date,
+      );
+    }
   }
 
   /// Atomically upserts multiple daily step entries scoped to `user_id`.
@@ -113,6 +123,7 @@ class BiometricsDao {
     List<({String date, int? steps, String? stepSource})> entries, {
     String? userId,
     bool manageTransaction = true,
+    bool markDirty = true,
   }) {
     if (entries.isEmpty) return;
     final uid = userId ?? effectiveUserId;
@@ -139,6 +150,14 @@ class BiometricsDao {
             entry.stepSource,
             nowIso,
           ]);
+          if (markDirty) {
+            SyncEntityType.markDirty(
+              _db,
+              userId: uid,
+              entityType: SyncEntityType.daySteps,
+              entityId: entry.date,
+            );
+          }
         }
       } finally {
         stmt.close();

@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/recipe_models.dart';
 import 'package:sqlite3/common.dart';
 
@@ -79,6 +80,7 @@ class RecipesDao {
     CustomRecipe recipe, {
     String? userId,
     bool manageTransaction = true,
+    bool markDirty = true,
   }) {
     final uid = _resolveUserId(userId);
     if (manageTransaction) {
@@ -157,6 +159,21 @@ class RecipesDao {
         } finally {
           ingStmt.close();
         }
+      }
+
+      if (markDirty) {
+        SyncEntityType.clearPendingDelete(
+          _db,
+          userId: uid,
+          entityType: SyncEntityType.customRecipe,
+          entityId: recipe.id,
+        );
+        SyncEntityType.markDirty(
+          _db,
+          userId: uid,
+          entityType: SyncEntityType.customRecipe,
+          entityId: recipe.id,
+        );
       }
 
       if (manageTransaction) {

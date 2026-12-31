@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/scale_weight_entry.dart';
 import 'package:sqlite3/common.dart';
 
@@ -23,6 +24,7 @@ class WeightDao {
     String? note, {
     String source = 'manual',
     String? userId,
+    bool markDirty = true,
   }) {
     if (!scaleWeight.isFinite || scaleWeight <= 0) {
       throw ArgumentError.value(
@@ -57,6 +59,21 @@ class WeightDao {
 
     // Synchronize user_profile.current_weight to the latest logged scale weight
     _syncUserProfileWeight(userId: uid);
+
+    if (markDirty) {
+      SyncEntityType.clearPendingDelete(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.weightLog,
+        entityId: date,
+      );
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.weightLog,
+        entityId: date,
+      );
+    }
   }
 
   /// Synchronizes user_profile.current_weight with the most recent scale weight entry.

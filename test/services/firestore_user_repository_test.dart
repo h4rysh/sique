@@ -126,6 +126,7 @@ class _RecordingCloudRepository implements UserCloudRepository {
   Future<void> pushCustomFood({
     required String uid,
     required FoodItem food,
+    List<PortionUnit> portionUnits = const [],
   }) async {}
 
   @override
@@ -371,7 +372,7 @@ void main() {
         final customFoods = db.foodDao.getCustomFoods();
         expect(customFoods.length, equals(1));
         expect(customFoods.first.id, lessThan(0));
-        expect(customFoods.first.uuid.startsWith('custom_'), isTrue);
+        expect(customFoods.first.uuid, equals('42'));
 
         final foodLogs = db.getFoodLogsForDate('2026-12-12');
         expect(foodLogs.length, equals(1));
