@@ -373,28 +373,21 @@ class _SiqueWeightRulerState extends State<SiqueWeightRuler> {
                   NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification.depth != 0) return false;
-                      if (notification is ScrollUpdateNotification) {
+                      if (notification is ScrollStartNotification &&
+                          notification.dragDetails != null) {
+                        _activeSnapToken = null;
+                      } else if (notification is ScrollUpdateNotification) {
                         _handleScrollUpdate(notification.metrics.pixels);
                       } else if (notification is ScrollEndNotification) {
                         _handleScrollEnd(notification.metrics.pixels);
                       }
                       return false;
                     },
-                    child: Semantics(
-                      label: widget.unitLabel == 'cm'
-                          ? 'Height selector ruler'
-                          : 'Weight selector ruler',
-                      value: _formatSemanticValue(_lastReportedTenth),
-                      slider: true,
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        scrollDirection: Axis.horizontal,
-                        physics: const ClampingScrollPhysics(),
-                        child: SizedBox(
-                          width: trackWidth,
-                          height: _rulerHeight,
-                        ),
-                      ),
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      scrollDirection: Axis.horizontal,
+                      physics: const ClampingScrollPhysics(),
+                      child: SizedBox(width: trackWidth, height: _rulerHeight),
                     ),
                   ),
 

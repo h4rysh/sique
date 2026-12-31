@@ -414,7 +414,7 @@ class _SiqueLogCelebrationOverlayState
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 164,
+      bottom: MediaQuery.viewPaddingOf(context).bottom + 112,
       child: IgnorePointer(
         child: Center(
           child: RepaintBoundary(

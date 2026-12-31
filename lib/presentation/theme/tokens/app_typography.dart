@@ -108,7 +108,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w400,
-    letterSpacing: -0.1,
+    letterSpacing: 0.0,
     height: 1.5,
   );
 
@@ -132,13 +132,13 @@ class AppTypography {
     height: 1.4,
   );
 
-  /// Label Large: 14px, Bold 700, -0.1 optical tracking for Inter.
+  /// Label Large: 14px, Bold 700, 0.0 optical tracking for Inter.
   /// Primary button text, pill button text, and action labels.
   static const TextStyle labelLarge = TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.1,
+    letterSpacing: 0.0,
     height: 1.25,
   );
 

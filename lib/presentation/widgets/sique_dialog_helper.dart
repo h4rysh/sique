@@ -31,7 +31,7 @@ Future<T?> showSiqueDialog<T>({
       final curved = animation.drive(
         CurveTween(
           curve: animation.status == AnimationStatus.reverse
-              ? Curves.easeInCubic
+              ? Curves.easeInCubic.flipped
               : AppMotion.stitchEaseOut,
         ),
       );

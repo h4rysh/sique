@@ -69,7 +69,7 @@ class _QuickActionsSheetState extends State<QuickActionsSheet>
       _tileCount,
       (index) => CurvedAnimation(
         parent: _bloomController,
-        curve: _intervalFor(index, AppMotion.expressiveOvershoot),
+        curve: _intervalFor(index, AppMotion.easeOut),
       ),
     );
   }
@@ -321,9 +321,6 @@ class _QuickActionsSheetState extends State<QuickActionsSheet>
                                   _resolveSelectedDateAndTime(context);
                               final nav = Navigator.of(context);
                               nav.pop();
-                              await Future<void>.delayed(
-                                const Duration(milliseconds: 120),
-                              );
                               if (!nav.mounted) return;
                               BarcodeScannerSheet.show(
                                 nav.context,
@@ -355,9 +352,6 @@ class _QuickActionsSheetState extends State<QuickActionsSheet>
                                   _resolveSelectedDateAndTime(context);
                               final nav = Navigator.of(context);
                               nav.pop();
-                              await Future<void>.delayed(
-                                const Duration(milliseconds: 120),
-                              );
                               if (!nav.mounted) return;
                               QuickAddMacrosSheet.show(
                                 nav.context,

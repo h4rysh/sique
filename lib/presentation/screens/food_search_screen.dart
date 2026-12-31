@@ -514,7 +514,7 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                             duration: MediaQuery.disableAnimationsOf(context)
                                 ? Duration.zero
                                 : AppMotion.fast,
-                            curve: AppMotion.stitchSpring,
+                            curve: AppMotion.easeOut,
                             child: AnimatedContainer(
                               duration: MediaQuery.disableAnimationsOf(context)
                                   ? Duration.zero

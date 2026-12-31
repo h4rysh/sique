@@ -54,6 +54,10 @@ class SiqueCompactRingWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_compact_value, snap.formatCompactNumber())
                 views.setTextViewText(R.id.widget_compact_label, snap.formatCompactSublabel())
                 views.setOnClickPendingIntent(R.id.widget_compact_root, openDashboard)
+                views.setContentDescription(
+                    R.id.widget_compact_root,
+                    "Sique calorie ring, ${snap.formatCaloriesHeadline()}"
+                )
                 views.setOnClickPendingIntent(R.id.widget_compact_btn_add, searchFood)
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }

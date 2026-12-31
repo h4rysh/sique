@@ -51,37 +51,51 @@ class SiqueFrostedChrome extends StatelessWidget {
 
     final hasUniformBorder = !showTopBorder && !showBottomBorder;
 
+    final highContrast = MediaQuery.highContrastOf(context);
+    final effectiveBorderColor = highContrast
+        ? sc.textPrimary.withValues(alpha: 0.35)
+        : resolvedBorder;
+    final effectiveBorderWidth = highContrast ? 1.5 : 1.0;
+
     final effectiveBorder =
         borderRadius != null && (showTopBorder || showBottomBorder)
-        ? Border.all(color: resolvedBorder, width: 1.0)
+        ? Border.all(color: effectiveBorderColor, width: effectiveBorderWidth)
         : Border(
             top: showTopBorder
-                ? BorderSide(color: resolvedBorder, width: 1.0)
+                ? BorderSide(
+                    color: effectiveBorderColor,
+                    width: effectiveBorderWidth,
+                  )
                 : BorderSide.none,
             bottom: showBottomBorder
-                ? BorderSide(color: resolvedBorder, width: 1.0)
+                ? BorderSide(
+                    color: effectiveBorderColor,
+                    width: effectiveBorderWidth,
+                  )
                 : BorderSide.none,
           );
+
+    final inner = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: highContrast ? sc.cardElevated : effectiveBg,
+        borderRadius: borderRadius != null
+            ? effectiveRadius
+            : (hasUniformBorder ? effectiveRadius : null),
+        border: effectiveBorder,
+      ),
+      child: applyBottomSafeArea ? SafeArea(top: false, child: child) : child,
+    );
 
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: effectiveRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: effectiveBg,
-              borderRadius: borderRadius != null
-                  ? effectiveRadius
-                  : (hasUniformBorder ? effectiveRadius : null),
-              border: effectiveBorder,
-            ),
-            child: applyBottomSafeArea
-                ? SafeArea(top: false, child: child)
-                : child,
-          ),
-        ),
+        child: highContrast
+            ? inner
+            : BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY),
+                child: inner,
+              ),
       ),
     );
   }

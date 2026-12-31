@@ -108,6 +108,13 @@ class SiqueMacroWidgetProvider : AppWidgetProvider() {
                 )
 
                 views.setOnClickPendingIntent(R.id.widget_root, openDashboard)
+                views.setContentDescription(
+                    R.id.widget_root,
+                    "Sique daily summary, ${snap.formatCaloriesHeadline()}, " +
+                        "Protein ${formatMacroRemaining(snap.proteinRemaining, snap.isCleared, snap.isStaleDay)}, " +
+                        "Carbs ${formatMacroRemaining(snap.carbsRemaining, snap.isCleared, snap.isStaleDay)}, " +
+                        "Fat ${formatMacroRemaining(snap.fatRemaining, snap.isCleared, snap.isStaleDay)}"
+                )
                 views.setOnClickPendingIntent(R.id.widget_btn_log_food, searchFood)
                 views.setOnClickPendingIntent(R.id.widget_btn_weigh_in, logWeight)
                 appWidgetManager.updateAppWidget(appWidgetId, views)

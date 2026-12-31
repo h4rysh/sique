@@ -140,7 +140,7 @@ class _ChallengeRingTile extends StatelessWidget {
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
                     : AppMotion.fast,
-                curve: AppMotion.stitchSpring,
+                curve: AppMotion.easeOut,
                 child: AnimatedOpacity(
                   opacity: isSelected ? 1.0 : 0.0,
                   duration: MediaQuery.disableAnimationsOf(context)

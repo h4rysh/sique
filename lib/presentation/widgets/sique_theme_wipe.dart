@@ -93,6 +93,7 @@ class SiqueThemeWipeHostState extends State<SiqueThemeWipeHost>
   Future<void> triggerReveal({
     required Offset? origin,
     required VoidCallback onCommit,
+    VoidCallback? onAnimationStart,
     VoidCallback? onComplete,
     Color? edgeTintColor,
     Duration duration = const Duration(milliseconds: 460),
@@ -106,6 +107,7 @@ class SiqueThemeWipeHostState extends State<SiqueThemeWipeHost>
         watch != null && watch.elapsed < AppMotion.replayCooldown;
     if (_isReducedMotion || _isTestBinding || _snapshot != null || inCooldown) {
       onCommit();
+      onAnimationStart?.call();
       onComplete?.call();
       return;
     }
@@ -113,6 +115,7 @@ class SiqueThemeWipeHostState extends State<SiqueThemeWipeHost>
     final renderObject = _boundaryKey.currentContext?.findRenderObject();
     if (renderObject is! RenderRepaintBoundary || !renderObject.hasSize) {
       onCommit();
+      onAnimationStart?.call();
       onComplete?.call();
       return;
     }
@@ -165,6 +168,7 @@ class SiqueThemeWipeHostState extends State<SiqueThemeWipeHost>
     }
 
     try {
+      onAnimationStart?.call();
       await _controller.forward(from: 0.0);
     } catch (_) {
       _disposeSnapshot();

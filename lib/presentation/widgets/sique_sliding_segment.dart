@@ -81,29 +81,42 @@ class _SiqueSlidingSegmentState<T> extends State<SiqueSlidingSegment<T>>
     super.dispose();
   }
 
-  void _animateTo(double target) {
+  void _animateTo(
+    double target, {
+    double? velocity,
+    bool useMomentumSpring = false,
+  }) {
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.value = target.clamp(0.0, _maxIndex);
       return;
     }
     final sim = SpringSimulation(
-      AppMotion.fluidSpring,
+      useMomentumSpring ? AppMotion.fluidSpring : AppMotion.precisionSpring,
       _controller.value,
       target.clamp(0.0, _maxIndex),
-      0.0,
+      velocity ?? _controller.velocity,
       tolerance: AppMotion.springTolerance,
     );
     _controller.animateWith(sim);
   }
 
-  void _selectIndex(int index, {bool playSound = true}) {
+  void _selectIndex(
+    int index, {
+    bool playSound = true,
+    double? velocity,
+    bool useMomentumSpring = false,
+  }) {
     final safeIdx = index.clamp(0, widget.options.length - 1);
     final nextValue = widget.options[safeIdx].value;
     if (nextValue != widget.selected) {
       AppHaptics.selectionClick();
       widget.onChanged(nextValue);
     }
-    _animateTo(safeIdx.toDouble());
+    _animateTo(
+      safeIdx.toDouble(),
+      velocity: velocity,
+      useMomentumSpring: useMomentumSpring,
+    );
   }
 
   void _handleDragUpdate(DragUpdateDetails details, double trackWidth) {
@@ -123,17 +136,25 @@ class _SiqueSlidingSegmentState<T> extends State<SiqueSlidingSegment<T>>
     }
   }
 
-  void _handleDragEnd(DragEndDetails details) {
+  void _handleDragEnd(DragEndDetails details, double trackWidth) {
     final hadDragPreview = _dragPreviewIndex != null;
-    final targetIdx = (_dragPreviewIndex ?? _controller.value.round()).clamp(
-      0,
-      widget.options.length - 1,
-    );
+    final segmentWidth = trackWidth / widget.options.length;
+    final vIdx = segmentWidth > 0
+        ? (details.primaryVelocity ?? 0.0) / segmentWidth
+        : 0.0;
+    final projected =
+        _controller.value + (vIdx / 1000.0) * 0.985 / (1.0 - 0.985);
+    final targetIdx = projected.round().clamp(0, widget.options.length - 1);
     setState(() {
       _isDragging = false;
       _dragPreviewIndex = null;
     });
-    _selectIndex(targetIdx, playSound: !hadDragPreview);
+    _selectIndex(
+      targetIdx,
+      playSound: !hadDragPreview,
+      velocity: vIdx.clamp(-18.0, 18.0),
+      useMomentumSpring: vIdx.abs() > 0.5,
+    );
   }
 
   @override
@@ -170,7 +191,7 @@ class _SiqueSlidingSegmentState<T> extends State<SiqueSlidingSegment<T>>
                   });
                 },
                 onHorizontalDragUpdate: (d) => _handleDragUpdate(d, trackWidth),
-                onHorizontalDragEnd: _handleDragEnd,
+                onHorizontalDragEnd: (d) => _handleDragEnd(d, trackWidth),
                 onHorizontalDragCancel: () {
                   setState(() {
                     _isDragging = false;

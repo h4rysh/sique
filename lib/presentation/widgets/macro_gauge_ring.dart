@@ -205,7 +205,7 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
                       end: calorieRatio,
                     ),
                     duration: sweepDuration,
-                    curve: AppMotion.fluidPill,
+                    curve: AppMotion.easeOut,
                     builder: (context, animatedRatio, child) {
                       return ExcludeSemantics(
                         child: RepaintBoundary(

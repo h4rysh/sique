@@ -30,7 +30,7 @@ class SiqueMorphIcon extends StatelessWidget {
 
     return AnimatedSwitcher(
       duration: duration,
-      switchInCurve: AppMotion.expressiveOvershoot,
+      switchInCurve: AppMotion.easeOut,
       switchOutCurve: AppMotion.easeOut,
       transitionBuilder: (child, animation) {
         final turns = Tween<double>(
