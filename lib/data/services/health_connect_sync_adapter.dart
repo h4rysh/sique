@@ -11,7 +11,7 @@ import 'package:sique/domain/services/health_sync_adapter.dart';
 /// Production Health Connect sync adapter for Android.
 ///
 /// Implements [HealthSyncAdapter] using `package:health` (Health Connect SDK).
-/// Handles Hevy workout attribution, smart scale weight logs, and robust
+/// Handles smart scale weight logs, daily steps, nutrition summaries, and
 /// platform guardrails for headless CI/CD environments.
 class HealthConnectSyncAdapter implements HealthSyncAdapter {
   HealthConnectSyncAdapter({

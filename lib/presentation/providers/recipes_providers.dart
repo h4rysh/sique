@@ -49,7 +49,7 @@ class CustomRecipesNotifier extends Notifier<List<CustomRecipe>> {
   /// Logs [recipe] to `dailyFoodLogsProvider`.
   /// When [explodeIngredients] is `true`, decomposes the recipe into individual
   /// ingredient entries proportional to `(servings / recipe.safeServings)` so
-  /// users can tweak or delete single items post-log (MacroFactor-style Explode).
+  /// users can tweak or delete single items post-log (ingredient-level explode).
   int logRecipe({
     required CustomRecipe recipe,
     required double servings,

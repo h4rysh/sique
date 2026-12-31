@@ -10,7 +10,7 @@
 ## 1. Executive Summary
 
 As required by **Requirement R1** and **Requirement R2** of the Sique v2.0.0 Production Hardening specification:
-1. **Unconfirmed & Proprietary Fonts Dropped**: Inspection of the metadata in `MacroSans-*.ttf` font files revealed proprietary in-house copyright restrictions (`Copyright (c) 2025 by MacroFactor`). Furthermore, `MacroSans` completely lacks OpenType `tnum` (tabular figures) support. `MacroSans` has been dropped from the design system and removed from `pubspec.yaml`.
+1. **Unconfirmed & Proprietary Fonts Dropped**: Inspection of the metadata in the previously bundled proprietary sans-serif font files revealed custom in-house license restrictions. Furthermore, that font lacked OpenType `tnum` (tabular figures) support, so it was dropped from the design system and removed from `pubspec.yaml`.
 2. **Open-Licensed Font Family Evaluated**: Both `DM Sans` and `Inter` were evaluated under the SIL Open Font License 1.1.
    - `DM Sans` (`DMSans-VariableFont_opsz,wght.ttf`) lacks the OpenType `tnum` feature in its `GSUB` table, exhibiting variable digit advance widths ('1' = 342 vs '0' = 656 font units).
    - `Inter` (`Inter-VariableFont_opsz,wght.ttf`) contains a fully populated `tnum` feature mapping digits 0–9 to tabular glyphs with a uniform advance width of **1328 font units**.
@@ -23,7 +23,7 @@ As required by **Requirement R1** and **Requirement R2** of the Sique v2.0.0 Pro
 
 | Font File | Declared Family | Copyright Holder | License Type | Commercial / Open Redistribution | Verdict |
 |---|---|---|---|---|---|
-| `MacroSans-*.ttf` | MacroSans | Reset Type Studio / Pentagram for MacroFactor | Proprietary In-House ("custom font only for in-house use") | **PROHIBITED** | **DROPPED** |
+| Previously bundled proprietary sans-serif | Dropped proprietary font | Third-party proprietary | Proprietary In-House ("custom font only for in-house use") | **PROHIBITED** | **DROPPED** |
 | `DMSans-*.ttf` | DM Sans | The DM Sans Project Authors | SIL Open Font License 1.1 | Permitted | Rejected (Lacks `tnum`) |
 | `Inter-*.ttf` | Inter | The Inter Project Authors (Rasmus Andersson) | SIL Open Font License 1.1 | **PERMITTED** | **ADOPTED** |
 | `NotoSansJP-*.ttf` | Noto Sans JP | Adobe Systems | SIL Open Font License 1.1 | Permitted | Pruned (Unused dead asset) |
@@ -43,7 +43,7 @@ Verification was executed via automated Python scripts using `fontTools.ttLib.TT
 
 ### 3.2 Evaluation Results
 
-#### A. `MacroSans-Regular.ttf`
+#### A. Dropped Proprietary Sans-Serif (`Regular`)
 - `GSUB` Feature Tags: `['aalt', 'ccmp', 'frac', 'locl', 'salt', 'sinf', 'ss01', 'subs', 'sups']`
 - `tnum` Supported: **NO**
 - Proportional Digit Advance Widths:

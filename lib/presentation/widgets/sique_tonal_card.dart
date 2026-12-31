@@ -138,7 +138,7 @@ class SiqueTonalCard extends StatelessWidget {
                 ),
               ]
             : [
-                // Whisper-tight dark contact shadow (Linear / Apple HIG OLED restraint)
+                // Whisper-tight dark contact shadow (Matte Obsidian restraint)
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.35),
                   blurRadius: 2,

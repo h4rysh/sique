@@ -1,8 +1,15 @@
-# Sique v5.0.0 — R8 / ProGuard Keep Rules
+# Sique — R8 / ProGuard Keep Rules
 
-# Application entry points & Android AppWidget provider
+# Application entry points & Android AppWidget providers
 -keep class com.h4rysh.sique.MainActivity { *; }
--keep class com.h4rysh.sique.SiqueMacroWidgetProvider { *; }
+-keep class com.h4rysh.sique.** extends android.appwidget.AppWidgetProvider { *; }
+-keep class com.h4rysh.sique.SiqueWidgetStateStore { *; }
+
+# Local Notifications & Gson TypeToken (required under R8 fullMode)
+-keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod
+-keep class com.dexterous.flutterlocalnotifications.** { *; }
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
 
 # Flutter embedding & generated plugin registrant
 -keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }

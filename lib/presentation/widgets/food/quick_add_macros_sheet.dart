@@ -9,7 +9,7 @@ import 'package:sique/presentation/widgets/sique_bouncy.dart';
 import 'package:sique/presentation/widgets/sique_sheet_grabber.dart';
 import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 
-/// MacroFactor-parity Quick-Add Macros sheet (direct P/C/F/kcal entry without creating a food).
+/// Direct Quick-Add Macros sheet (P/C/F/kcal entry without creating a food).
 class QuickAddMacrosSheet extends ConsumerStatefulWidget {
   const QuickAddMacrosSheet({
     super.key,

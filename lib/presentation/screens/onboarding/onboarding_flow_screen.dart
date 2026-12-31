@@ -20,7 +20,7 @@ import 'cards/card_06_tdee_blueprint.dart';
 import 'cards/card_07_save_strategy.dart';
 import 'steps/onboarding_question_steps.dart';
 
-/// 12-Step Swiss/Apple Single-Question Onboarding Flow.
+/// 12-Step Sique Single-Question Onboarding Flow.
 ///
 /// One decision per screen, pure OLED/alabaster canvas, zero toy charts on
 /// question screens, culminating in a pure typographic Editorial Blueprint.
