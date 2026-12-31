@@ -356,6 +356,13 @@ class _CheckinRitualScreenState extends ConsumerState<CheckinRitualScreen> {
                           : AppMotion.normal,
                       switchInCurve: AppMotion.kowalskiEaseOut,
                       switchOutCurve: AppMotion.easeOut,
+                      layoutBuilder: (currentChild, previousChildren) => Stack(
+                        alignment: Alignment.topCenter,
+                        children: [
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      ),
                       child: _step == 0
                           ? CheckinRitualStep1View(
                               key: const ValueKey('checkin_step_1'),
