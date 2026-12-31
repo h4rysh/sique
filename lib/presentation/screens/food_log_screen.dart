@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:sique/presentation/widgets/sique_snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../data/services/home_widget_sync_service.dart';
 import '../../domain/models/food_models.dart';
 import '../../domain/models/oil_modifier_display.dart';
 import '../../domain/models/user_profile.dart';
@@ -326,21 +325,6 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     );
   }
 
-  void _syncHomeWidgetIfToday(NutritionalValues summary, MacroTargets targets) {
-    final now = ref.read(clockProvider)();
-    final selectedDateStr = ref.read(selectedDateProvider);
-    final selectedDate = DateTime.tryParse(selectedDateStr) ?? now;
-    if (!_isSameDay(selectedDate, now)) return;
-    unawaited(
-      HomeWidgetSyncService.updateRemainingMacros(
-        caloriesRemaining: targets.targetCalories - summary.calories,
-        proteinRemaining: targets.targetProteinGrams - summary.protein,
-        carbsRemaining: targets.targetCarbsGrams - summary.carbs,
-        fatRemaining: targets.targetFatGrams - summary.fat,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(foodLogSettingsRevisionProvider, (_, __) {
@@ -419,16 +403,12 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
       final targets = ref.read(macroTargetProvider);
       final dateKey = ref.read(selectedDateProvider);
       final epoch = ref.read(userDataEpochProvider);
-      _syncHomeWidgetIfToday(next, targets);
       _checkAndFireCelebratoryHaptic(
         next: next,
         targets: targets,
         dateKey: dateKey,
         epoch: epoch,
       );
-    });
-    ref.listen<MacroTargets>(macroTargetProvider, (_, next) {
-      _syncHomeWidgetIfToday(ref.read(dailyNutritionSummaryProvider), next);
     });
 
     final clock = ref.watch(clockProvider);

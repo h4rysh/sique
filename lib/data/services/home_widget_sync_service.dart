@@ -11,21 +11,44 @@ class HomeWidgetSyncService {
     'com.h4rysh.sique/home_widget',
   );
 
+  @visibleForTesting
+  static bool? debugIsAndroidOverride;
+
+  static bool get _isAndroid =>
+      debugIsAndroidOverride ?? (!kIsWeb && Platform.isAndroid);
+
+  static int _safeRound(double v) =>
+      v.isFinite ? v.round().clamp(-50000, 50000) : 0;
+
   static Future<void> updateRemainingMacros({
     required double caloriesRemaining,
     required double proteinRemaining,
     required double carbsRemaining,
     required double fatRemaining,
+    double caloriesConsumed = 0,
+    double caloriesTarget = 0,
+    double proteinConsumed = 0,
+    double proteinTarget = 0,
+    double carbsConsumed = 0,
+    double carbsTarget = 0,
+    double fatConsumed = 0,
+    double fatTarget = 0,
   }) async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
-      int safeRound(double v) =>
-          v.isFinite ? v.round().clamp(-50000, 50000) : 0;
       await _channel.invokeMethod<bool>('updateMacros', {
-        'caloriesRemaining': safeRound(caloriesRemaining),
-        'proteinRemaining': safeRound(proteinRemaining),
-        'carbsRemaining': safeRound(carbsRemaining),
-        'fatRemaining': safeRound(fatRemaining),
+        'caloriesRemaining': _safeRound(caloriesRemaining),
+        'proteinRemaining': _safeRound(proteinRemaining),
+        'carbsRemaining': _safeRound(carbsRemaining),
+        'fatRemaining': _safeRound(fatRemaining),
+        'caloriesConsumed': _safeRound(caloriesConsumed),
+        'caloriesTarget': _safeRound(caloriesTarget),
+        'proteinConsumed': _safeRound(proteinConsumed),
+        'proteinTarget': _safeRound(proteinTarget),
+        'carbsConsumed': _safeRound(carbsConsumed),
+        'carbsTarget': _safeRound(carbsTarget),
+        'fatConsumed': _safeRound(fatConsumed),
+        'fatTarget': _safeRound(fatTarget),
       });
     } on MissingPluginException {
       // Safe no-op in headless/test environments
@@ -36,7 +59,7 @@ class HomeWidgetSyncService {
 
   /// Clears cached macro values on the native Android Home Widget on sign-out / account deletion.
   static Future<void> clearMacros() async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await _channel.invokeMethod<bool>('clearMacros');
     } on MissingPluginException {
@@ -44,5 +67,34 @@ class HomeWidgetSyncService {
     } on PlatformException {
       // Safe no-op if widget not pinned
     }
+  }
+
+  /// Reads and clears any pending cold-launch deep-link action from Android.
+  static Future<String?> consumePendingAction() async {
+    if (!_isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('consumePendingAction');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Registers a listener for warm deep-link actions dispatched while running.
+  static void setActionHandler(void Function(String action)? handler) {
+    if (!_isAndroid) return;
+    if (handler == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'onWidgetAction') {
+        final action = call.arguments;
+        if (action is String && action.isNotEmpty) {
+          handler(action);
+        }
+      }
+    });
   }
 }

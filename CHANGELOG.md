@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.5.0] - 2026-12-31
+
+### 📱 Interactive Android Home-Screen Widget Suite
+- **3 Native Android Widgets (Zero New Dependencies):** Upgraded `SiqueMacroWidgetProvider` (`4×2`, resizable down to `3×2`) with Calorie Arc, P/C/F progress bars, and `Log Food` / `Weigh-In` buttons; added `SiqueCompactRingWidgetProvider` (`2×2` Calorie Ring + `+` quick-log button) and `SiqueQuickActionsWidgetProvider` (`4×1` `Search` / `Scan` / `Quick` / `Weight` strip) with distinct manifest labels (`Macro Dashboard`, `Calorie Ring`, `Quick Actions`) and theme-aware picker preview drawables.
+- **Auto Dark Obsidian / Light Ceramic Theme Parity:** Added `values/` + `values-night/` widget color tokens, bounded anti-aliased Canvas arc/ring renderer (`SiqueWidgetRingRenderer`) with `MainActivity.onConfigurationChanged` refresh, and adherence-neutral copy (`X left` / `+X over` in calm indigo).
+- **Global Today-Only Sync & Cold/Warm Deep Links:** Added `todayNutritionSummaryProvider`, auth-gated debounced `_HomeWidgetSyncListener` in `ScaffoldWithNavBar`, allowlisted deep links (`open_dashboard`, `search_food`, `scan_barcode`, `quick_add`, `log_weight`) with 30s cold-launch TTL, `clearMacros()` sign-out wipe, and pop-to-root stacking guard.
+
+---
+
 ## [5.4.0] - 2026-12-31
 
 ### 🎯 Flagship 2-Step Weekly Check-In Ritual

@@ -1,43 +1,122 @@
 package com.h4rysh.sique
 
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
+    companion object {
+        private const val PENDING_ACTION_TTL_MS = 30_000L
+    }
+
+    private var homeWidgetChannel: MethodChannel? = null
+    private var pendingWidgetAction: String? = null
+    private var pendingWidgetActionAtMs: Long = 0L
+    private var lastNightModeMask: Int = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lastNightModeMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        captureWidgetAction(intent, dispatchWarm = false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureWidgetAction(intent, dispatchWarm = true)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val nightMask = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (nightMask != lastNightModeMask) {
+            lastNightModeMask = nightMask
+            SiqueWidgetStateStore.refreshAllWidgets(this)
+        }
+    }
+
+    private fun captureWidgetAction(intent: Intent?, dispatchWarm: Boolean) {
+        if (intent == null) return
+        val raw = intent.getStringExtra(SiqueWidgetActions.EXTRA_WIDGET_ACTION) ?: return
+        intent.removeExtra(SiqueWidgetActions.EXTRA_WIDGET_ACTION)
+        setIntent(intent)
+        val action = SiqueWidgetActions.sanitize(raw) ?: return
+        val channel = homeWidgetChannel
+        if (dispatchWarm && channel != null) {
+            channel.invokeMethod("onWidgetAction", action)
+        } else {
+            pendingWidgetAction = action
+            pendingWidgetActionAtMs = System.currentTimeMillis()
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(
+        val widgetChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.h4rysh.sique/home_widget"
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "updateMacros") {
-                val args = call.arguments as? Map<*, *>
-                if (args == null) {
-                    result.error("INVALID_ARGUMENTS", "Expected map arguments", null)
-                    return@setMethodCallHandler
+        )
+        homeWidgetChannel = widgetChannel
+        widgetChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "updateMacros" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args == null) {
+                        result.error("INVALID_ARGUMENTS", "Expected map arguments", null)
+                        return@setMethodCallHandler
+                    }
+                    fun parseBoundedInt(key: String, defaultIfMissing: Int? = null): Int? {
+                        val v = args[key] as? Number ?: return defaultIfMissing
+                        val d = v.toDouble()
+                        if (!d.isFinite()) return defaultIfMissing
+                        return d.toInt().coerceIn(-50000, 50000)
+                    }
+                    val kcal = parseBoundedInt("caloriesRemaining")
+                    val p = parseBoundedInt("proteinRemaining")
+                    val c = parseBoundedInt("carbsRemaining")
+                    val f = parseBoundedInt("fatRemaining")
+                    if (kcal == null || p == null || c == null || f == null) {
+                        result.error("INVALID_ARGUMENTS", "Missing or non-finite macro values", null)
+                        return@setMethodCallHandler
+                    }
+                    SiqueWidgetStateStore.saveAndRefresh(
+                        context = this,
+                        caloriesRemaining = kcal,
+                        proteinRemaining = p,
+                        carbsRemaining = c,
+                        fatRemaining = f,
+                        caloriesConsumed = parseBoundedInt("caloriesConsumed", 0) ?: 0,
+                        caloriesTarget = parseBoundedInt("caloriesTarget", 0) ?: 0,
+                        proteinConsumed = parseBoundedInt("proteinConsumed", 0) ?: 0,
+                        proteinTarget = parseBoundedInt("proteinTarget", 0) ?: 0,
+                        carbsConsumed = parseBoundedInt("carbsConsumed", 0) ?: 0,
+                        carbsTarget = parseBoundedInt("carbsTarget", 0) ?: 0,
+                        fatConsumed = parseBoundedInt("fatConsumed", 0) ?: 0,
+                        fatTarget = parseBoundedInt("fatTarget", 0) ?: 0,
+                    )
+                    result.success(true)
                 }
-                fun parseBoundedInt(key: String): Int? {
-                    val v = args[key] as? Number ?: return null
-                    val d = v.toDouble()
-                    if (!d.isFinite()) return null
-                    return d.toInt().coerceIn(-50000, 50000)
+                "clearMacros" -> {
+                    pendingWidgetAction = null
+                    pendingWidgetActionAtMs = 0L
+                    SiqueWidgetStateStore.clearAndRefresh(this)
+                    result.success(true)
                 }
-                val kcal = parseBoundedInt("caloriesRemaining")
-                val p = parseBoundedInt("proteinRemaining")
-                val c = parseBoundedInt("carbsRemaining")
-                val f = parseBoundedInt("fatRemaining")
-                if (kcal == null || p == null || c == null || f == null) {
-                    result.error("INVALID_ARGUMENTS", "Missing or non-finite macro values", null)
-                    return@setMethodCallHandler
+                "consumePendingAction" -> {
+                    val action = pendingWidgetAction
+                    val ageMs = System.currentTimeMillis() - pendingWidgetActionAtMs
+                    pendingWidgetAction = null
+                    pendingWidgetActionAtMs = 0L
+                    if (action != null && ageMs in 0..PENDING_ACTION_TTL_MS) {
+                        result.success(action)
+                    } else {
+                        result.success(null)
+                    }
                 }
-                SiqueMacroWidgetProvider.saveAndRefresh(this, kcal, p, c, f)
-                result.success(true)
-            } else if (call.method == "clearMacros") {
-                SiqueMacroWidgetProvider.clearAndRefresh(this)
-                result.success(true)
-            } else {
-                result.notImplemented()
+                else -> result.notImplemented()
             }
         }
 
@@ -115,6 +194,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        homeWidgetChannel?.setMethodCallHandler(null)
+        homeWidgetChannel = null
         SiqueSoundEngine.releaseRef()
         super.cleanUpFlutterEngine(flutterEngine)
     }

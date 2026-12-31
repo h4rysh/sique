@@ -368,6 +368,42 @@ final dailyNutritionSummaryProvider = Provider<NutritionalValues>((ref) {
   );
 });
 
+/// Aggregate total calories and macronutrients consumed for today, independent
+/// of the date selected in the Food Log carousel.
+final todayNutritionSummaryProvider = Provider<NutritionalValues>((ref) {
+  ref.watch(userDataEpochProvider);
+  ref.watch(foodLogsRevisionProvider);
+  final now = ref.watch(clockProvider)();
+  final todayKey = DateFormat('yyyy-MM-dd').format(now);
+  final db = ref.watch(databaseProvider);
+  final logs = db.getFoodLogsForDate(todayKey);
+
+  double totalCalories = 0.0;
+  double totalProtein = 0.0;
+  double totalCarbs = 0.0;
+  double totalFat = 0.0;
+  double totalFiber = 0.0;
+  double totalGrams = 0.0;
+
+  for (final entry in logs) {
+    totalCalories += entry.effectiveCalories;
+    totalProtein += entry.effectiveProtein;
+    totalCarbs += entry.effectiveCarbs;
+    totalFat += entry.effectiveFat;
+    totalFiber += entry.effectiveFiber;
+    totalGrams += entry.gramWeight < 0 ? 0.0 : entry.gramWeight;
+  }
+
+  return NutritionalValues(
+    calories: totalCalories,
+    protein: totalProtein,
+    carbs: totalCarbs,
+    fat: totalFat,
+    fiber: totalFiber,
+    totalGrams: totalGrams,
+  );
+});
+
 /// Recently and frequently logged foods for 1-tap quick logging / search suggestions.
 final recentLoggedFoodsProvider = Provider<List<FoodItem>>((ref) {
   ref.watch(userDataEpochProvider);
