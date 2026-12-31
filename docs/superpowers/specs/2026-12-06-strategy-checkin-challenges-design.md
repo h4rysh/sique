@@ -8,7 +8,7 @@
 
 ## 1. Intent & Why
 
-Sique's current Strategy tab and weekly check-in feel basic compared to MacroFactor because:
+Sique's current Strategy tab and weekly check-in are limited because:
 1. Weekly check-ins only adjust daily calories from two inputs (`expenditureKcal` and a boolean `silentRecompActive`), leaving nutrition quality, macro/fiber adherence, 36 micronutrients, full body measurements, workouts, steps, fasting, and challenge outcomes unused.
 2. Strategy hides Goal Progress, Expenditure Analytics, Anthropometrics, and Lifestyle Telemetry behind settings sheets instead of presenting a clean, minimal coaching hub with drill-downs.
 3. Weekly challenges run on a disconnected 7-day timer using abstract habit rules instead of rolling over inside every weekly check-in with concrete, diet-and-allergen-safe real-food prescriptions (`food_gap`) and goal-safe single-day wildcards (e.g., `800 kcal Spike Day`).

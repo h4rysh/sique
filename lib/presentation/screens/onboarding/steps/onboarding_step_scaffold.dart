@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
 
-/// Shared Swiss/Apple editorial scaffold for single-question onboarding steps.
+/// Shared Sique editorial scaffold for single-question onboarding steps.
 ///
 /// Renders on a pure OLED `#000000` (Dark) or studio alabaster `#F7F7F9` (Light)
 /// canvas with generous negative space, crisp 30sp display headline, optional

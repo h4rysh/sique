@@ -52,23 +52,30 @@ jobs:
       - name: Execute Full Test Suite
         run: flutter test --coverage --exclude-tags golden_macos
 
-      - name: Summarize Line Coverage
+      - name: Summarize & Gate Line Coverage
         run: |
           python3 - <<'PY'
-          import os
+          import os, sys
           path = "coverage/lcov.info"
+          FLOOR = 78.9  # Measured baseline 79.9% - 1.0% ratchet (Wave 0)
           if not os.path.exists(path):
-              print("No coverage/lcov.info generated.")
-          else:
-              lf = lh = 0
-              with open(path) as f:
-                  for line in f:
-                      if line.startswith("LF:"):
-                          lf += int(line[3:].strip())
-                      elif line.startswith("LH:"):
-                          lh += int(line[3:].strip())
-              pct = (lh / lf * 100.0) if lf else 0.0
-              print(f"Line coverage: {lh}/{lf} ({pct:.1f}%)")
+              print("::error::No coverage/lcov.info generated.", file=sys.stderr)
+              sys.exit(1)
+          lf = lh = 0
+          with open(path) as f:
+              for line in f:
+                  if line.startswith("LF:"):
+                      lf += int(line[3:].strip())
+                  elif line.startswith("LH:"):
+                      lh += int(line[3:].strip())
+          if lf == 0:
+              print("::error::coverage/lcov.info contains 0 instrumented lines.", file=sys.stderr)
+              sys.exit(1)
+          pct = lh / lf * 100.0
+          print(f"Line coverage: {lh}/{lf} ({pct:.1f}%) — floor: {FLOOR:.1f}%")
+          if pct < FLOOR:
+              print(f"::error::Line coverage {pct:.1f}% dropped below floor {FLOOR:.1f}%.", file=sys.stderr)
+              sys.exit(1)
           PY
 
   firestore-rules-test:
@@ -131,3 +138,26 @@ jobs:
 
       - name: Debug APK Smoke Build
         run: flutter build apk --debug
+
+      - name: Generate Ephemeral CI Keystore for R8 Smoke Build
+        run: |
+          keytool -genkeypair -noprompt \
+            -keystore /tmp/ci-smoke.keystore \
+            -alias ci-smoke \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass ci-smoke-only -keypass ci-smoke-only \
+            -dname "CN=SiqueCI"
+
+      - name: Release R8 Smoke Build (arm64, Ephemeral Keystore)
+        env:
+          KEYSTORE_PATH: /tmp/ci-smoke.keystore
+          KEYSTORE_PASSWORD: ci-smoke-only
+          KEY_ALIAS: ci-smoke
+          KEY_PASSWORD: ci-smoke-only
+          ORG_GRADLE_PROJECT_allowDummyReleaseConfig: 'true'
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Cleanup Ephemeral CI Keystore & Dummy Config
+        if: always()
+        run: |
+          rm -f /tmp/ci-smoke.keystore android/app/src/release/google-services.json build/app/outputs/flutter-apk/*.apk

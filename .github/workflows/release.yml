@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 jobs:
   firestore-rules-test:
     name: Firestore Emulator Security Rules Tests
@@ -55,6 +58,40 @@ jobs:
           flutter-version: '3.47.2'
           channel: 'stable'
           cache: true
+
+      - name: Verify Tag Matches pubspec.yaml & AppMetadata
+        id: version
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          with open("pubspec.yaml", encoding="utf-8") as f:
+              pubspec = f.read()
+          ver_matches = re.findall(r"(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+\s*$", pubspec)
+          if len(ver_matches) != 1:
+              print("::error::Expected exactly one valid version: X.Y.Z+B entry in pubspec.yaml.", file=sys.stderr)
+              sys.exit(1)
+          expected_tag = f"v{ver_matches[0]}"
+
+          with open("lib/domain/constants/app_metadata.dart", encoding="utf-8") as f:
+              meta = f.read()
+          meta_match = re.search(r"static const String version = '([^']+)';", meta)
+          if not meta_match or meta_match.group(1) != expected_tag:
+              print(f"::error::AppMetadata.version does not match pubspec.yaml ({expected_tag}).", file=sys.stderr)
+              sys.exit(1)
+
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          if ref_name != expected_tag:
+              print(f"::error::Git tag does not match pubspec.yaml version ({expected_tag}).", file=sys.stderr)
+              sys.exit(1)
+
+          out_path = os.environ["GITHUB_OUTPUT"]
+          with open(out_path, "a", encoding="utf-8") as out:
+              out.write(f"tag={expected_tag}\n")
+          print(f"Verified release tag: {expected_tag}")
+          PY
 
       - name: Install Dependencies
         run: flutter pub get
@@ -127,16 +164,6 @@ jobs:
           shasum -a 256 app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk > sha256sum.txt
           cd ../bundle/release
           shasum -a 256 app-release.aab > sha256sum-bundle.txt
-
-      - name: Extract Tag Version
-        id: version
-        run: |
-          TAG_NAME="${GITHUB_REF_NAME}"
-          if [ -z "$TAG_NAME" ] || [ "$TAG_NAME" = "main" ]; then
-            RAW_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
-            TAG_NAME="v${RAW_VERSION}"
-          fi
-          echo "tag=${TAG_NAME}" >> $GITHUB_OUTPUT
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5

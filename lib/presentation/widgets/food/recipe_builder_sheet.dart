@@ -12,7 +12,7 @@ import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 import 'package:sique/presentation/widgets/sique_dialog_helper.dart';
 
 /// Bottom sheet for browsing, creating, and logging Custom Recipes
-/// with MacroFactor-style "Explode Ingredients to Timeline" decomposition.
+/// with "Explode Ingredients to Timeline" decomposition.
 class RecipeBuilderSheet extends ConsumerStatefulWidget {
   const RecipeBuilderSheet({
     super.key,

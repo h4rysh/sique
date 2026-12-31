@@ -40,7 +40,7 @@ final completedChallengesCountProvider = Provider<int>((ref) {
 });
 
 /// Interactive container displaying active weekly behavioral challenges
-/// as an Apple Fitness 3-Ring Progress Strip.
+/// as a 3-Ring Progress Strip.
 class WeeklyChallengesSection extends ConsumerStatefulWidget {
   const WeeklyChallengesSection({super.key});
 
