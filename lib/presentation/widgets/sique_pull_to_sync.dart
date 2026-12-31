@@ -66,7 +66,18 @@ class _SiquePullToSyncState extends State<SiquePullToSync>
   }
 
   void _updatePullDistance(double nextDistance) {
-    final clamped = nextDistance.clamp(0.0, _maxPullDistance);
+    final safeNext = nextDistance <= 0.0 ? 0.0 : nextDistance;
+    final double damped;
+    if (safeNext <= widget.triggerDistance) {
+      damped = safeNext;
+    } else {
+      final overshoot = safeNext - widget.triggerDistance;
+      final remaining = _maxPullDistance - widget.triggerDistance;
+      damped =
+          widget.triggerDistance +
+          (overshoot * remaining * 0.55) / (remaining + 0.55 * overshoot);
+    }
+    final clamped = damped.clamp(0.0, _maxPullDistance);
     final nextArmed = clamped >= widget.triggerDistance;
 
     if (nextArmed && !_thresholdArmed) {

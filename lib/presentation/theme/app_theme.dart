@@ -452,39 +452,69 @@ class AppTheme {
 
       // Outlined Button Component Theme
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          enableFeedback: false,
-          splashFactory: SiqueHapticSplashFactory.instance,
-          foregroundColor: colors.textPrimary,
-          disabledForegroundColor: colors.textMuted,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.md,
-          ),
-          side: BorderSide(color: colors.cardBorder, width: 1),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-          ),
-          textStyle: AppTypography.labelLarge.copyWith(
-            fontWeight: FontWeight.w600,
-            color: colors.textPrimary,
-          ),
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              enableFeedback: false,
+              splashFactory: SiqueHapticSplashFactory.instance,
+              foregroundColor: colors.textPrimary,
+              disabledForegroundColor: colors.textMuted,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+                vertical: AppSpacing.md,
+              ),
+              side: BorderSide(color: colors.cardBorder, width: 1),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadii.lg),
+              ),
+              textStyle: AppTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return colors.textPrimary.withValues(
+                    alpha: brightness == Brightness.light ? 0.06 : 0.08,
+                  );
+                }
+                return null;
+              }),
+            ),
       ),
 
       // Text & Icon Button Component Themes (suppress OS click double-fire)
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          enableFeedback: false,
-          splashFactory: SiqueHapticSplashFactory.instance,
-        ),
+        style:
+            TextButton.styleFrom(
+              enableFeedback: false,
+              splashFactory: SiqueHapticSplashFactory.instance,
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return colors.textPrimary.withValues(
+                    alpha: brightness == Brightness.light ? 0.06 : 0.08,
+                  );
+                }
+                return null;
+              }),
+            ),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          enableFeedback: false,
-          splashFactory: SiqueHapticSplashFactory.instance,
-        ),
+        style:
+            IconButton.styleFrom(
+              enableFeedback: false,
+              splashFactory: SiqueHapticSplashFactory.instance,
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return colors.textPrimary.withValues(
+                    alpha: brightness == Brightness.light ? 0.06 : 0.08,
+                  );
+                }
+                return null;
+              }),
+            ),
       ),
 
       // Bottom Sheet Component Theme

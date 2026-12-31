@@ -34,8 +34,6 @@ class _SiqueRollingDigitsState extends State<SiqueRollingDigits>
   late String _previousText;
   late double _previousValue;
   int _direction = 1;
-  bool _wasTickerEnabled = false;
-  Stopwatch? _replayCooldown;
 
   @override
   void initState() {
@@ -61,39 +59,9 @@ class _SiqueRollingDigitsState extends State<SiqueRollingDigits>
       _controller.value = 1.0;
       _previousText = widget.text;
       _previousValue = widget.numericValue;
-      _wasTickerEnabled = true;
       return;
     }
     if (!widget.replayOnVisit) return;
-    final tickerEnabled = TickerMode.valuesOf(context).enabled;
-    final becameVisible = tickerEnabled && !_wasTickerEnabled;
-    _wasTickerEnabled = tickerEnabled;
-    if (becameVisible) {
-      final watch = _replayCooldown;
-      if (watch != null && watch.elapsed >= AppMotion.replayCooldown) {
-        _replayCooldown = Stopwatch()..start();
-        _previousText = _nudgeDigits(widget.text);
-        _direction = 1;
-        _controller.forward(from: 0.0);
-      } else {
-        _replayCooldown ??= Stopwatch()..start();
-      }
-    }
-  }
-
-  String _nudgeDigits(String source) {
-    final buffer = StringBuffer();
-    for (var i = 0; i < source.length; i++) {
-      final ch = source[i];
-      final code = ch.codeUnitAt(0);
-      if (code >= 48 && code <= 57) {
-        final d = code - 48;
-        buffer.write(((d + 9) % 10).toString());
-      } else {
-        buffer.write(ch);
-      }
-    }
-    return buffer.toString();
   }
 
   @override
@@ -234,7 +202,7 @@ class _SiqueRollingDigitsState extends State<SiqueRollingDigits>
 
     final start = (delayMs / totalMs).clamp(0.0, 0.55);
     final raw = ((_controller.value - start) / (1.0 - start)).clamp(0.0, 1.0);
-    final t = AppMotion.fluidPill.transform(raw).clamp(0.0, 1.15);
+    final t = AppMotion.easeOut.transform(raw).clamp(0.0, 1.0);
     final dir = _direction.toDouble();
 
     return ClipRect(

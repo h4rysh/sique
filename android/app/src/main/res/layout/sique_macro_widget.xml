@@ -25,7 +25,7 @@
                 android:id="@+id/widget_arc_image"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Calorie progress arc"
+                android:contentDescription="@null"
                 android:scaleType="fitCenter"
                 android:src="@drawable/widget_preview_arc" />
 
@@ -42,6 +42,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFeatureSettings="tnum"
                     android:maxLines="1"
                     android:text="1,420 left"
                     android:textColor="@color/widget_text_primary"
@@ -53,6 +54,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFeatureSettings="tnum"
                     android:maxLines="1"
                     android:text="780 kcal"
                     android:textColor="@color/widget_text_secondary"
@@ -192,7 +194,7 @@
         <LinearLayout
             android:id="@+id/widget_btn_log_food"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="42dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1.35"
             android:background="@drawable/widget_bg_pill_accent"
@@ -222,7 +224,7 @@
         <LinearLayout
             android:id="@+id/widget_btn_weigh_in"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="42dp"
             android:layout_weight="1"
             android:background="@drawable/widget_bg_pill_elevated"
             android:contentDescription="Weigh-In"

@@ -238,7 +238,7 @@ class _SevenDayDistributionChartState
                                       MediaQuery.disableAnimationsOf(context)
                                       ? Duration.zero
                                       : AppMotion.fast,
-                                  curve: AppMotion.expressiveOvershoot,
+                                  curve: AppMotion.easeOut,
                                   alignment: Alignment.bottomCenter,
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.end,

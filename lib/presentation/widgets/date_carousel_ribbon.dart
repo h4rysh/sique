@@ -272,13 +272,13 @@ class _DateCarouselRibbonState extends State<DateCarouselRibbon> {
                             duration: disableAnimations
                                 ? Duration.zero
                                 : AppMotion.micro,
-                            curve: AppMotion.fluidPill,
+                            curve: AppMotion.easeOut,
                             scale: disableAnimations ? 1.0 : targetScale,
                             child: AnimatedContainer(
                               duration: disableAnimations
                                   ? Duration.zero
                                   : AppMotion.micro,
-                              curve: AppMotion.fluidPill,
+                              curve: AppMotion.easeOut,
                               margin: const EdgeInsets.symmetric(horizontal: 2),
                               constraints: const BoxConstraints(minHeight: 54),
                               padding: const EdgeInsets.symmetric(vertical: 6),

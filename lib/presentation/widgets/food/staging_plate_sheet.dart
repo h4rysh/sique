@@ -353,6 +353,9 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                   if (items.isNotEmpty)
                     IconButton(
                       tooltip: 'Clear Plate',
+                      style: IconButton.styleFrom(
+                        splashFactory: NoSplash.splashFactory,
+                      ),
                       icon: Icon(
                         Icons.delete_sweep_outlined,
                         color: context.sc.textSecondary,

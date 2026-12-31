@@ -100,12 +100,8 @@ class _SiqueEntranceState extends State<SiqueEntrance>
     _wasTickerEnabled = tickerEnabled;
 
     if (becameVisible) {
-      final now = DateTime.now();
-      final last = _lastPlayedAt;
-      final canReplay =
-          last == null || now.difference(last) >= AppMotion.replayCooldown;
-      if (canReplay) {
-        _lastPlayedAt = now;
+      if (_lastPlayedAt == null) {
+        _lastPlayedAt = DateTime.now();
         _controller.forward(from: 0.0);
       } else {
         _controller.value = 1.0;

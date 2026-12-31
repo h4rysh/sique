@@ -15,7 +15,8 @@ class SiquePageRoute<T> extends PageRouteBuilder<T> {
     required WidgetBuilder builder,
     super.settings,
     super.fullscreenDialog = false,
-  }) : super(
+  }) : _usePlatformPushTransition = true,
+       super(
          transitionDuration: AppMotion.normal,
          reverseTransitionDuration: AppMotion.fast,
          pageBuilder: (context, _, __) =>
@@ -25,7 +26,8 @@ class SiquePageRoute<T> extends PageRouteBuilder<T> {
        );
 
   SiquePageRoute.modal({required WidgetBuilder builder, super.settings})
-    : super(
+    : _usePlatformPushTransition = false,
+      super(
         fullscreenDialog: true,
         transitionDuration: AppMotion.normal,
         reverseTransitionDuration: AppMotion.fast,
@@ -34,6 +36,34 @@ class SiquePageRoute<T> extends PageRouteBuilder<T> {
         transitionsBuilder: (context, animation, _, child) =>
             _buildVerticalRise(context, animation, child),
       );
+
+  final bool _usePlatformPushTransition;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (_usePlatformPushTransition &&
+        Theme.of(context).platform == TargetPlatform.android &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      return Theme.of(context).pageTransitionsTheme.buildTransitions<T>(
+        this,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
+    return super.buildTransitions(
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
+  }
 
   /// Creates a fluid spatial layer rise route that smoothly glides up over a
   /// softly receding background screen via [SiqueSheetDepthScope].
@@ -91,6 +121,8 @@ class _SiqueSpatialRiseRoute<T> extends PageRoute<T> {
   final WidgetBuilder builder;
   static const Curve _forwardCurve = Cubic(0.16, 1.0, 0.3, 1.0);
 
+  final SiqueSheetDepthController _localDepthController =
+      SiqueSheetDepthController();
   SiqueSheetDepthController? _depthController;
   Object? _depthToken;
 
@@ -138,6 +170,7 @@ class _SiqueSpatialRiseRoute<T> extends PageRoute<T> {
     if (token != null && controller != null) {
       controller.unregister(token);
     }
+    _localDepthController.dispose();
     super.dispose();
   }
 
@@ -147,7 +180,10 @@ class _SiqueSpatialRiseRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return SiqueSheetDepthHost(child: builder(context));
+    return SiqueSheetDepthScope(
+      controller: _localDepthController,
+      child: SiqueSheetDepthHost(child: builder(context)),
+    );
   }
 
   @override

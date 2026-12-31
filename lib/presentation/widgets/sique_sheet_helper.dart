@@ -19,6 +19,7 @@ Future<T?> showSiqueSheet<T>({
   Clip? clipBehavior,
   BoxConstraints? constraints,
   void Function(Object token)? onTokenRegistered,
+  SiqueHaptic haptic = SiqueHaptic.none,
 }) {
   final disableAnimations = MediaQuery.disableAnimationsOf(context);
   final localizations = MaterialLocalizations.of(context);
@@ -48,7 +49,9 @@ Future<T?> showSiqueSheet<T>({
   );
 
   final result = navigator.push(route);
-  AppHaptics.lightImpact();
+  if (haptic != SiqueHaptic.none) {
+    AppHaptics.trigger(haptic);
+  }
   if (!disableAnimations) {
     final animation = route.animation;
     final depthController = SiqueSheetDepthScope.readOf(context);

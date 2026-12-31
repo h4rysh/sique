@@ -11,7 +11,7 @@ import 'package:sique/presentation/widgets/sique_bouncy.dart';
 import 'package:sique/presentation/widgets/sique_sheet_grabber.dart';
 import 'package:sique/presentation/widgets/sique_sheet_helper.dart';
 
-/// Interactive MacroFactor-grade customization sheet supporting both:
+/// Interactive macro customization sheet supporting both:
 /// - Collaborative Mode: Locks Bayesian calorie budget while customizing Carb/Fat ratio,
 ///   day allocation pattern, and training days.
 /// - Manual Mode: Direct full-control customization of calories, protein, carbs, and fat.
@@ -479,9 +479,10 @@ class _CollaborativeMacroEditorSheetState
                   selected: active,
                   label: fullDayNames[idx],
                   excludeSemantics: true,
-                  child: GestureDetector(
+                  child: SiqueBouncy(
+                    scaleDown: 0.92,
+                    haptic: SiqueHaptic.selection,
                     onTap: () {
-                      AppHaptics.selectionClick();
                       setState(() {
                         if (active && _workoutDays.length > 1) {
                           _workoutDays.remove(day);

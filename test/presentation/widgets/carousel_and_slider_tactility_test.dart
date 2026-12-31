@@ -119,7 +119,7 @@ void main() {
           ),
         );
         expect(activeScaleBefore.scale, 1.04);
-        expect(activeScaleBefore.curve, AppMotion.fluidPill);
+        expect(activeScaleBefore.curve, AppMotion.easeOut);
         expect(activeScaleBefore.duration, AppMotion.micro);
 
         final activeContainerBefore = tester.widget<AnimatedContainer>(
@@ -128,7 +128,7 @@ void main() {
             matching: find.byType(AnimatedContainer),
           ),
         );
-        expect(activeContainerBefore.curve, AppMotion.fluidPill);
+        expect(activeContainerBefore.curve, AppMotion.easeOut);
 
         // Logged-date indicator dot remains rendered for logged dates.
         final dotFinder = find.descendant(
@@ -171,7 +171,7 @@ void main() {
           ),
         );
         expect(activeScaleAfter.scale, 1.04);
-        expect(activeScaleAfter.curve, AppMotion.fluidPill);
+        expect(activeScaleAfter.curve, AppMotion.easeOut);
         expect(tester.takeException(), isNull);
       },
     );
