@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.6.1] - 2026-12-31
+
+### 🔧 Fluid Craft Audit Closure & A11y Polish
+- **Floating Dock High-Contrast & Restraint:** Added `MediaQuery.highContrastOf` opaque fallback skipping `BackdropFilter` on `ScaffoldWithNavBar`'s floating dock, replaced dock `fluidPill`/`stitchSpring` overshoot curves with `AppMotion.easeOut`, removed unused `rotationTurns`, and fixed `11px` dock label `letterSpacing` (`-0.1` → `0.1`).
+- **Single-Owner Feedback & Lockstep Audio:** Removed duplicate outer `onTap` on `DashboardCheckInBanner`, suppressed duplicate `showSiqueSnackBar` when `showSiqueLogCelebration` fires in `FoodSearchScreen`, forwarded `onAnimationStart` through `SiqueThemeWipeHost.triggerWipe` so `MoreScreen` and `CheckinRitualScreen` lock audio to post-`toImage()` frame start, and switched `CollaborativeMacroEditorSheet` slider haptics to throttled `AppHaptics.detent()`.
+- **Touch Targets & Scroll Ergonomics:** Enlarged `StagingPlateSheet` time/meal pills (`38dp` → `48dp`) and `CheckinHistorySheet` revert button (`44dp` → `48dp`); switched voluntary remove/revert sounds to `SiqueSound.deleteUndo`; removed redundant `ClampingScrollPhysics` overrides on modal/sheet/ritual vertical scroll views.
+
+---
+
 ## [5.6.0] - 2026-12-31
 
 ### ✨ Apple Fluid Craft, Tactile Restraint & A11y Parity
