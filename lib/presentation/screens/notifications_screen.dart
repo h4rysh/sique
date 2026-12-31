@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sique/domain/models/notification_preferences.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/sique_secondary_controls.dart';
@@ -22,8 +21,16 @@ class NotificationsScreen extends ConsumerWidget {
     'Sunday',
   ];
 
+  static TimeOfDay _minutesToTimeOfDay(int minutes) {
+    final safe = minutes.clamp(0, 24 * 60 - 1);
+    return TimeOfDay(hour: safe ~/ 60, minute: safe % 60);
+  }
+
+  static int _timeOfDayToMinutes(TimeOfDay time) =>
+      time.hour * 60 + time.minute;
+
   String _formatMinutes(BuildContext context, int minutes) {
-    final tod = NotificationPreferences.minutesToTimeOfDay(minutes);
+    final tod = _minutesToTimeOfDay(minutes);
     return MaterialLocalizations.of(context).formatTimeOfDay(tod);
   }
 
@@ -34,10 +41,10 @@ class NotificationsScreen extends ConsumerWidget {
   }) async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: NotificationPreferences.minutesToTimeOfDay(initialMinutes),
+      initialTime: _minutesToTimeOfDay(initialMinutes),
     );
     if (picked == null) return;
-    onPicked(NotificationPreferences.timeOfDayToMinutes(picked));
+    onPicked(_timeOfDayToMinutes(picked));
   }
 
   Widget _buildMealReminderRow({

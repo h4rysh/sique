@@ -216,9 +216,9 @@ class WorkoutDao {
   }
 
   /// Deletes a workout session by its identifier.
-  void deleteWorkoutSession(dynamic id, {String? userId}) {
+  void deleteWorkoutSession(String id, {String? userId}) {
     final uid = userId ?? effectiveUserId;
-    final idStr = id.toString();
+    final idStr = id;
     String? startStr;
     final lookup = _db.prepare(
       'SELECT start_time FROM workout_sessions WHERE id = ? AND user_id = ? LIMIT 1;',

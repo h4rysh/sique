@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 /// Immutable user preferences for local Sique reminders.
 @immutable
@@ -279,15 +279,6 @@ class NotificationPreferences {
           : this.quietEndMinutes,
     );
   }
-
-  /// Converts minutes since midnight into a Flutter [TimeOfDay].
-  static TimeOfDay minutesToTimeOfDay(int minutes) {
-    final safe = minutes.clamp(0, 24 * 60 - 1);
-    return TimeOfDay(hour: safe ~/ 60, minute: safe % 60);
-  }
-
-  /// Converts a Flutter [TimeOfDay] into minutes since midnight.
-  static int timeOfDayToMinutes(TimeOfDay time) => time.hour * 60 + time.minute;
 
   @override
   bool operator ==(Object other) {

@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:sqlite3/common.dart';
 
 /// Represents an anthropometric body measurement entry.
 @immutable
@@ -97,7 +96,7 @@ class BodyMeasurementEntry {
     );
   }
 
-  factory BodyMeasurementEntry.fromRow(Row row) {
+  factory BodyMeasurementEntry.fromRow(Map<String, Object?> row) {
     return BodyMeasurementEntry(
       id: row['id'] as String,
       userId: row['user_id'] as String? ?? 'default_user',

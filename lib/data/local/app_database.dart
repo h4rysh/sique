@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
@@ -90,7 +91,7 @@ class AppDatabase {
       isInMemory: isInMemory,
     );
     if (migrated || isInMemory) {
-      _initializeFtsAndTriggers();
+      initializeFtsAndTriggers(_db);
       _initializeIndexes();
       _ensureMultiTenancySupport();
     }
@@ -343,7 +344,7 @@ class AppDatabase {
     DateTime end,
   ) => workoutDao.getWorkoutSessionsInRange(start, end, userId: _currentUserId);
 
-  void deleteWorkoutSession(dynamic id) =>
+  void deleteWorkoutSession(String id) =>
       workoutDao.deleteWorkoutSession(id, userId: _currentUserId);
 
   /// Closes and disposes the database handle.
@@ -415,11 +416,16 @@ class AppDatabase {
         }
       }
 
+      if (existed) {
+        final needsSync = _needsBundledCatalogSync(dbPath);
+        if (needsSync) {
+          await _syncBundledMasterCatalogInIsolate(dbPath, file.parent.path);
+        }
+      }
+
       final rawDb = sqlite3.open(dbPath);
       final appDb = AppDatabase(rawDb, dbPath: dbPath);
-      if (existed) {
-        await _syncBundledMasterCatalogIfStale(rawDb, file.parent.path);
-      } else {
+      if (!existed) {
         _writeBundledCatalogVersion(rawDb, currentCatalogVersion);
       }
       return appDb;
