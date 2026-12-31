@@ -4,6 +4,7 @@ import 'package:sique/presentation/screens/onboarding/onboarding_flow_screen.dar
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/onboarding/welcome_metabolic_hero.dart';
 import 'package:sique/presentation/widgets/sique_bouncy.dart';
+import 'package:sique/presentation/widgets/sique_logo_mark.dart';
 import 'package:sique/presentation/widgets/sique_page_route.dart';
 
 /// Full-bleed Motion-Killer Welcome Screen introducing Sique's philosophy.
@@ -79,22 +80,17 @@ class WelcomeScreen extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    const ExcludeSemantics(
+                      child: SiqueLogoMark(size: 22, showContainer: false),
+                    ),
+                    const SizedBox(width: 6),
                     Text(
                       'SIQUE',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 3.2,
-                        color: context.sc.textPrimary.withValues(alpha: 0.9),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: context.sc.accent,
-                        shape: BoxShape.circle,
+                        color: context.sc.textPrimary.withValues(alpha: 0.92),
                       ),
                     ),
                   ],

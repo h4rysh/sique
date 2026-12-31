@@ -5,12 +5,12 @@ import 'package:sique/presentation/theme/extensions/sique_colors.dart';
 import 'package:sique/presentation/theme/tokens/app_motion.dart';
 import 'package:sique/presentation/theme/tokens/app_typography.dart';
 
-/// Geometric S-curve equilibrium mark matching Stitch v2 `logo_light.png`,
-/// `logo_dark.png`, and `app_icon_1024.png`.
+/// Geometric Eclipse Wedge mark — Sique's canonical brand symbol shared
+/// identically across Android adaptive icons, splash screen, legacy mipmaps,
+/// web/PWA icons, and in-app surfaces.
 ///
-/// When [animated] is true (e.g., Welcome hero), slowly rotates the subtle
-/// outer orbit ring (`orbitSpin`, 12s linear infinite) and gently pulses the
-/// Forest Emerald equilibrium dot (`equilibriumPulse`, 2.8s ease-in-out).
+/// When [animated] is true (e.g., Welcome hero), gently pulses the Crimson
+/// equilibrium core (`equilibriumPulse`, 3s harmonic derived from one clock).
 /// Respects [MediaQuery.disableAnimationsOf].
 class SiqueLogoMark extends StatefulWidget {
   const SiqueLogoMark({
@@ -205,27 +205,24 @@ class _SiqueLogoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final center = Offset(w / 2, h / 2);
-    final ringRadius = math.min(w, h) * 0.46;
+    final s = math.min(size.width, size.height);
+    final ox = (size.width - s) / 2;
+    final oy = (size.height - s) / 2;
+    final scale = s / 108.0;
 
-    // Subtle hairline equilibrium circle.
-    final ringPaint = Paint()
-      ..color = ringColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.0, w * 0.022);
-    canvas.drawCircle(center, ringRadius, ringPaint);
+    // Normalize to the exact 108x108 Eclipse Wedge viewport used by Android
+    // adaptive/monochrome vectors and web/PWA icons.
+    Offset pt(double x, double y) => Offset(ox + x * scale, oy + y * scale);
 
-    // Optional slow rotating orbit accent (Welcome hero).
+    // Optional subtle rotating orbit accent (Welcome hero / animated mode).
     if (showOrbitArc) {
       final orbitPaint = Paint()
-        ..color = dotColor.withValues(alpha: 0.45)
+        ..color = dotColor.withValues(alpha: 0.40)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = math.max(1.4, w * 0.032);
+        ..strokeWidth = math.max(1.4, 3.2 * scale);
       canvas.drawArc(
-        Rect.fromCircle(center: center, radius: ringRadius),
+        Rect.fromCircle(center: pt(54, 54), radius: 38 * scale),
         orbitAngle - math.pi / 3,
         math.pi * 0.42,
         false,
@@ -233,28 +230,25 @@ class _SiqueLogoPainter extends CustomPainter {
       );
     }
 
-    // Geometric S-curve mark.
-    final sPath = Path()
-      ..moveTo(w * 0.63, h * 0.31)
-      ..cubicTo(w * 0.56, h * 0.21, w * 0.36, h * 0.22, w * 0.35, h * 0.36)
-      ..cubicTo(w * 0.34, h * 0.50, w * 0.66, h * 0.49, w * 0.65, h * 0.65)
-      ..cubicTo(w * 0.64, h * 0.79, w * 0.43, h * 0.80, w * 0.36, h * 0.69);
+    // Sculpted solid disc carved with asymmetric circular cutout.
+    final disc = Path()
+      ..addOval(Rect.fromCircle(center: pt(54, 54), radius: 27 * scale));
+    final cutout = Path()
+      ..addOval(Rect.fromCircle(center: pt(67, 41), radius: 14.5 * scale));
+    final crescent = Path.combine(PathOperation.difference, disc, cutout);
 
-    final sPaint = Paint()
+    final crescentPaint = Paint()
       ..color = strokeColor
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = math.max(2.2, w * 0.11);
-    canvas.drawPath(sPath, sPaint);
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.drawPath(crescent, crescentPaint);
 
-    // Forest Emerald equilibrium accent dot at upper-right tip of the S.
-    final dotCenter = Offset(w * 0.66, h * 0.30);
-    final dotRadius = math.max(2.0, w * 0.072) * dotScale;
+    // Sique Crimson equilibrium core floating inside the cutout.
     final dotPaint = Paint()
       ..color = dotColor
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(dotCenter, dotRadius, dotPaint);
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.drawCircle(pt(67, 41), (7.5 * scale) * dotScale, dotPaint);
   }
 
   @override
