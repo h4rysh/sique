@@ -3,6 +3,29 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+/// Non-destructive cold-launch metadata used to decide whether to play or
+/// bypass the Eclipse Wedge Spatial Portal before `runApp()`.
+class LaunchPortalContext {
+  const LaunchPortalContext({
+    required this.hasPendingWidgetAction,
+    required this.isNonLauncherIntent,
+    required this.isRestoredState,
+    required this.isPreApi31,
+  });
+
+  /// Safe bypass defaults used on non-Android platforms and headless tests.
+  const LaunchPortalContext.bypass()
+    : hasPendingWidgetAction = false,
+      isNonLauncherIntent = true,
+      isRestoredState = false,
+      isPreApi31 = false;
+
+  final bool hasPendingWidgetAction;
+  final bool isNonLauncherIntent;
+  final bool isRestoredState;
+  final bool isPreApi31;
+}
+
 /// Pushes remaining daily calories & macros to the native Android Home Widget.
 class HomeWidgetSyncService {
   const HomeWidgetSyncService._();
@@ -66,6 +89,28 @@ class HomeWidgetSyncService {
       // Safe no-op in headless/test environments
     } on PlatformException {
       // Safe no-op if widget not pinned
+    }
+  }
+
+  /// Non-destructively peeks cold-launch context from Android before `runApp()`
+  /// without clearing any pending widget deep-link action.
+  static Future<LaunchPortalContext> peekLaunchPortalContext() async {
+    if (!_isAndroid) return const LaunchPortalContext.bypass();
+    try {
+      final raw = await _channel.invokeMapMethod<String, Object?>(
+        'getLaunchPortalContext',
+      );
+      if (raw == null) return const LaunchPortalContext.bypass();
+      return LaunchPortalContext(
+        hasPendingWidgetAction: raw['hasPendingWidgetAction'] == true,
+        isNonLauncherIntent: raw['isNonLauncherIntent'] == true,
+        isRestoredState: raw['isRestoredState'] == true,
+        isPreApi31: raw['isPreApi31'] == true,
+      );
+    } on MissingPluginException {
+      return const LaunchPortalContext.bypass();
+    } on PlatformException {
+      return const LaunchPortalContext.bypass();
     }
   }
 

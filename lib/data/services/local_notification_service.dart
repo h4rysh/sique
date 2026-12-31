@@ -354,6 +354,19 @@ class LocalNotificationService {
     return route;
   }
 
+  /// Lightweight pre-`runApp()` check returning whether a notification tap
+  /// cold-launched the app, without initializing timezones or handlers.
+  static Future<bool> peekDidNotificationLaunchApp() async {
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return false;
+    try {
+      final details = await FlutterLocalNotificationsPlugin()
+          .getNotificationAppLaunchDetails();
+      return details?.didNotificationLaunchApp ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> initialize() async {
     if (_initialized) return;
     try {

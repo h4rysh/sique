@@ -186,6 +186,67 @@ class _SiqueLogoMarkState extends State<SiqueLogoMark>
   }
 }
 
+/// Pure analytical geometry for Sique's canonical Eclipse Wedge mark on the
+/// `108×108` viewport shared with Android adaptive/monochrome vectors.
+///
+/// Builds the two-arc crescent path directly with [Path.arcToPoint] (matching
+/// `M80.12,47.17 A27,27 0 1,1 60.83,27.88 A14.5,14.5 0 0,0 80.12,47.17 Z`)
+/// and caches it per rounded square size so neither [SiqueLogoMark] nor the
+/// cold-launch portal recomputes [Path.combine] on every frame.
+abstract final class EclipseWedgeGeometry {
+  static const double viewport = 108.0;
+  static const double discCenterX = 54.0;
+  static const double discCenterY = 54.0;
+  static const double discRadius = 27.0;
+  static const double coreCenterX = 67.0;
+  static const double coreCenterY = 41.0;
+  static const double cutoutRadius = 14.5;
+  static const double coreRadius = 7.5;
+
+  /// Exact Android 12+ splash icon container size in logical pixels.
+  static const double androidSplashIconSize = 288.0;
+
+  static final Map<int, Path> _crescentCache = <int, Path>{};
+
+  /// Returns a cached crescent [Path] centered at `(0, 0)` for a square of
+  /// side length [size].
+  static Path cachedCrescentPath(double size) {
+    final key = (size * 100).round();
+    return _crescentCache.putIfAbsent(key, () {
+      if (_crescentCache.length > 32) {
+        _crescentCache.clear();
+      }
+      final scale = size / viewport;
+      Offset pt(double x, double y) =>
+          Offset((x - discCenterX) * scale, (y - discCenterY) * scale);
+      return Path()
+        ..moveTo(pt(80.12, 47.17).dx, pt(80.12, 47.17).dy)
+        ..arcToPoint(
+          pt(60.83, 27.88),
+          radius: Radius.circular(discRadius * scale),
+          largeArc: true,
+          clockwise: true,
+        )
+        ..arcToPoint(
+          pt(80.12, 47.17),
+          radius: Radius.circular(cutoutRadius * scale),
+          largeArc: false,
+          clockwise: false,
+        )
+        ..close();
+    });
+  }
+
+  /// Crimson core offset relative to the center of a square of side [size].
+  static Offset coreOffsetFromCenter(double size) {
+    final scale = size / viewport;
+    return Offset(
+      (coreCenterX - discCenterX) * scale,
+      (coreCenterY - discCenterY) * scale,
+    );
+  }
+}
+
 class _SiqueLogoPainter extends CustomPainter {
   _SiqueLogoPainter({
     required this.strokeColor,
@@ -210,9 +271,10 @@ class _SiqueLogoPainter extends CustomPainter {
     final oy = (size.height - s) / 2;
     final scale = s / 108.0;
 
-    // Normalize to the exact 108x108 Eclipse Wedge viewport used by Android
-    // adaptive/monochrome vectors and web/PWA icons.
-    Offset pt(double x, double y) => Offset(ox + x * scale, oy + y * scale);
+    // Normalize to the exact 108x108 Eclipse Wedge viewport using the cached
+    // analytical crescent path (zero per-frame Path.combine allocation).
+    canvas.save();
+    canvas.translate(ox + s / 2, oy + s / 2);
 
     // Optional subtle rotating orbit accent (Welcome hero / animated mode).
     if (showOrbitArc) {
@@ -222,7 +284,7 @@ class _SiqueLogoPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeWidth = math.max(1.4, 3.2 * scale);
       canvas.drawArc(
-        Rect.fromCircle(center: pt(54, 54), radius: 38 * scale),
+        Rect.fromCircle(center: Offset.zero, radius: 38 * scale),
         orbitAngle - math.pi / 3,
         math.pi * 0.42,
         false,
@@ -230,25 +292,23 @@ class _SiqueLogoPainter extends CustomPainter {
       );
     }
 
-    // Sculpted solid disc carved with asymmetric circular cutout.
-    final disc = Path()
-      ..addOval(Rect.fromCircle(center: pt(54, 54), radius: 27 * scale));
-    final cutout = Path()
-      ..addOval(Rect.fromCircle(center: pt(67, 41), radius: 14.5 * scale));
-    final crescent = Path.combine(PathOperation.difference, disc, cutout);
-
     final crescentPaint = Paint()
       ..color = strokeColor
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
-    canvas.drawPath(crescent, crescentPaint);
+    canvas.drawPath(EclipseWedgeGeometry.cachedCrescentPath(s), crescentPaint);
 
     // Sique Crimson equilibrium core floating inside the cutout.
     final dotPaint = Paint()
       ..color = dotColor
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
-    canvas.drawCircle(pt(67, 41), (7.5 * scale) * dotScale, dotPaint);
+    canvas.drawCircle(
+      EclipseWedgeGeometry.coreOffsetFromCenter(s),
+      (EclipseWedgeGeometry.coreRadius * scale) * dotScale,
+      dotPaint,
+    );
+    canvas.restore();
   }
 
   @override

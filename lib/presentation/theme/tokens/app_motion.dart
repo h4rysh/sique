@@ -104,6 +104,18 @@ class AppMotion {
   /// 12s. Welcome logo outer orbit rotation cycle.
   static const Duration orbitCycle = Duration(seconds: 12);
 
+  /// 400ms. Total Eclipse Wedge Spatial Portal cold-launch duration.
+  static const Duration launchPortal = Duration(milliseconds: 400);
+
+  /// 250ms. Point at which the launch portal releases pointer & semantics blocks.
+  static const Duration launchPortalTouchUnlock = Duration(milliseconds: 250);
+
+  /// 800ms. Hard fail-safe ceiling timer for a stalled launch portal ticker.
+  static const Duration launchPortalWatchdog = Duration(milliseconds: 800);
+
+  /// 60ms. Mark fade-in duration on API 26–30 where OS splash lacks an icon.
+  static const Duration launchPortalPreApi31Fade = Duration(milliseconds: 60);
+
   // ===========================================================================
   // Standard Animation Curves
   // ===========================================================================

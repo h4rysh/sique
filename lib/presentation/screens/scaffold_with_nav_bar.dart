@@ -48,6 +48,19 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
   late final AnimationController _tabController;
   late final CurvedAnimation _tabCurve;
   bool _disableAnimations = false;
+  ProviderSubscription<bool>? _portalWarmupSub;
+
+  void _warmDefaultFoodBrowse() {
+    if (!mounted) return;
+    try {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(defaultFoodBrowseProvider);
+    } catch (_) {
+      // Best-effort speculative warmup; FoodSearchScreen handles errors explicitly.
+    }
+  }
 
   @override
   void initState() {
@@ -66,16 +79,22 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
       curve: AppMotion.stitchEaseOut,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        try {
-          ProviderScope.containerOf(
-            context,
-            listen: false,
-          ).read(defaultFoodBrowseProvider);
-        } catch (_) {
-          // Best-effort speculative warmup; FoodSearchScreen handles errors explicitly.
-        }
+      if (!mounted) return;
+      final container = ProviderScope.containerOf(context, listen: false);
+      if (!container.read(launchPortalActiveProvider)) {
+        _warmDefaultFoodBrowse();
+        return;
       }
+      _portalWarmupSub = container.listen<bool>(launchPortalActiveProvider, (
+        prev,
+        next,
+      ) {
+        if (!next) {
+          _portalWarmupSub?.close();
+          _portalWarmupSub = null;
+          _warmDefaultFoodBrowse();
+        }
+      });
     });
   }
 
@@ -90,6 +109,8 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
 
   @override
   void dispose() {
+    _portalWarmupSub?.close();
+    _portalWarmupSub = null;
     _tabCurve.dispose();
     _tabController.dispose();
     super.dispose();

@@ -13,10 +13,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sique/data/local/app_database.dart';
 import 'package:sique/data/services/crashlytics_telemetry.dart';
+import 'package:sique/data/services/home_widget_sync_service.dart';
+import 'package:sique/data/services/local_notification_service.dart';
 import 'package:sique/domain/constants/app_metadata.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/screens/onboarding/onboarding_coordinator.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
+import 'package:sique/presentation/widgets/sique_launch_portal.dart';
 import 'package:sique/presentation/widgets/sique_lottie.dart';
 import 'package:sique/presentation/widgets/sique_sheet_depth_host.dart';
 import 'package:sique/presentation/widgets/sique_theme_wipe.dart';
@@ -159,6 +162,44 @@ final class _SiqueProviderObserver extends ProviderObserver {
   }
 }
 
+/// Pure launch-portal gating decision evaluated synchronously before `runApp()`
+/// so authenticated users' tenant-scoped `onboarding_completed` flag is read
+/// from the active session rather than `'default_user'`.
+@visibleForTesting
+({bool showLaunchPortal, String outcome}) resolveLaunchPortalDecision({
+  required AppDatabase db,
+  required LaunchPortalContext launchCtx,
+  required bool didNotifLaunch,
+}) {
+  if (launchCtx.hasPendingWidgetAction) {
+    return (showLaunchPortal: false, outcome: 'bypass_widget');
+  }
+  if (didNotifLaunch) {
+    return (showLaunchPortal: false, outcome: 'bypass_notif');
+  }
+  if (launchCtx.isNonLauncherIntent) {
+    return (showLaunchPortal: false, outcome: 'bypass_intent');
+  }
+  if (launchCtx.isRestoredState) {
+    return (showLaunchPortal: false, outcome: 'bypass_restore');
+  }
+  final session = db.getAccountSession();
+  final hasActiveSession =
+      session != null && session.isAuthenticated && session.id.isNotEmpty;
+  final rawFlag = hasActiveSession
+      ? db.settingsDao.getSetting(
+          'onboarding_completed',
+          'false',
+          userId: session.id,
+        )
+      : db.getSetting('onboarding_completed', 'false');
+  final isOnboarded = rawFlag.toLowerCase() == 'true';
+  if (!hasActiveSession || !isOnboarded) {
+    return (showLaunchPortal: false, outcome: 'bypass_onboarding');
+  }
+  return (showLaunchPortal: true, outcome: 'completed');
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _configureGlobalErrorBoundaries();
@@ -189,14 +230,21 @@ Future<void> main() async {
   }
 
   // Android 15 & modern mobile edge-to-edge system UI configuration
+  final initialIsDark =
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+      Brightness.dark;
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
+    SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
+      statusBarIconBrightness: initialIsDark
+          ? Brightness.light
+          : Brightness.dark,
+      statusBarBrightness: initialIsDark ? Brightness.dark : Brightness.light,
       systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarIconBrightness: initialIsDark
+          ? Brightness.light
+          : Brightness.dark,
       systemNavigationBarDividerColor: Colors.transparent,
       systemNavigationBarContrastEnforced: false,
       systemStatusBarContrastEnforced: false,
@@ -205,12 +253,17 @@ Future<void> main() async {
 
   Object? startupError;
 
-  // Startup try/catch guard for AppDatabase.open() run concurrently with Firebase init (PERF-03)
+  // Startup try/catch guard for AppDatabase.open() run concurrently with
+  // Firebase init and non-destructive cold-launch bypass peeks (PERF-03).
   final startupResults = await Future.wait<Object?>([
     initializeFirebase(),
     _openDatabase((e) => startupError = e),
+    HomeWidgetSyncService.peekLaunchPortalContext(),
+    LocalNotificationService.peekDidNotificationLaunchApp(),
   ]);
   final db = startupResults[1] as AppDatabase?;
+  final launchCtx = startupResults[2] as LaunchPortalContext;
+  final didNotifLaunch = startupResults[3] as bool;
 
   // Safe error UI fallback when database fails fatally
   if (db == null) {
@@ -259,11 +312,29 @@ Future<void> main() async {
   if (db.isInMemory) {
     CrashlyticsTelemetry.logBreadcrumb('startup:volatile_storage_fallback');
   }
+  final decision = resolveLaunchPortalDecision(
+    db: db,
+    launchCtx: launchCtx,
+    didNotifLaunch: didNotifLaunch,
+  );
+  final showLaunchPortal = decision.showLaunchPortal;
+  final launchPortalOutcome = decision.outcome;
+
   runApp(
     ProviderScope(
       observers: const [_SiqueProviderObserver()],
-      overrides: [databaseProvider.overrideWithValue(db)],
-      child: SiqueApp(isVolatileStorage: db.isInMemory),
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        launchPortalActiveProvider.overrideWith(
+          () => LaunchPortalActiveNotifier(showLaunchPortal),
+        ),
+      ],
+      child: SiqueApp(
+        isVolatileStorage: db.isInMemory,
+        showLaunchPortal: showLaunchPortal,
+        isPreApi31: launchCtx.isPreApi31,
+        launchPortalOutcome: launchPortalOutcome,
+      ),
     ),
   );
 }
@@ -389,9 +460,18 @@ class _DatabaseErrorFallbackAppState extends State<DatabaseErrorFallbackApp> {
 
 /// Sique Root Application.
 class SiqueApp extends ConsumerStatefulWidget {
-  const SiqueApp({super.key, this.isVolatileStorage = false});
+  const SiqueApp({
+    super.key,
+    this.isVolatileStorage = false,
+    this.showLaunchPortal = false,
+    this.isPreApi31 = false,
+    this.launchPortalOutcome = 'bypass',
+  });
 
   final bool isVolatileStorage;
+  final bool showLaunchPortal;
+  final bool isPreApi31;
+  final String launchPortalOutcome;
 
   @override
   ConsumerState<SiqueApp> createState() => _SiqueAppState();
@@ -401,12 +481,28 @@ class _SiqueAppState extends ConsumerState<SiqueApp> {
   final SiqueSheetDepthController _depthController =
       SiqueSheetDepthController();
   bool _bannerDismissed = false;
+  bool _warmupStarted = false;
 
   @override
   void initState() {
     super.initState();
+    if (!widget.showLaunchPortal) {
+      _onPortalCompleteOrBypass();
+    }
+  }
+
+  void _onPortalCompleteOrBypass() {
+    if (_warmupStarted) return;
+    _warmupStarted = true;
     unawaited(SiqueLottie.preloadAll());
     unawaited(ref.read(notificationServiceProvider).initialize());
+    if (mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(launchPortalActiveProvider.notifier).setActive(false);
+        }
+      });
+    }
   }
 
   @override
@@ -467,60 +563,69 @@ class _SiqueAppState extends ConsumerState<SiqueApp> {
                 child: child!,
               ),
             );
+            final Widget rootBody;
             if (!widget.isVolatileStorage || _bannerDismissed) {
-              return content;
-            }
-            return Column(
-              children: [
-                Material(
-                  color: context.sc.warning,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 16,
-                            color: context.sc.background,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Temporary storage active: logs will not persist after closing Sique.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: context.sc.background,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Dismiss storage warning',
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            icon: Icon(
-                              Icons.close_rounded,
-                              size: 18,
+              rootBody = content;
+            } else {
+              rootBody = Column(
+                children: [
+                  Material(
+                    color: context.sc.warning,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 16,
                               color: context.sc.background,
                             ),
-                            onPressed: () =>
-                                setState(() => _bannerDismissed = true),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Temporary storage active: logs will not persist after closing Sique.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.sc.background,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Dismiss storage warning',
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: context.sc.background,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _bannerDismissed = true),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(child: content),
-              ],
+                  Expanded(child: content),
+                ],
+              );
+            }
+            return SiqueLaunchPortalHost(
+              enabled: widget.showLaunchPortal,
+              isPreApi31: widget.isPreApi31,
+              outcomeTag: widget.launchPortalOutcome,
+              onCompleteOrBypass: _onPortalCompleteOrBypass,
+              child: rootBody,
             );
           },
           home: const OnboardingCoordinator(),
