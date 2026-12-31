@@ -402,7 +402,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                       scaleDown: 0.95,
                       onTap: _pickTime,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 38),
+                        constraints: const BoxConstraints(minHeight: 48),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -474,7 +474,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                                     _selectMeal(MealType.orderedSlots[i]),
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
-                                    minHeight: 38,
+                                    minHeight: 48,
                                   ),
                                   child: AnimatedContainer(
                                     duration:
@@ -614,7 +614,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                         onDismissed: (_) {
                           AppFeedback.playPair(
                             haptic: SiqueHaptic.warning,
-                            sound: SiqueSound.errorKnock,
+                            sound: SiqueSound.deleteUndo,
                           );
                           notifier.removeItem(item.id);
                           _recordRemovedForUndo(item, index);
@@ -639,7 +639,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                             ): () {
                               AppFeedback.playPair(
                                 haptic: SiqueHaptic.warning,
-                                sound: SiqueSound.errorKnock,
+                                sound: SiqueSound.deleteUndo,
                               );
                               notifier.removeItem(item.id);
                               _recordRemovedForUndo(item, index);
@@ -770,7 +770,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                                       onTap: () {
                                         AppFeedback.playPair(
                                           haptic: SiqueHaptic.warning,
-                                          sound: SiqueSound.errorKnock,
+                                          sound: SiqueSound.deleteUndo,
                                         );
                                         notifier.removeItem(item.id);
                                         _recordRemovedForUndo(item, index);

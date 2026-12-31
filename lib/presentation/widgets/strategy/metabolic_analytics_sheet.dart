@@ -124,7 +124,6 @@ class MetabolicAnalyticsSheet extends ConsumerWidget {
         ],
         Flexible(
           child: SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               AppSpacing.md,

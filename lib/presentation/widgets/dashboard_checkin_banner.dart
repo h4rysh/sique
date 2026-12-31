@@ -163,7 +163,6 @@ class DashboardCheckInBanner extends ConsumerWidget {
         borderRadius: AppRadii.cardLarge,
         borderColor: sc.accent.withValues(alpha: 0.35),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        onTap: () => _openCheckInRitual(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,

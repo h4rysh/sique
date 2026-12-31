@@ -34,7 +34,6 @@ class CheckinRitualStep1View extends StatelessWidget {
     final isZero = delta.abs() < 0.5;
 
     return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,7 +247,6 @@ class CheckinRitualStep2View extends StatelessWidget {
     final sc = context.sc;
 
     return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

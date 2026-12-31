@@ -183,10 +183,12 @@ class SiqueThemeWipeHostState extends State<SiqueThemeWipeHost>
   Future<void> triggerWipe({
     required Offset? origin,
     required VoidCallback onSwitchTheme,
+    VoidCallback? onAnimationStart,
   }) {
     return triggerReveal(
       origin: origin,
       onCommit: onSwitchTheme,
+      onAnimationStart: onAnimationStart,
       duration: const Duration(milliseconds: 420),
     );
   }

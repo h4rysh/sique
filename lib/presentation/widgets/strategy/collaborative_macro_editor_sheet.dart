@@ -142,7 +142,6 @@ class _CollaborativeMacroEditorSheetState
             padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 18),
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const ClampingScrollPhysics(),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -403,7 +402,7 @@ class _CollaborativeMacroEditorSheetState
             return '$c percent carbs, ${100 - c} percent fat';
           },
           onChanged: (v) {
-            AppHaptics.selectionClick();
+            AppHaptics.detent();
             setState(() => _carbSharePct = v);
           },
         ),
@@ -442,7 +441,7 @@ class _CollaborativeMacroEditorSheetState
                   color: _allocationType == type ? sc.accent : sc.cardBorder,
                 ),
                 onSelected: (_) {
-                  AppHaptics.selectionClick();
+                  AppHaptics.detent();
                   setState(() => _allocationType = type);
                 },
               ),

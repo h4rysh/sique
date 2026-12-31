@@ -282,119 +282,120 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                     child: RepaintBoundary(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(AppRadii.pill),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.sc.dockBackground,
-                              borderRadius: BorderRadius.circular(
-                                AppRadii.pill,
+                        child: Builder(
+                          builder: (context) {
+                            final highContrast = MediaQuery.highContrastOf(
+                              context,
+                            );
+                            final dockInner = Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 6,
                               ),
-                              border: Border.all(
-                                color: context.sc.dockBorder,
-                                width: 1,
+                              decoration: BoxDecoration(
+                                color: highContrast
+                                    ? context.sc.cardElevated
+                                    : context.sc.dockBackground,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.pill,
+                                ),
+                                border: Border.all(
+                                  color: highContrast
+                                      ? context.sc.textPrimary.withValues(
+                                          alpha: 0.35,
+                                        )
+                                      : context.sc.dockBorder,
+                                  width: highContrast ? 1.5 : 1,
+                                ),
                               ),
-                            ),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 58),
-                              child: Row(
-                                children: [
-                                  // 1. Dashboard Tab
-                                  _buildNavItem(
-                                    index: 0,
-                                    icon: Icons.grid_view_outlined,
-                                    selectedIcon: Icons.grid_view_rounded,
-                                    label: 'Dashboard',
-                                  ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 58,
+                                ),
+                                child: Row(
+                                  children: [
+                                    // 1. Dashboard Tab
+                                    _buildNavItem(
+                                      index: 0,
+                                      icon: Icons.grid_view_outlined,
+                                      selectedIcon: Icons.grid_view_rounded,
+                                      label: 'Dashboard',
+                                    ),
 
-                                  // 2. Log Tab
-                                  _buildNavItem(
-                                    index: 1,
-                                    icon: Icons.restaurant_menu_rounded,
-                                    selectedIcon: Icons.restaurant_rounded,
-                                    label: 'Food Log',
-                                  ),
+                                    // 2. Log Tab
+                                    _buildNavItem(
+                                      index: 1,
+                                      icon: Icons.restaurant_menu_rounded,
+                                      selectedIcon: Icons.restaurant_rounded,
+                                      label: 'Food Log',
+                                    ),
 
-                                  // 3. Center Floating Action Button (+)
-                                  // Fixed 56dp slot so the 4 labeled tabs get generous width
-                                  SizedBox(
-                                    width: 56,
-                                    child: Center(
-                                      heightFactor: 1.0,
-                                      child: Semantics(
-                                        button: true,
-                                        label: 'Open quick actions menu',
-                                        hint:
-                                            'Long press to search food directly',
-                                        onTap: () {
-                                          AppHaptics.mediumImpact();
-                                          _openQuickActions(context);
-                                        },
-                                        onLongPress: () {
-                                          AppHaptics.heavyImpact();
-                                          Navigator.push(
-                                            context,
-                                            FoodSearchScreen.route(),
-                                          );
-                                        },
-                                        child: ExcludeSemantics(
-                                          child: SiqueBouncy(
-                                            haptic: SiqueHaptic.medium,
-                                            hapticOnPressDown: true,
-                                            scaleDown: 0.92,
-                                            onTap: () {
-                                              _openQuickActions(context);
-                                            },
-                                            onLongPress: () {
-                                              Navigator.push(
-                                                context,
-                                                FoodSearchScreen.route(),
-                                              );
-                                            },
-                                            child: KeyedSubtree(
-                                              key: _fabKey,
-                                              child: Container(
-                                                key: const Key(
-                                                  'center_action_fab',
-                                                ),
-                                                width: 48,
-                                                height: 48,
-                                                decoration: BoxDecoration(
-                                                  color: context
-                                                      .sc
-                                                      .buttonBackground,
-                                                  shape: BoxShape.circle,
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color:
-                                                          context.sc.cardShadow,
-                                                      blurRadius: 12,
-                                                      offset: const Offset(
-                                                        0,
-                                                        4,
+                                    // 3. Center Floating Action Button (+)
+                                    // Fixed 56dp slot so the 4 labeled tabs get generous width
+                                    SizedBox(
+                                      width: 56,
+                                      child: Center(
+                                        heightFactor: 1.0,
+                                        child: Semantics(
+                                          button: true,
+                                          label: 'Open quick actions menu',
+                                          hint:
+                                              'Long press to search food directly',
+                                          onTap: () {
+                                            AppHaptics.mediumImpact();
+                                            _openQuickActions(context);
+                                          },
+                                          onLongPress: () {
+                                            AppHaptics.heavyImpact();
+                                            Navigator.push(
+                                              context,
+                                              FoodSearchScreen.route(),
+                                            );
+                                          },
+                                          child: ExcludeSemantics(
+                                            child: SiqueBouncy(
+                                              haptic: SiqueHaptic.medium,
+                                              hapticOnPressDown: true,
+                                              scaleDown: 0.92,
+                                              onTap: () {
+                                                _openQuickActions(context);
+                                              },
+                                              onLongPress: () {
+                                                Navigator.push(
+                                                  context,
+                                                  FoodSearchScreen.route(),
+                                                );
+                                              },
+                                              child: KeyedSubtree(
+                                                key: _fabKey,
+                                                child: Container(
+                                                  key: const Key(
+                                                    'center_action_fab',
+                                                  ),
+                                                  width: 48,
+                                                  height: 48,
+                                                  decoration: BoxDecoration(
+                                                    color: context
+                                                        .sc
+                                                        .buttonBackground,
+                                                    shape: BoxShape.circle,
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: context
+                                                            .sc
+                                                            .cardShadow,
+                                                        blurRadius: 12,
+                                                        offset: const Offset(
+                                                          0,
+                                                          4,
+                                                        ),
                                                       ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                child: AnimatedScale(
-                                                  scale: _quickActionsOpen
-                                                      ? 0.92
-                                                      : 1.0,
-                                                  duration:
-                                                      MediaQuery.disableAnimationsOf(
-                                                        context,
-                                                      )
-                                                      ? Duration.zero
-                                                      : AppMotion.fast,
-                                                  curve: AppMotion.stitchSpring,
-                                                  child: AnimatedRotation(
-                                                    turns: _quickActionsOpen
-                                                        ? 0.125
-                                                        : 0.0,
+                                                    ],
+                                                  ),
+                                                  child: AnimatedScale(
+                                                    scale: _quickActionsOpen
+                                                        ? 0.92
+                                                        : 1.0,
                                                     duration:
                                                         MediaQuery.disableAnimationsOf(
                                                           context,
@@ -403,11 +404,25 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                                                         : AppMotion.fast,
                                                     curve:
                                                         AppMotion.stitchSpring,
-                                                    child: Icon(
-                                                      Icons.add_rounded,
-                                                      color:
-                                                          context.sc.buttonText,
-                                                      size: 28,
+                                                    child: AnimatedRotation(
+                                                      turns: _quickActionsOpen
+                                                          ? 0.125
+                                                          : 0.0,
+                                                      duration:
+                                                          MediaQuery.disableAnimationsOf(
+                                                            context,
+                                                          )
+                                                          ? Duration.zero
+                                                          : AppMotion.fast,
+                                                      curve: AppMotion
+                                                          .stitchSpring,
+                                                      child: Icon(
+                                                        Icons.add_rounded,
+                                                        color: context
+                                                            .sc
+                                                            .buttonText,
+                                                        size: 28,
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
@@ -417,27 +432,36 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                                         ),
                                       ),
                                     ),
-                                  ),
 
-                                  // 4. Strategy Tab
-                                  _buildNavItem(
-                                    index: 2,
-                                    icon: Icons.hub_outlined,
-                                    selectedIcon: Icons.hub_rounded,
-                                    label: 'Strategy',
-                                  ),
+                                    // 4. Strategy Tab
+                                    _buildNavItem(
+                                      index: 2,
+                                      icon: Icons.hub_outlined,
+                                      selectedIcon: Icons.hub_rounded,
+                                      label: 'Strategy',
+                                    ),
 
-                                  // 5. More Tab
-                                  _buildNavItem(
-                                    index: 3,
-                                    icon: Icons.more_horiz_outlined,
-                                    selectedIcon: Icons.more_horiz_rounded,
-                                    label: 'More',
-                                  ),
-                                ],
+                                    // 5. More Tab
+                                    _buildNavItem(
+                                      index: 3,
+                                      icon: Icons.more_horiz_outlined,
+                                      selectedIcon: Icons.more_horiz_rounded,
+                                      label: 'More',
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                            return highContrast
+                                ? dockInner
+                                : BackdropFilter(
+                                    filter: ImageFilter.blur(
+                                      sigmaX: 20,
+                                      sigmaY: 20,
+                                    ),
+                                    child: dockInner,
+                                  );
+                          },
                         ),
                       ),
                     ),
@@ -504,13 +528,11 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
     );
   }
 
-  static ({double selectedScale, double rotationTurns}) _tabChoreography(
-    int index,
-  ) => switch (index) {
-    0 => (selectedScale: 1.08, rotationTurns: 0.0),
-    1 => (selectedScale: 1.06, rotationTurns: 0.011),
-    2 => (selectedScale: 1.06, rotationTurns: 0.033),
-    _ => (selectedScale: 1.06, rotationTurns: 0.0),
+  static double _tabSelectedScale(int index) => switch (index) {
+    0 => 1.08,
+    1 => 1.06,
+    2 => 1.06,
+    _ => 1.06,
   };
 
   Widget _buildNavItem({
@@ -529,7 +551,7 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final animDuration = disableAnimations ? Duration.zero : AppMotion.micro;
     final pillDuration = disableAnimations ? Duration.zero : AppMotion.fast;
-    final choreography = _tabChoreography(index);
+    final selectedScale = _tabSelectedScale(index);
 
     return Expanded(
       child: Semantics(
@@ -544,7 +566,7 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
             onTap: () => _onTabSelected(index),
             child: AnimatedContainer(
               duration: pillDuration,
-              curve: AppMotion.fluidPill,
+              curve: AppMotion.easeOut,
               margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               decoration: BoxDecoration(
@@ -562,11 +584,11 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                   AnimatedSlide(
                     offset: Offset(0, isSelected ? -0.10 : 0.0),
                     duration: pillDuration,
-                    curve: AppMotion.stitchSpring,
+                    curve: AppMotion.easeOut,
                     child: AnimatedScale(
-                      scale: isSelected ? choreography.selectedScale : 1.0,
+                      scale: isSelected ? selectedScale : 1.0,
                       duration: pillDuration,
-                      curve: AppMotion.stitchSpring,
+                      curve: AppMotion.easeOut,
                       child: SiqueMorphIcon(
                         icon: effectiveIcon,
                         color: color,
@@ -585,7 +607,7 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: color,
-                      letterSpacing: -0.1,
+                      letterSpacing: 0.1,
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,

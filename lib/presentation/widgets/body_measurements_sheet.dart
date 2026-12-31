@@ -489,7 +489,6 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
           padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 16),
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            physics: const ClampingScrollPhysics(),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

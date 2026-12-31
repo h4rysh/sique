@@ -62,8 +62,10 @@ class CheckinHistorySheet extends ConsumerWidget {
         .revertLastCheckIn();
     if (!context.mounted) return;
     if (reverted) {
-      AppHaptics.warningFeedback();
-      AppSounds.errorKnock();
+      AppFeedback.playPair(
+        haptic: SiqueHaptic.medium,
+        sound: SiqueSound.deleteUndo,
+      );
       final navigator = Navigator.of(context);
       final bg = sc.cardElevated;
       if (navigator.canPop()) {
@@ -206,7 +208,6 @@ class CheckinHistorySheet extends ConsumerWidget {
                 ] else
                   Flexible(
                     child: ListView.separated(
-                      physics: const ClampingScrollPhysics(),
                       itemCount: history.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
@@ -342,7 +343,7 @@ class CheckinHistorySheet extends ConsumerWidget {
                                           alpha: 0.45,
                                         ),
                                       ),
-                                      minimumSize: const Size(0, 44),
+                                      minimumSize: const Size(0, 48),
                                       shape: const RoundedRectangleBorder(
                                         borderRadius: AppRadii.mdBorderRadius,
                                       ),
