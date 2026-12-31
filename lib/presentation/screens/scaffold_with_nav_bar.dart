@@ -2,11 +2,15 @@ import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/services/home_widget_sync_service.dart';
+import '../../domain/models/food_models.dart';
+import '../../domain/models/user_profile.dart';
 import '../../domain/services/notification_schedule_planner.dart';
-import '../providers/food_log_providers.dart';
-import '../providers/notification_providers.dart';
+import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_lifecycle_sync_observer.dart';
+import '../widgets/food/barcode_scanner_sheet.dart';
+import '../widgets/food/quick_add_macros_sheet.dart';
 import '../widgets/sique_bouncy.dart';
 import '../widgets/sique_container_route.dart';
 import '../widgets/sique_morph_icon.dart';
@@ -154,175 +158,232 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
     }
   }
 
+  MealType _inferMealType(DateTime now) {
+    final hour = now.hour;
+    if (hour < 11) return MealType.breakfast;
+    if (hour < 15) return MealType.lunch;
+    if (hour < 18) return MealType.snacks;
+    return MealType.dinner;
+  }
+
+  void _handleWidgetAction(String action, DateTime now) {
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    switch (action) {
+      case 'open_dashboard':
+        _switchToTab(0);
+      case 'search_food':
+        _switchToTab(1);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.of(context).push(
+            FoodSearchScreen.route(
+              mealType: _inferMealType(now),
+              initialLoggedAt: now,
+            ),
+          );
+        });
+      case 'scan_barcode':
+        _switchToTab(1);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(
+            BarcodeScannerSheet.show(
+              context,
+              mealType: _inferMealType(now),
+              loggedAt: now,
+            ),
+          );
+        });
+      case 'quick_add':
+        _switchToTab(1);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(
+            QuickAddMacrosSheet.show(
+              context,
+              date: now,
+              mealType: _inferMealType(now),
+              loggedAt: now,
+            ),
+          );
+        });
+      case 'log_weight':
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(WeightLogModal.show(context));
+        });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppLifecycleSyncObserver(
       child: _NotificationDeepLinkListener(
         onNavigate: _handleNotificationRoute,
-        child: PopScope(
-          canPop: _currentIndex == 1,
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            if (_currentIndex != 1) {
-              AppHaptics.lightImpact();
-              _switchToTab(1);
-            }
-          },
-          child: SiqueSheetDepthHost(
-            child: Scaffold(
-              extendBody: true,
-              backgroundColor: context.sc.background,
-              body: Stack(
-                fit: StackFit.expand,
-                children: [
-                  for (int i = 0; i < _screens.length; i++)
-                    _buildTabPage(context, index: i, child: _screens[i]),
-                ],
-              ),
-              bottomNavigationBar: SafeArea(
-                top: false,
-                bottom: true,
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    boxShadow: Theme.of(context).brightness == Brightness.light
-                        ? const [
-                            BoxShadow(
-                              color: Color(0x0F000000),
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                            BoxShadow(
-                              color: Color(0x0C000000),
-                              blurRadius: 12,
-                              spreadRadius: -2,
-                              offset: Offset(0, 6),
-                            ),
-                          ]
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.55),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                            BoxShadow(
-                              color: context.sc.cardShadow,
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                  ),
-                  child: RepaintBoundary(
-                    child: ClipRRect(
+        child: _HomeWidgetSyncListener(
+          onAction: _handleWidgetAction,
+          child: PopScope(
+            canPop: _currentIndex == 1,
+            onPopInvokedWithResult: (didPop, result) {
+              if (didPop) return;
+              if (_currentIndex != 1) {
+                AppHaptics.lightImpact();
+                _switchToTab(1);
+              }
+            },
+            child: SiqueSheetDepthHost(
+              child: Scaffold(
+                extendBody: true,
+                backgroundColor: context.sc.background,
+                body: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (int i = 0; i < _screens.length; i++)
+                      _buildTabPage(context, index: i, child: _screens[i]),
+                  ],
+                ),
+                bottomNavigationBar: SafeArea(
+                  top: false,
+                  bottom: true,
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadii.pill),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.sc.dockBackground,
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
-                            border: Border.all(
-                              color: context.sc.dockBorder,
-                              width: 1,
+                      boxShadow:
+                          Theme.of(context).brightness == Brightness.light
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x0F000000),
+                                blurRadius: 4,
+                                offset: Offset(0, 2),
+                              ),
+                              BoxShadow(
+                                color: Color(0x0C000000),
+                                blurRadius: 12,
+                                spreadRadius: -2,
+                                offset: Offset(0, 6),
+                              ),
+                            ]
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                              BoxShadow(
+                                color: context.sc.cardShadow,
+                                blurRadius: 24,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                    ),
+                    child: RepaintBoundary(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 6,
                             ),
-                          ),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 58),
-                            child: Row(
-                              children: [
-                                // 1. Dashboard Tab
-                                _buildNavItem(
-                                  index: 0,
-                                  icon: Icons.grid_view_outlined,
-                                  selectedIcon: Icons.grid_view_rounded,
-                                  label: 'Dashboard',
-                                ),
+                            decoration: BoxDecoration(
+                              color: context.sc.dockBackground,
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.pill,
+                              ),
+                              border: Border.all(
+                                color: context.sc.dockBorder,
+                                width: 1,
+                              ),
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 58),
+                              child: Row(
+                                children: [
+                                  // 1. Dashboard Tab
+                                  _buildNavItem(
+                                    index: 0,
+                                    icon: Icons.grid_view_outlined,
+                                    selectedIcon: Icons.grid_view_rounded,
+                                    label: 'Dashboard',
+                                  ),
 
-                                // 2. Log Tab
-                                _buildNavItem(
-                                  index: 1,
-                                  icon: Icons.restaurant_menu_rounded,
-                                  selectedIcon: Icons.restaurant_rounded,
-                                  label: 'Food Log',
-                                ),
+                                  // 2. Log Tab
+                                  _buildNavItem(
+                                    index: 1,
+                                    icon: Icons.restaurant_menu_rounded,
+                                    selectedIcon: Icons.restaurant_rounded,
+                                    label: 'Food Log',
+                                  ),
 
-                                // 3. Center Floating Action Button (+)
-                                // Fixed 56dp slot so the 4 labeled tabs get generous width
-                                SizedBox(
-                                  width: 56,
-                                  child: Center(
-                                    heightFactor: 1.0,
-                                    child: Semantics(
-                                      button: true,
-                                      label: 'Open quick actions menu',
-                                      hint:
-                                          'Long press to search food directly',
-                                      onTap: () {
-                                        AppHaptics.mediumImpact();
-                                        _openQuickActions(context);
-                                      },
-                                      onLongPress: () {
-                                        AppHaptics.heavyImpact();
-                                        Navigator.push(
-                                          context,
-                                          FoodSearchScreen.route(),
-                                        );
-                                      },
-                                      child: ExcludeSemantics(
-                                        child: SiqueBouncy(
-                                          haptic: SiqueHaptic.medium,
-                                          hapticOnPressDown: true,
-                                          scaleDown: 0.92,
-                                          onTap: () {
-                                            _openQuickActions(context);
-                                          },
-                                          onLongPress: () {
-                                            Navigator.push(
-                                              context,
-                                              FoodSearchScreen.route(),
-                                            );
-                                          },
-                                          child: KeyedSubtree(
-                                            key: _fabKey,
-                                            child: Container(
-                                              key: const Key(
-                                                'center_action_fab',
-                                              ),
-                                              width: 48,
-                                              height: 48,
-                                              decoration: BoxDecoration(
-                                                color:
-                                                    context.sc.buttonBackground,
-                                                shape: BoxShape.circle,
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color:
-                                                        context.sc.cardShadow,
-                                                    blurRadius: 12,
-                                                    offset: const Offset(0, 4),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: AnimatedScale(
-                                                scale: _quickActionsOpen
-                                                    ? 0.92
-                                                    : 1.0,
-                                                duration:
-                                                    MediaQuery.disableAnimationsOf(
-                                                      context,
-                                                    )
-                                                    ? Duration.zero
-                                                    : AppMotion.fast,
-                                                curve: AppMotion.stitchSpring,
-                                                child: AnimatedRotation(
-                                                  turns: _quickActionsOpen
-                                                      ? 0.125
-                                                      : 0.0,
+                                  // 3. Center Floating Action Button (+)
+                                  // Fixed 56dp slot so the 4 labeled tabs get generous width
+                                  SizedBox(
+                                    width: 56,
+                                    child: Center(
+                                      heightFactor: 1.0,
+                                      child: Semantics(
+                                        button: true,
+                                        label: 'Open quick actions menu',
+                                        hint:
+                                            'Long press to search food directly',
+                                        onTap: () {
+                                          AppHaptics.mediumImpact();
+                                          _openQuickActions(context);
+                                        },
+                                        onLongPress: () {
+                                          AppHaptics.heavyImpact();
+                                          Navigator.push(
+                                            context,
+                                            FoodSearchScreen.route(),
+                                          );
+                                        },
+                                        child: ExcludeSemantics(
+                                          child: SiqueBouncy(
+                                            haptic: SiqueHaptic.medium,
+                                            hapticOnPressDown: true,
+                                            scaleDown: 0.92,
+                                            onTap: () {
+                                              _openQuickActions(context);
+                                            },
+                                            onLongPress: () {
+                                              Navigator.push(
+                                                context,
+                                                FoodSearchScreen.route(),
+                                              );
+                                            },
+                                            child: KeyedSubtree(
+                                              key: _fabKey,
+                                              child: Container(
+                                                key: const Key(
+                                                  'center_action_fab',
+                                                ),
+                                                width: 48,
+                                                height: 48,
+                                                decoration: BoxDecoration(
+                                                  color: context
+                                                      .sc
+                                                      .buttonBackground,
+                                                  shape: BoxShape.circle,
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color:
+                                                          context.sc.cardShadow,
+                                                      blurRadius: 12,
+                                                      offset: const Offset(
+                                                        0,
+                                                        4,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: AnimatedScale(
+                                                  scale: _quickActionsOpen
+                                                      ? 0.92
+                                                      : 1.0,
                                                   duration:
                                                       MediaQuery.disableAnimationsOf(
                                                         context,
@@ -330,11 +391,24 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                                                       ? Duration.zero
                                                       : AppMotion.fast,
                                                   curve: AppMotion.stitchSpring,
-                                                  child: Icon(
-                                                    Icons.add_rounded,
-                                                    color:
-                                                        context.sc.buttonText,
-                                                    size: 28,
+                                                  child: AnimatedRotation(
+                                                    turns: _quickActionsOpen
+                                                        ? 0.125
+                                                        : 0.0,
+                                                    duration:
+                                                        MediaQuery.disableAnimationsOf(
+                                                          context,
+                                                        )
+                                                        ? Duration.zero
+                                                        : AppMotion.fast,
+                                                    curve:
+                                                        AppMotion.stitchSpring,
+                                                    child: Icon(
+                                                      Icons.add_rounded,
+                                                      color:
+                                                          context.sc.buttonText,
+                                                      size: 28,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -344,24 +418,24 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar>
                                       ),
                                     ),
                                   ),
-                                ),
 
-                                // 4. Strategy Tab
-                                _buildNavItem(
-                                  index: 2,
-                                  icon: Icons.hub_outlined,
-                                  selectedIcon: Icons.hub_rounded,
-                                  label: 'Strategy',
-                                ),
+                                  // 4. Strategy Tab
+                                  _buildNavItem(
+                                    index: 2,
+                                    icon: Icons.hub_outlined,
+                                    selectedIcon: Icons.hub_rounded,
+                                    label: 'Strategy',
+                                  ),
 
-                                // 5. More Tab
-                                _buildNavItem(
-                                  index: 3,
-                                  icon: Icons.more_horiz_outlined,
-                                  selectedIcon: Icons.more_horiz_rounded,
-                                  label: 'More',
-                                ),
-                              ],
+                                  // 5. More Tab
+                                  _buildNavItem(
+                                    index: 3,
+                                    icon: Icons.more_horiz_outlined,
+                                    selectedIcon: Icons.more_horiz_rounded,
+                                    label: 'More',
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -570,4 +644,90 @@ class _NotificationDeepLinkListenerState
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Lightweight Riverpod wrapper inside [ScaffoldWithNavBar] that keeps the
+/// native Android home-screen widgets synced to today's nutrition totals and
+/// routes cold/warm widget deep-link taps.
+class _HomeWidgetSyncListener extends ConsumerStatefulWidget {
+  const _HomeWidgetSyncListener({required this.onAction, required this.child});
+
+  final void Function(String action, DateTime now) onAction;
+  final Widget child;
+
+  @override
+  ConsumerState<_HomeWidgetSyncListener> createState() =>
+      _HomeWidgetSyncListenerState();
+}
+
+class _HomeWidgetSyncListenerState
+    extends ConsumerState<_HomeWidgetSyncListener> {
+  Timer? _syncDebounce;
+
+  @override
+  void initState() {
+    super.initState();
+    HomeWidgetSyncService.setActionHandler((action) {
+      if (!mounted) return;
+      if (ref.read(authNotifierProvider) is! AuthAuthenticated) return;
+      final now = ref.read(clockProvider)();
+      widget.onAction(action, now);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final pending = await HomeWidgetSyncService.consumePendingAction();
+      if (!mounted || pending == null) return;
+      if (ref.read(authNotifierProvider) is! AuthAuthenticated) return;
+      final now = ref.read(clockProvider)();
+      widget.onAction(pending, now);
+    });
+    _scheduleSync();
+  }
+
+  @override
+  void dispose() {
+    _syncDebounce?.cancel();
+    HomeWidgetSyncService.setActionHandler(null);
+    super.dispose();
+  }
+
+  void _scheduleSync() {
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted) return;
+      if (ref.read(authNotifierProvider) is! AuthAuthenticated) return;
+      final summary = ref.read(todayNutritionSummaryProvider);
+      final targets = ref.read(macroTargetProvider);
+      unawaited(
+        HomeWidgetSyncService.updateRemainingMacros(
+          caloriesRemaining: targets.targetCalories - summary.calories,
+          proteinRemaining: targets.targetProteinGrams - summary.protein,
+          carbsRemaining: targets.targetCarbsGrams - summary.carbs,
+          fatRemaining: targets.targetFatGrams - summary.fat,
+          caloriesConsumed: summary.calories,
+          caloriesTarget: targets.targetCalories,
+          proteinConsumed: summary.protein,
+          proteinTarget: targets.targetProteinGrams,
+          carbsConsumed: summary.carbs,
+          carbsTarget: targets.targetCarbsGrams,
+          fatConsumed: summary.fat,
+          fatTarget: targets.targetFatGrams,
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<NutritionalValues>(todayNutritionSummaryProvider, (_, __) {
+      _scheduleSync();
+    });
+    ref.listen<MacroTargets>(macroTargetProvider, (_, __) {
+      _scheduleSync();
+    });
+    ref.listen<AuthState>(authNotifierProvider, (_, next) {
+      if (next is AuthAuthenticated) _scheduleSync();
+    });
+    return widget.child;
+  }
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Crisp Ceramic (Light) Widget Tokens -->
+    <color name="widget_card_bg">#FFFFFF</color>
+    <color name="widget_card_border">#D2D6DF</color>
+    <color name="widget_elevated_bg">#F1F3F7</color>
+    <color name="widget_track_bg">#E6E9F0</color>
+    <color name="widget_text_primary">#000000</color>
+    <color name="widget_text_secondary">#55555A</color>
+    <color name="widget_accent">#C4163C</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_calm_over">#4F46E5</color>
+    <color name="widget_protein">#047857</color>
+    <color name="widget_carbs">#0369A1</color>
+    <color name="widget_fat">#92400E</color>
+</resources>
