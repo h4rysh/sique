@@ -3,24 +3,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle equilibrium shadow under Deep Ink S-curve -->
+    <!-- Sique Eclipse Wedge — Deep Ink Crescent (#111113) -->
     <path
-        android:pathData="M65,36 C61,28 45,27 40,37 C36,46 47,51 55,55 C64,59 71,65 68,75 C64,85 46,85 40,76"
-        android:strokeWidth="10"
-        android:strokeColor="#14111113"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- Primary Deep Ink Geometric S-curve (#111113) -->
+        android:fillColor="#111113"
+        android:pathData="M80.12,47.17 A27,27 0 1,1 60.83,27.88 A14.5,14.5 0 0,0 80.12,47.17 Z" />
+    <!-- Sique Crimson Equilibrium Core (#C4163C) -->
     <path
-        android:pathData="M65,34 C61,26 45,25 40,35 C36,44 47,49 55,53 C64,57 71,63 68,73 C64,83 46,83 40,74"
-        android:strokeWidth="7.2"
-        android:strokeColor="#111113"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- Sique Coral-Red Equilibrium Accent Dot (#C4163C) -->
-    <path
-        android:pathData="M66,34 L66.01,34"
-        android:strokeWidth="9.5"
-        android:strokeColor="#C4163C"
-        android:strokeLineCap="round" />
+        android:fillColor="#C4163C"
+        android:pathData="M67,33.5 A7.5,7.5 0 1,1 67,48.5 A7.5,7.5 0 1,1 67,33.5 Z" />
 </vector>

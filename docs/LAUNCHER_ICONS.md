@@ -2,34 +2,29 @@
 
 ## Overview
 
-Sique v2.0.0 ships with standard Android adaptive icons (`mipmap-anydpi-v26`) and Android 13+ themed icon support (`<monochrome>`).
+Sique ships the unified **Eclipse Wedge** brand mark across Android adaptive icons (`mipmap-anydpi-v26`), Android 13+ themed icons (`<monochrome>`), legacy `mipmap-*` PNGs, Android 12+ splash screen, Flutter `SiqueLogoMark`, and web/PWA icons.
 
 ## Asset Inventory
 
-| File Path | Type | Role | Dimensions | Color |
+| File Path | Type | Role | Dimensions | Colors |
 |---|---|---|---|---|
 | `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Adaptive Icon Resource | Root definition | N/A | References layers |
 | `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml` | Adaptive Icon Resource | Circular launchers | N/A | References layers |
-| `android/app/src/main/res/drawable/ic_launcher_foreground.xml` | Vector Drawable | Foreground mark | 108dp x 108dp | `#FF5722`, `#F43F5E`, glow `#33FF5722` |
-| `android/app/src/main/res/drawable/ic_launcher_monochrome.xml` | Vector Drawable | Android 13+ Themed Icons | 108dp x 108dp | `#FFFFFF` (system tinted) |
-| `android/app/src/main/res/values/colors.xml` | Color Resource | `ic_launcher_background` | N/A | Obsidian `#0B0B0E` |
+| `android/app/src/main/res/drawable/ic_launcher_foreground.xml` | Vector Drawable | Light mode foreground | 108dp × 108dp | `#111113` crescent + `#C4163C` core |
+| `android/app/src/main/res/drawable-night/ic_launcher_foreground.xml` | Vector Drawable | Dark mode foreground | 108dp × 108dp | `#F5F5F7` crescent + `#FF375F` core |
+| `android/app/src/main/res/drawable/ic_launcher_monochrome.xml` | Vector Drawable | Android 13+ Themed Icons | 108dp × 108dp | `#FFFFFF` (system tinted) |
+| `android/app/src/main/res/values/colors.xml` | Color Resource | Light `ic_launcher_background` | N/A | Crisp Ceramic `#F4F5F7` |
+| `android/app/src/main/res/values-night/colors.xml` | Color Resource | Dark `ic_launcher_background` | N/A | Matte Obsidian `#0B0B0E` |
+| `android/app/src/main/res/mipmap-*/ic_launcher.png` | PNG | Legacy launcher icons | 48–192px | Obsidian `#0B0B0E` + `#F5F5F7` + `#FF375F` |
+| `web/favicon.png`, `web/icons/Icon-*.png` | PNG | Web & PWA icons | 32–512px | Obsidian `#0B0B0E` + `#F5F5F7` + `#FF375F` |
+| `lib/presentation/widgets/sique_logo_mark.dart` | Flutter `CustomPainter` | In-app mark & wordmark | Scalable | Theme-reactive (`sc.textPrimary` + `sc.accent`) |
 
 ## Adaptive Icon Safe Zone Compliance
 
-Under Google's Android Adaptive Icon specification:
-- **Total Viewport**: 108dp x 108dp.
-- **Safe Zone**: Centered circle of diameter 66dp (radius 33dp centered at $x=54, y=54$).
-- **Bleed Zone**: Outer 18dp on all four edges reserved for OEM masks (squircle, round, teardrop) and launcher parallax effects.
-- **Sique Geometric 'S' Mark Geometry**:
-  - Continuous dynamic Bézier curve representing energy balance and metabolic expenditure.
-  - Coordinate bounds: $X \in [36, 72]$, $Y \in [28, 94]$.
-  - Maximum radial extent from $(54, 54)$ is $27.2\text{dp} \le 33.0\text{dp}$, strictly inside the safe zone.
-  - Zero clipping across Samsung One UI, Google Pixel Launcher, and OEM squircle masks.
-
-## Clean-Room Placeholder Status Flag
-
-> **IMPORTANT NOTICE: CLEAN-ROOM PLACEHOLDER**
->
-> The geometric 'S' mark vector asset is a **clean-room placeholder** designed from first principles.
-> Zero legacy art or external third-party proprietary artwork was reused.
-> Prior to public release on app distribution stores, this asset can be updated with the finalized production brand mark by updating `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml`.
+- **Total Viewport**: 108dp × 108dp.
+- **Safe Zone**: Centered circle of diameter 66dp (radius 33dp centered at `(54, 54)`).
+- **Eclipse Wedge Geometry**:
+  - Primary sculpted disc: center `(54, 54)`, radius `27dp` (strictly inside the `33dp` safe zone).
+  - Asymmetric negative-space cutout: center `(67, 41)`, radius `14.5dp`.
+  - Floating Sique Crimson equilibrium core: center `(67, 41)`, radius `7.5dp`.
+  - Single-path vector crescent (`M80.12,47.17 A27,27 0 1,1 60.83,27.88 A14.5,14.5 0 0,0 80.12,47.17 Z`) with zero raster masks.
