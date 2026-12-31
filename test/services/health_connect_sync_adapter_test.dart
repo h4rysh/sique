@@ -24,8 +24,11 @@ class FakeHealth extends Health {
   final List<String> nutritionCallLog = [];
   DateTime? lastDeletedStart;
   DateTime? lastDeletedEnd;
+  String? lastDeletedClientRecordId;
   DateTime? lastWriteStart;
   DateTime? lastWriteEnd;
+  String? lastClientRecordId;
+  double? lastClientRecordVersion;
 
   @override
   Future<bool> delete({
@@ -36,6 +39,17 @@ class FakeHealth extends Health {
     nutritionCallLog.add('delete:${type.name}');
     lastDeletedStart = startTime;
     lastDeletedEnd = endTime;
+    return true;
+  }
+
+  @override
+  Future<bool> deleteByClientRecordId({
+    required HealthDataType dataTypeKey,
+    required String clientRecordId,
+    String? recordId,
+  }) async {
+    nutritionCallLog.add('deleteByClientRecordId:${dataTypeKey.name}');
+    lastDeletedClientRecordId = clientRecordId;
     return true;
   }
 
@@ -93,6 +107,8 @@ class FakeHealth extends Health {
     nutritionCallLog.add('writeMeal');
     lastWriteStart = startTime;
     lastWriteEnd = endTime;
+    lastClientRecordId = clientRecordId;
+    lastClientRecordVersion = clientRecordVersion;
     return true;
   }
 
@@ -536,7 +552,7 @@ void main() {
     );
 
     test(
-      'writeNutritionSummary deletes existing day records before writing and allows pre-08:00 windows',
+      'writeNutritionSummary upserts with deterministic clientRecordId and allows pre-08:00 windows',
       () async {
         final fakeHealth = FakeHealth();
         final adapter = HealthConnectSyncAdapter(
@@ -552,17 +568,91 @@ void main() {
           protein: 32,
           carbs: 58,
           fat: 16,
+          clientRecordId: 'sique:nutrition:2026-12-27',
+          clientRecordVersion: 100.0,
         );
 
         expect(wrote, isTrue);
+        expect(fakeHealth.nutritionCallLog, equals(['writeMeal']));
+        expect(
+          fakeHealth.lastClientRecordId,
+          equals('sique:nutrition:2026-12-27'),
+        );
+        expect(fakeHealth.lastClientRecordVersion, equals(100.0));
+        expect(fakeHealth.lastWriteStart, equals(DateTime(2026, 12, 27, 0, 0)));
+        expect(fakeHealth.lastWriteEnd, equals(DateTime(2026, 12, 27, 6, 30)));
+      },
+    );
+
+    test(
+      'writeNutritionSummary performs one-time legacy delete only when requested and uses deleteByClientRecordId for 0 kcal',
+      () async {
+        final fakeHealth = FakeHealth();
+        final adapter = HealthConnectSyncAdapter(
+          health: fakeHealth,
+          isAndroidOverride: true,
+        );
+
+        final legacyWrote = await adapter.writeNutritionSummary(
+          startTime: DateTime(2026, 12, 27, 0, 0),
+          endTime: DateTime(2026, 12, 27, 6, 30),
+          mealName: 'Sique Daily Intake',
+          calories: 520,
+          protein: 32,
+          carbs: 58,
+          fat: 16,
+          performLegacyDelete: true,
+        );
+        expect(legacyWrote, isTrue);
         expect(
           fakeHealth.nutritionCallLog,
           equals(['delete:NUTRITION', 'writeMeal']),
         );
-        expect(fakeHealth.lastDeletedStart, equals(DateTime(2026, 12, 27)));
-        expect(fakeHealth.lastDeletedEnd, equals(DateTime(2026, 12, 28)));
-        expect(fakeHealth.lastWriteStart, equals(DateTime(2026, 12, 27, 0, 0)));
-        expect(fakeHealth.lastWriteEnd, equals(DateTime(2026, 12, 27, 6, 30)));
+
+        fakeHealth.nutritionCallLog.clear();
+        final cleared = await adapter.writeNutritionSummary(
+          startTime: DateTime(2026, 12, 27, 0, 0),
+          endTime: DateTime(2026, 12, 27, 6, 30),
+          mealName: 'Sique Daily Intake',
+          calories: 0,
+          protein: 0,
+          carbs: 0,
+          fat: 0,
+        );
+        expect(cleared, isTrue);
+        expect(
+          fakeHealth.nutritionCallLog,
+          equals(['deleteByClientRecordId:NUTRITION']),
+        );
+        expect(
+          fakeHealth.lastDeletedClientRecordId,
+          equals('sique:nutrition:2026-12-27'),
+        );
+      },
+    );
+
+    test(
+      'writeNutritionSummary returns false without requesting permission when write access is revoked',
+      () async {
+        final fakeHealth = FakeHealth(mockHasPermissions: false);
+        final adapter = HealthConnectSyncAdapter(
+          health: fakeHealth,
+          isAndroidOverride: true,
+        );
+
+        final wrote = await adapter.writeNutritionSummary(
+          startTime: DateTime(2026, 12, 27, 0, 0),
+          endTime: DateTime(2026, 12, 27, 6, 30),
+          mealName: 'Sique Daily Intake',
+          calories: 520,
+          protein: 32,
+          carbs: 58,
+          fat: 16,
+        );
+
+        expect(wrote, isFalse);
+        expect(fakeHealth.lastRequestAuthTypes, isNull);
+        expect(fakeHealth.nutritionCallLog, isEmpty);
       },
     );
 

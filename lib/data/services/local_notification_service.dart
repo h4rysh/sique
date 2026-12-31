@@ -340,11 +340,32 @@ class LocalNotificationService {
   final void Function(String dateStr)? _onMarkDayCompleteForeground;
 
   /// Cancels all scheduled notifications (used on sign-out and account deletion).
-  Future<void> cancelAll() => _client.cancelAll();
+  /// Invalidates any pending or in-flight [reconcile] pass so a stale loop
+  /// cannot re-schedule reminders after sign-out.
+  Future<void> cancelAll() async {
+    _epoch++;
+    _pendingReconcile = null;
+    final active = _activeReconcile;
+    if (active != null) {
+      await active;
+    }
+    await _client.cancelAll();
+  }
+
   final StreamController<SiqueNotificationRoute> _routeController =
       StreamController<SiqueNotificationRoute>.broadcast();
   SiqueNotificationRoute? _pendingRoute;
   bool _initialized = false;
+  int _epoch = 0;
+  Future<void>? _initFuture;
+  Future<void>? _activeReconcile;
+  ({
+    NotificationPreferences prefs,
+    NotificationContextSnapshot snapshot,
+    DateTime now,
+    int epoch,
+  })?
+  _pendingReconcile;
 
   Stream<SiqueNotificationRoute> get routeStream => _routeController.stream;
 
@@ -367,8 +388,16 @@ class LocalNotificationService {
     }
   }
 
-  Future<void> initialize() async {
-    if (_initialized) return;
+  Future<void> initialize() {
+    if (_initialized) return Future<void>.value();
+    final existing = _initFuture;
+    if (existing != null) return existing;
+    final current = _doInitialize();
+    _initFuture = current;
+    return current;
+  }
+
+  Future<void> _doInitialize() async {
     try {
       await _client.initialize(onResponse: _handleResponse);
       final launchRoute = await _client.getLaunchRoute();
@@ -377,6 +406,7 @@ class LocalNotificationService {
       }
       _initialized = true;
     } catch (e, st) {
+      _initFuture = null;
       developer.log(
         'LocalNotificationService.initialize failed',
         name: 'LocalNotificationService',
@@ -469,9 +499,47 @@ class LocalNotificationService {
     required NotificationPreferences prefs,
     required NotificationContextSnapshot snapshot,
     required DateTime now,
+  }) {
+    _pendingReconcile = (
+      prefs: prefs,
+      snapshot: snapshot,
+      now: now,
+      epoch: _epoch,
+    );
+    final active = _activeReconcile;
+    if (active != null) return active;
+    final runner = _drainReconcileQueue();
+    _activeReconcile = runner;
+    return runner;
+  }
+
+  Future<void> _drainReconcileQueue() async {
+    try {
+      while (_pendingReconcile != null) {
+        final next = _pendingReconcile!;
+        _pendingReconcile = null;
+        if (next.epoch != _epoch) continue;
+        await _executeReconcile(
+          prefs: next.prefs,
+          snapshot: next.snapshot,
+          now: next.now,
+          epoch: next.epoch,
+        );
+      }
+    } finally {
+      _activeReconcile = null;
+    }
+  }
+
+  Future<void> _executeReconcile({
+    required NotificationPreferences prefs,
+    required NotificationContextSnapshot snapshot,
+    required DateTime now,
+    required int epoch,
   }) async {
     try {
       await initialize();
+      if (epoch != _epoch) return;
       if (!prefs.enabled) {
         await _client.cancelAll();
         return;
@@ -483,11 +551,13 @@ class LocalNotificationService {
       );
       final activeIds = planned.map((n) => n.id).toSet();
       for (final id in kAllScheduledNotifIds) {
+        if (epoch != _epoch) return;
         if (!activeIds.contains(id)) {
           await _client.cancel(id);
         }
       }
       for (final item in planned) {
+        if (epoch != _epoch) return;
         await _client.schedule(item);
       }
     } catch (e, st) {

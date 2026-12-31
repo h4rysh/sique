@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:sique/data/local/app_database.dart';
 import 'package:sique/data/services/open_food_facts_service.dart';
 import 'package:sique/data/utils/backup_codec.dart';
+import 'package:sique/domain/constants/app_metadata.dart';
 import 'package:sique/domain/models/food_models.dart';
 import 'package:sique/domain/models/user_account.dart';
 import 'package:sique/domain/models/user_profile.dart';
@@ -236,10 +237,13 @@ void main() {
         final db = AppDatabase.inMemory();
         addTearDown(db.close);
 
-        // 1. Redirect (302) must be rejected without following.
+        // 1. Redirect (302) to untrusted/missing location must be rejected without following.
         final redirectClient = _StubHttpClient((req) async {
           expect(req.followRedirects, isFalse);
-          expect(req.headers['User-Agent'], startsWith('SiqueNutrition/4.3'));
+          expect(
+            req.headers['User-Agent'],
+            startsWith('SiqueNutrition/${AppMetadata.version}'),
+          );
           return http.StreamedResponse(const Stream.empty(), 302);
         });
         final redirectSvc = OpenFoodFactsService(

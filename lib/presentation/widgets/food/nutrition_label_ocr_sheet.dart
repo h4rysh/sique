@@ -165,14 +165,41 @@ class _NutritionLabelOcrSheetState extends State<NutritionLabelOcrSheet> {
                         color: context.sc.cardElevated,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(
-                        'Per 100g: ${_preview!.caloriesPer100g.round()} kcal · ${_preview!.proteinPer100g.toStringAsFixed(1)}g P · ${_preview!.carbsPer100g.toStringAsFixed(1)}g C · ${_preview!.fatPer100g.toStringAsFixed(1)}g F',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: context.sc.activeBlueText,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Detected: ${_preview!.isPerServing ? 'Per Serving (scaled)' : 'Per 100g'}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: context.sc.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Per 100g: ${_preview!.caloriesPer100g.round()} kcal · ${_preview!.proteinPer100g.toStringAsFixed(1)}g P · ${_preview!.carbsPer100g.toStringAsFixed(1)}g C · ${_preview!.fatPer100g.toStringAsFixed(1)}g F',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: context.sc.activeBlueText,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          if (_preview!.hasSuspiciousValues) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Values look unusually high — verify label text and serving size before saving.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: context.sc.warning,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
