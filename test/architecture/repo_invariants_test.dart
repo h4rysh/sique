@@ -185,7 +185,7 @@ void main() {
     });
 
     test('lib/domain/ respects import boundary firewall', () {
-      // Exact 11 legacy files tracked under AUD-101. Shrink to 6 in Wave 4.
+      // Exact 6 deferred SQL-coupled algorithm files remaining under AUD-101.
       const allowlist = <String>{
         'lib/domain/algorithms/challenge_generation_service.dart',
         'lib/domain/algorithms/challenge_history_analyzer.dart',
@@ -193,11 +193,6 @@ void main() {
         'lib/domain/algorithms/week_rebalance_helper.dart',
         'lib/domain/algorithms/whole_food_hint_classifier.dart',
         'lib/domain/algorithms/whole_food_hint_service.dart',
-        'lib/domain/models/all_data_snapshot.dart',
-        'lib/domain/models/body_measurement_entry.dart',
-        'lib/domain/models/lifestyle_models.dart',
-        'lib/domain/models/weekly_challenge_model.dart',
-        'lib/domain/models/notification_preferences.dart',
       };
 
       const forbiddenPrefixes = <String>[

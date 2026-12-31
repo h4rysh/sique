@@ -1,5 +1,5 @@
 import 'package:meta/meta.dart';
-import 'package:sique/data/local/dao/biometrics_dao.dart';
+import 'package:sique/domain/models/daily_biometrics_entry.dart';
 import 'package:sique/domain/models/body_measurement_entry.dart';
 import 'package:sique/domain/models/lifestyle_models.dart';
 import 'package:sique/domain/models/macro_program.dart';

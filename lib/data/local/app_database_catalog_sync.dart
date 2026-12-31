@@ -85,68 +85,31 @@ bool _syncBundledMasterCatalogFromFileImpl(Database db, String masterDbPath) {
           WHERE id > 0;
         ''');
       // Back-propagate catalog metadata, region, icons, aliases, visibility,
-      // and verified tags ONLY onto matching bundled catalog rows (id + uuid)
-      // so user custom foods remain untouched.
+      // and verified tags in a single UPDATE ... FROM join ONLY onto matching
+      // bundled catalog rows (id + uuid) so user custom foods remain untouched.
       db.execute('''
           UPDATE foods
           SET
-            name = COALESCE(
-              (SELECT m.name FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              name
-            ),
-            category = COALESCE(
-              (SELECT m.category FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              category
-            ),
-            region = COALESCE(
-              (SELECT m.region FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              region
-            ),
-            icon_svg = COALESCE(
-              (SELECT m.icon_svg FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              icon_svg
-            ),
-            aliases = COALESCE(
-              (SELECT m.aliases FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              aliases
-            ),
-            calories = COALESCE(
-              (SELECT m.calories FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              calories
-            ),
-            protein = COALESCE(
-              (SELECT m.protein FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              protein
-            ),
-            carbs = COALESCE(
-              (SELECT m.carbs FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              carbs
-            ),
-            fat = COALESCE(
-              (SELECT m.fat FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              fat
-            ),
-            fiber = COALESCE(
-              (SELECT m.fiber FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              fiber
-            ),
-            is_verified = COALESCE(
-              (SELECT m.is_verified FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              is_verified
-            ),
-            diet_tags = (SELECT m.diet_tags FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-            allergen_tags = (SELECT m.allergen_tags FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-            tags_verified = COALESCE(
-              (SELECT m.tags_verified FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              tags_verified
-            ),
-            is_single_ingredient = COALESCE(
-              (SELECT m.is_single_ingredient FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid),
-              is_single_ingredient
-            )
-          WHERE foods.id > 0 AND foods.created_by_user_id IS NULL AND EXISTS (
-            SELECT 1 FROM master_cat.foods m WHERE m.id = foods.id AND m.uuid = foods.uuid
-          );
+            name = COALESCE(m.name, foods.name),
+            category = COALESCE(m.category, foods.category),
+            region = COALESCE(m.region, foods.region),
+            icon_svg = COALESCE(m.icon_svg, foods.icon_svg),
+            aliases = COALESCE(m.aliases, foods.aliases),
+            calories = COALESCE(m.calories, foods.calories),
+            protein = COALESCE(m.protein, foods.protein),
+            carbs = COALESCE(m.carbs, foods.carbs),
+            fat = COALESCE(m.fat, foods.fat),
+            fiber = COALESCE(m.fiber, foods.fiber),
+            is_verified = COALESCE(m.is_verified, foods.is_verified),
+            diet_tags = m.diet_tags,
+            allergen_tags = m.allergen_tags,
+            tags_verified = COALESCE(m.tags_verified, foods.tags_verified),
+            is_single_ingredient = COALESCE(m.is_single_ingredient, foods.is_single_ingredient)
+          FROM master_cat.foods AS m
+          WHERE foods.id = m.id
+            AND foods.uuid = m.uuid
+            AND foods.id > 0
+            AND foods.created_by_user_id IS NULL;
         ''');
       db.execute('DELETE FROM portion_units WHERE food_id > 0;');
       db.execute('''
@@ -241,29 +204,81 @@ bool _syncBundledMasterCatalogFromFileImpl(Database db, String masterDbPath) {
   }
 }
 
-/// Incrementally merges newly bundled foods, portion units, sparse
-/// micronutrients, and retail barcodes from `assets/database/foods_master.db`
-/// when `bundled_catalog_version < AppDatabase.currentCatalogVersion`.
-Future<void> _syncBundledMasterCatalogIfStale(
-  Database db,
+bool _needsBundledCatalogSync(String dbPath) {
+  Database? probe;
+  try {
+    probe = sqlite3.open(dbPath);
+    probe.execute('PRAGMA busy_timeout = 5000;');
+    return _readBundledCatalogVersion(probe) <
+        AppDatabase.currentCatalogVersion;
+  } on SqliteException catch (e) {
+    final msg = e.message.toLowerCase();
+    if (msg.contains('no such table') || msg.contains('no such column')) {
+      return true;
+    }
+    return false;
+  } finally {
+    probe?.close();
+  }
+}
+
+bool _runCatalogSyncWorker(String dbPath, String masterDbPath) {
+  Database? workerDb;
+  try {
+    workerDb = sqlite3.open(dbPath);
+    workerDb.execute('PRAGMA busy_timeout = 5000;');
+    final migrated = DatabaseMigrations.initializeAndMigrate(workerDb);
+    initializeFtsAndTriggers(workerDb);
+    if (migrated) {
+      initializeIndexes(workerDb);
+      ensureMultiTenancySupport(workerDb);
+    }
+    return _syncBundledMasterCatalogFromFileImpl(workerDb, masterDbPath);
+  } finally {
+    workerDb?.close();
+  }
+}
+
+bool runCatalogSyncWorkerForTesting(String dbPath, String masterDbPath) =>
+    _runCatalogSyncWorker(dbPath, masterDbPath);
+
+Future<void> deleteTempDbWithSidecarsForTesting(String basePath) =>
+    _deleteTempDbWithSidecars(basePath);
+
+Future<void> _deleteTempDbWithSidecars(String basePath) async {
+  for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+    final f = File('$basePath$suffix');
+    if (await f.exists()) {
+      try {
+        await f.delete();
+      } catch (delErr, delSt) {
+        developer.log(
+          'Temp catalog cleanup failed for $basePath$suffix',
+          name: 'AppDatabase',
+          error: delErr,
+          stackTrace: delSt,
+        );
+      }
+    }
+  }
+}
+
+/// Runs bundled master catalog upgrade sync inside a background [Isolate.run]
+/// worker after writing asset bytes on the main isolate. Cleans up the temp
+/// file and SQLite sidecars even if the worker throws.
+Future<void> _syncBundledMasterCatalogInIsolate(
+  String dbPath,
   String parentDirPath,
 ) async {
-  File? tempAssetFile;
+  final tempPath = p.join(parentDirPath, 'sique_master_sync.tmp.db');
   try {
-    if (_readBundledCatalogVersion(db) >= AppDatabase.currentCatalogVersion) {
-      return;
-    }
-
-    final tempPath = p.join(parentDirPath, 'sique_master_sync.tmp.db');
-    tempAssetFile = File(tempPath);
     final data = await rootBundle.load('assets/database/foods_master.db');
     final bytes = data.buffer.asUint8List(
       data.offsetInBytes,
       data.lengthInBytes,
     );
-    await tempAssetFile.writeAsBytes(bytes, flush: true);
-
-    _syncBundledMasterCatalogFromFileImpl(db, tempPath);
+    await File(tempPath).writeAsBytes(bytes, flush: true);
+    await Isolate.run(() => _runCatalogSyncWorker(dbPath, tempPath));
   } catch (e, st) {
     developer.log(
       'Master catalog upgrade sync skipped/failed',
@@ -272,17 +287,6 @@ Future<void> _syncBundledMasterCatalogIfStale(
       stackTrace: st,
     );
   } finally {
-    if (tempAssetFile != null && await tempAssetFile.exists()) {
-      try {
-        await tempAssetFile.delete();
-      } catch (delErr, delSt) {
-        developer.log(
-          'Temp catalog cleanup failed',
-          name: 'AppDatabase',
-          error: delErr,
-          stackTrace: delSt,
-        );
-      }
-    }
+    await _deleteTempDbWithSidecars(tempPath);
   }
 }

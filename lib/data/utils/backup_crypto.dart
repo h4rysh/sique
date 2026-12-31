@@ -38,10 +38,25 @@ class BackupCrypto {
   }) => utf8.encode('$format|$version|$kdf|$iterations|$saltB64|$nonceB64');
 
   /// Returns true when [rawContent] is an AES-256-GCM Sique backup envelope.
+  /// Inspects a bounded leading prefix before decoding JSON to avoid allocating
+  /// a full 35 MB parse tree just to detect the envelope header.
   static bool isEncryptedEnvelope(String rawContent) {
-    if (rawContent.length > maxEnvelopeChars) return false;
+    if (rawContent.length < 32 || rawContent.length > maxEnvelopeChars) {
+      return false;
+    }
+    var start = 0;
+    while (start < rawContent.length && rawContent.codeUnitAt(start) <= 0x20) {
+      start++;
+    }
+    if (start >= rawContent.length || rawContent.codeUnitAt(start) != 0x7B) {
+      return false;
+    }
+    final prefixEnd = math.min(rawContent.length, start + 512);
+    final prefix = rawContent.substring(start, prefixEnd);
+    if (!prefix.contains(envelopeFormat)) {
+      return false;
+    }
     final trimmed = rawContent.trim();
-    if (!trimmed.startsWith('{')) return false;
     try {
       final decoded = jsonDecode(trimmed);
       return decoded is Map<String, dynamic> &&

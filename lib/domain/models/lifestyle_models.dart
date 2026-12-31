@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:sqlite3/common.dart';
 
 /// Represents a single water intake log.
 @immutable
@@ -22,7 +21,7 @@ class WaterLog {
   final String? syncUuid;
   final DateTime? updatedAt;
 
-  factory WaterLog.fromRow(Row row) {
+  factory WaterLog.fromRow(Map<String, Object?> row) {
     final rawSyncUuid = row.containsKey('sync_uuid') ? row['sync_uuid'] : null;
     final rawUpdatedAt = row.containsKey('updated_at')
         ? row['updated_at']
@@ -165,7 +164,7 @@ class FastingSession {
 
   FastingStage get currentStage => FastingStage.fromHoursElapsed(elapsedHours);
 
-  factory FastingSession.fromRow(Row row) {
+  factory FastingSession.fromRow(Map<String, Object?> row) {
     return FastingSession(
       id: row['id'] as String,
       userId: row['user_id'] as String? ?? 'default_user',

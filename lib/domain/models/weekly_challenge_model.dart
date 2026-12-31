@@ -3,7 +3,6 @@ import 'dart:developer' as developer;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import 'package:sqlite3/common.dart';
 
 /// Categories of dynamic behavioral challenges derived from habit deficits.
 enum ChallengeType {
@@ -215,7 +214,7 @@ class WeeklyChallengeModel {
     );
   }
 
-  factory WeeklyChallengeModel.fromRow(Row row) {
+  factory WeeklyChallengeModel.fromRow(Map<String, Object?> row) {
     return WeeklyChallengeModel(
       id: row['id'] as String,
       userId: row['user_id'] as String? ?? 'default_user',
@@ -358,7 +357,7 @@ class ChallengeDailyProgress {
   final double achievedValue;
   final bool isTargetHit;
 
-  factory ChallengeDailyProgress.fromRow(Row row) {
+  factory ChallengeDailyProgress.fromRow(Map<String, Object?> row) {
     return ChallengeDailyProgress(
       id: row['id'] as String,
       challengeId: row['challenge_id'] as String,

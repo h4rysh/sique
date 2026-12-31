@@ -62,7 +62,7 @@ class WorkoutSessionsNotifier extends Notifier<List<WorkoutSession>> {
   }
 
   /// Deletes a workout session by its identifier and refreshes state.
-  void deleteSession(dynamic id) {
+  void deleteSession(String id) {
     final removed = state.where((s) => s.id == id).firstOrNull;
     _db.deleteWorkoutSession(id);
     refresh();
