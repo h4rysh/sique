@@ -538,7 +538,8 @@ class ExpenditureKalmanV5 {
 
   void _regularizeCovariance() {
     _pWW = math.max(_pWW, 1e-6);
-    _pEE = math.max(_pEE, 1.0);
+    final maxPeeVariance = math.max(360000.0, 4.0 * sigmaE0 * sigmaE0);
+    _pEE = _pEE.clamp(1.0, maxPeeVariance);
     final maxCov = 0.999 * math.sqrt(_pWW * _pEE);
     _pWE = _pWE.clamp(-maxCov, maxCov);
   }

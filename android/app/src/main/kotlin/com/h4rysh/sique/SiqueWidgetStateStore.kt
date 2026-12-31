@@ -106,7 +106,7 @@ object SiqueWidgetStateStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .clear()
-            .commit()
+            .apply()
         refreshAllWidgets(context)
     }
 

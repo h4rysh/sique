@@ -178,6 +178,7 @@ object SiqueSoundEngine {
 
         val current = state ?: run {
             synchronized(lock) {
+                if (refCount <= 0) return false
                 cacheSystemServices(context.applicationContext)
                 state ?: createPoolLocked(context.applicationContext)
             }

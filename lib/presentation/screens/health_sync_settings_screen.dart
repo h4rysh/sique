@@ -490,11 +490,19 @@ class _HealthSyncSettingsScreenState
               ),
               Switch(
                 value: sync.writeNutritionEnabled,
-                onChanged: (val) {
+                onChanged: (val) async {
                   AppHaptics.selectionClick();
-                  ref
+                  final ok = await ref
                       .read(healthConnectSyncProvider.notifier)
                       .setNutritionWriteBack(val);
+                  if (!mounted || !val || ok) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Nutrition write permission is required in Health Connect.',
+                      ),
+                    ),
+                  );
                 },
               ),
             ],

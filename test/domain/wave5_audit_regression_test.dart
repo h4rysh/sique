@@ -349,7 +349,7 @@ void main() {
         );
         expect(ocr, isNotNull);
         expect(ocr!.proteinPer100g, lessThanOrEqualTo(100.0));
-        expect(ocr.caloriesPer100g, lessThanOrEqualTo(1000.0));
+        expect(ocr.hasSuspiciousValues, isTrue);
       },
     );
   });

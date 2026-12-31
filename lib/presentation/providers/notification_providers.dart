@@ -70,13 +70,30 @@ NotificationContextSnapshot buildNotificationSnapshot({
 /// whenever settings change.
 class NotificationPreferencesNotifier
     extends Notifier<NotificationPreferences> {
+  static const Duration _reconcileDebounceDuration = Duration(
+    milliseconds: 400,
+  );
   late AppDatabase _db;
+  Timer? _reconcileDebounce;
 
   @override
   NotificationPreferences build() {
     ref.watch(userDataEpochProvider);
     _db = ref.watch(databaseProvider);
+    ref.onDispose(() {
+      _reconcileDebounce?.cancel();
+      _reconcileDebounce = null;
+    });
     return NotificationPreferences.fromSettings(_db.getSetting);
+  }
+
+  void _scheduleDebouncedReconcile() {
+    _reconcileDebounce?.cancel();
+    _reconcileDebounce = Timer(_reconcileDebounceDuration, () {
+      _reconcileDebounce = null;
+      if (!ref.mounted) return;
+      unawaited(reconcileNow());
+    });
   }
 
   void _persist(NotificationPreferences next) {
@@ -86,7 +103,13 @@ class NotificationPreferencesNotifier
     for (final entry in map.entries) {
       _db.setSetting(entry.key, entry.value);
     }
-    unawaited(reconcileNow());
+    if (!next.enabled) {
+      _reconcileDebounce?.cancel();
+      _reconcileDebounce = null;
+      unawaited(reconcileNow());
+      return;
+    }
+    _scheduleDebouncedReconcile();
   }
 
   void update(NotificationPreferences next) {
@@ -154,8 +177,8 @@ final notificationReconcilerProvider = Provider<void Function()>((ref) {
       rethrow;
     }
     if (!prefs.enabled) return;
-    unawaited(
-      ref.read(notificationPreferencesProvider.notifier).reconcileNow(),
-    );
+    ref
+        .read(notificationPreferencesProvider.notifier)
+        ._scheduleDebouncedReconcile();
   };
 });

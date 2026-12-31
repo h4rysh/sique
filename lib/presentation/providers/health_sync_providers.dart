@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -367,38 +368,89 @@ class HealthSyncNotifier extends Notifier<HealthSyncState> {
         }
       }
 
-      // 2c. Optional Two-Way Health Connect: Nutrition write-back
+      // 2c. Optional Two-Way Health Connect: Nutrition write-back (last 7 days)
       if (adapter is HealthConnectSyncAdapter) {
         if (_db.getSetting('hc_write_nutrition', 'false') == 'true') {
-          final todayStr = DateFormat('yyyy-MM-dd').format(now);
-          final todayLogs = _db.getFoodLogsForDate(todayStr);
-          final kcal = todayLogs.fold(0.0, (s, e) => s + e.calories);
-          final p = todayLogs.fold(0.0, (s, e) => s + e.protein);
-          final c = todayLogs.fold(0.0, (s, e) => s + e.carbs);
-          final f = todayLogs.fold(0.0, (s, e) => s + e.fat);
-          final fib = todayLogs.fold(0.0, (s, e) => s + e.fiber);
-          final sig = todayLogs.isEmpty
-              ? '$todayStr:empty'
-              : '$todayStr:${kcal.toStringAsFixed(1)}:${p.toStringAsFixed(1)}:${c.toStringAsFixed(1)}:${f.toStringAsFixed(1)}:${fib.toStringAsFixed(1)}';
-          final lastSig = _db.getSetting('hc_last_written_nutrition', '');
-          if (lastSig != sig &&
-              (todayLogs.isNotEmpty || lastSig.startsWith('$todayStr:'))) {
-            final dayStart = DateTime(now.year, now.month, now.day);
-            final minEndTime = dayStart.add(const Duration(minutes: 1));
-            final endTime = now.isAfter(minEndTime) ? now : minEndTime;
-            final wrote = await adapter.writeNutritionSummary(
-              startTime: dayStart,
-              endTime: endTime,
-              mealName: 'Sique Daily Intake',
-              calories: kcal,
-              protein: p,
-              carbs: c,
-              fat: f,
-              fiber: fib,
+          final hasWritePerm = await adapter.hasNutritionWritePermission();
+          if (!ref.mounted) return false;
+          if (hasWritePerm) {
+            final legacyMigrated =
+                _db.getSetting('hc_nutrition_legacy_migrated', 'false') ==
+                'true';
+            final oldGlobalSig = _db.getSetting(
+              'hc_last_written_nutrition',
+              '',
             );
-            if (!ref.mounted) return false;
-            if (wrote) {
-              _db.setSetting('hc_last_written_nutrition', sig);
+
+            if (!legacyMigrated) {
+              final windowStart = DateTime(now.year, now.month, now.day - 6);
+              final windowEnd = DateTime(now.year, now.month, now.day + 1);
+              final deletedLegacy = await adapter.deleteLegacyNutritionRange(
+                startTime: windowStart,
+                endTime: windowEnd,
+              );
+              if (!ref.mounted) return false;
+              if (deletedLegacy) {
+                _db.setSetting('hc_nutrition_legacy_migrated', 'true');
+              }
+            }
+
+            for (var offset = 0; offset < 7; offset++) {
+              final targetDay = DateTime(now.year, now.month, now.day - offset);
+              final dateStr = DateFormat('yyyy-MM-dd').format(targetDay);
+              final dayLogs = _db.getFoodLogsForDate(dateStr);
+              final kcal = dayLogs.fold(0.0, (s, e) => s + e.calories);
+              final p = dayLogs.fold(0.0, (s, e) => s + e.protein);
+              final c = dayLogs.fold(0.0, (s, e) => s + e.carbs);
+              final f = dayLogs.fold(0.0, (s, e) => s + e.fat);
+              final fib = dayLogs.fold(0.0, (s, e) => s + e.fiber);
+              final sig = dayLogs.isEmpty
+                  ? '$dateStr:empty'
+                  : '$dateStr:${kcal.toStringAsFixed(1)}:${p.toStringAsFixed(1)}:${c.toStringAsFixed(1)}:${f.toStringAsFixed(1)}:${fib.toStringAsFixed(1)}';
+              final sigKey = 'hc_last_written_nutrition:$dateStr';
+              final lastSig = _db.getSetting(sigKey, '');
+              final hadLegacyEntry = oldGlobalSig.startsWith('$dateStr:');
+              if (lastSig == sig ||
+                  (dayLogs.isEmpty && lastSig.isEmpty && !hadLegacyEntry)) {
+                continue;
+              }
+
+              final verKey = 'hc_nutrition_ver:$dateStr';
+              final lastVer =
+                  double.tryParse(_db.getSetting(verKey, '0')) ?? 0.0;
+              final nextVer = math
+                  .max(lastVer + 1, now.millisecondsSinceEpoch.toDouble())
+                  .toDouble();
+              final dayStart = targetDay;
+              final dayEnd = offset == 0
+                  ? (now.isAfter(dayStart.add(const Duration(minutes: 1)))
+                        ? now
+                        : dayStart.add(const Duration(minutes: 1)))
+                  : DateTime(
+                      targetDay.year,
+                      targetDay.month,
+                      targetDay.day,
+                      23,
+                      59,
+                    );
+
+              final wrote = await adapter.writeNutritionSummary(
+                startTime: dayStart,
+                endTime: dayEnd,
+                mealName: 'Sique Daily Intake',
+                calories: kcal,
+                protein: p,
+                carbs: c,
+                fat: f,
+                fiber: fib,
+                clientRecordId: 'sique:nutrition:$dateStr',
+                clientRecordVersion: nextVer,
+              );
+              if (!ref.mounted) return false;
+              if (wrote) {
+                _db.setSetting(sigKey, sig);
+                _db.setSetting(verKey, nextVer.toInt().toString());
+              }
             }
           }
         }
@@ -467,10 +519,25 @@ class HealthSyncNotifier extends Notifier<HealthSyncState> {
   }
 
   /// Persists and toggles two-way nutrition write-back to Health Connect.
-  void setNutritionWriteBack(bool enabled) {
+  /// Requests `WRITE_NUTRITION` upfront before enabling; returns `false` and
+  /// keeps write-back disabled on denial or partial grant.
+  Future<bool> setNutritionWriteBack(bool enabled) async {
+    if (enabled) {
+      final adapter = _adapter;
+      if (adapter is HealthConnectSyncAdapter) {
+        final granted = await adapter.requestNutritionWritePermission();
+        if (!ref.mounted) return false;
+        if (!granted) {
+          _db.setSetting('hc_write_nutrition', 'false');
+          state = state.copyWith(writeNutritionEnabled: false);
+          return false;
+        }
+      }
+    }
     _db.setSetting('hc_write_nutrition', enabled ? 'true' : 'false');
     state = state.copyWith(writeNutritionEnabled: enabled);
     ref.read(cloudSyncStateProvider.notifier).syncRootState();
+    return enabled;
   }
 }
 

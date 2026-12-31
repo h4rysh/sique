@@ -189,9 +189,23 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
         if (value is! NumericHealthValue) continue;
 
         final rawWeight = value.numericValue.toDouble();
-        final weightKg = point.unit == HealthDataUnit.POUND
-            ? rawWeight * 0.45359237
-            : rawWeight;
+        final double weightKg;
+        switch (point.unit) {
+          case HealthDataUnit.KILOGRAM:
+            weightKg = rawWeight;
+          case HealthDataUnit.POUND:
+            weightKg = rawWeight * 0.45359237;
+          case HealthDataUnit.GRAM:
+            weightKg = rawWeight / 1000.0;
+          case HealthDataUnit.OUNCE:
+            weightKg = rawWeight * 0.0283495;
+          default:
+            developer.log(
+              'Skipping Health Connect weight with unsupported unit: ${point.unit}',
+              name: 'HealthConnectSyncAdapter',
+            );
+            continue;
+        }
         if (!weightKg.isFinite || weightKg < 20.0 || weightKg > 350.0) continue;
 
         final note = point.sourceName.isNotEmpty
@@ -398,9 +412,101 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
     }
   }
 
-  /// Two-way Health Connect write-back: writes logged meal macros to Health Connect NUTRITION.
-  /// When [calories] is `0`, clears any existing nutrition record for that day so
-  /// deleting all meals does not leave stale calories in Health Connect.
+  /// Passively checks whether `WRITE_NUTRITION` permission is currently granted.
+  Future<bool> hasNutritionWritePermission() async {
+    if (!_isAndroid) return false;
+    try {
+      await _ensureConfigured();
+      final hasPerm = await _health.hasPermissions(
+        const [HealthDataType.NUTRITION],
+        permissions: const [HealthDataAccess.WRITE],
+      );
+      return hasPerm ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (e, st) {
+      developer.log(
+        'hasNutritionWritePermission failed',
+        name: 'HealthConnectSyncAdapter',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
+    } on Exception catch (e, st) {
+      developer.log(
+        'hasNutritionWritePermission error',
+        name: 'HealthConnectSyncAdapter',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
+    }
+  }
+
+  /// Interactively requests `WRITE_NUTRITION` permission.
+  /// Called strictly from user-initiated settings toggles, never mid-sync.
+  Future<bool> requestNutritionWritePermission() async {
+    if (!_isAndroid) return false;
+    try {
+      await _ensureConfigured();
+      final granted = await _health.requestAuthorization(
+        const [HealthDataType.NUTRITION],
+        permissions: const [HealthDataAccess.WRITE],
+      );
+      if (!granted) return false;
+      return await hasNutritionWritePermission();
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (e, st) {
+      developer.log(
+        'requestNutritionWritePermission failed',
+        name: 'HealthConnectSyncAdapter',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
+    } on Exception catch (e, st) {
+      developer.log(
+        'requestNutritionWritePermission error',
+        name: 'HealthConnectSyncAdapter',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
+    }
+  }
+
+  /// One-time pre-v5.8.0 cleanup deleting legacy `NUTRITION` records written
+  /// without a `clientRecordId` across `[startTime, endTime)`. Returns `true`
+  /// only when the platform delete succeeds without throwing.
+  Future<bool> deleteLegacyNutritionRange({
+    required DateTime startTime,
+    required DateTime endTime,
+  }) async {
+    if (!_isAndroid || !endTime.isAfter(startTime)) return false;
+    try {
+      await _ensureConfigured();
+      await _health.delete(
+        type: HealthDataType.NUTRITION,
+        startTime: startTime,
+        endTime: endTime,
+      );
+      return true;
+    } catch (e, st) {
+      developer.log(
+        'One-time legacy Health Connect nutrition range delete failed',
+        name: 'HealthConnectSyncAdapter',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
+    }
+  }
+
+  /// Two-way Health Connect write-back: upserts daily logged meal macros to
+  /// Health Connect `NUTRITION` using a deterministic `clientRecordId` and
+  /// monotonic `clientRecordVersion`. When [calories] is `0`, deletes only the
+  /// Sique-owned record via `deleteByClientRecordId`.
   Future<bool> writeNutritionSummary({
     required DateTime startTime,
     required DateTime endTime,
@@ -410,6 +516,9 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
     required double carbs,
     required double fat,
     double fiber = 0.0,
+    String? clientRecordId,
+    double? clientRecordVersion,
+    bool performLegacyDelete = false,
   }) async {
     if (!_isAndroid ||
         !endTime.isAfter(startTime) ||
@@ -432,34 +541,49 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
         permissions: const [HealthDataAccess.WRITE],
       );
       if (hasWritePerm != true) {
-        final granted = await _health.requestAuthorization(
-          const [HealthDataType.NUTRITION],
-          permissions: const [HealthDataAccess.WRITE],
-        );
-        if (!granted) return false;
+        return false;
       }
-      final dayStart = DateTime(startTime.year, startTime.month, startTime.day);
-      final dayEnd = DateTime(
-        startTime.year,
-        startTime.month,
-        startTime.day + 1,
-      );
-      try {
-        await _health.delete(
-          type: HealthDataType.NUTRITION,
-          startTime: dayStart,
-          endTime: dayEnd,
+
+      final dateStr = _formatDateKey(startTime.toLocal());
+      final resolvedClientId = clientRecordId ?? 'sique:nutrition:$dateStr';
+      final resolvedVersion =
+          clientRecordVersion ??
+          DateTime.now().millisecondsSinceEpoch.toDouble();
+
+      if (performLegacyDelete) {
+        final dayStart = DateTime(
+          startTime.year,
+          startTime.month,
+          startTime.day,
         );
-      } catch (e, st) {
-        developer.log(
-          'Pre-write Health Connect nutrition delete failed; proceeding',
-          name: 'HealthConnectSyncAdapter',
-          error: e,
-          stackTrace: st,
+        final dayEnd = DateTime(
+          startTime.year,
+          startTime.month,
+          startTime.day + 1,
         );
-        if (calories <= 0) return false;
+        try {
+          await _health.delete(
+            type: HealthDataType.NUTRITION,
+            startTime: dayStart,
+            endTime: dayEnd,
+          );
+        } catch (e, st) {
+          developer.log(
+            'One-time legacy Health Connect nutrition delete failed; proceeding',
+            name: 'HealthConnectSyncAdapter',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
-      if (calories <= 0) return true;
+
+      if (calories <= 0) {
+        return await _health.deleteByClientRecordId(
+          dataTypeKey: HealthDataType.NUTRITION,
+          clientRecordId: resolvedClientId,
+        );
+      }
+
       return await _health.writeMeal(
         mealType: MealType.UNKNOWN,
         startTime: startTime,
@@ -470,6 +594,8 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
         carbohydrates: carbs.clamp(0.0, 2000.0),
         fatTotal: fat.clamp(0.0, 1000.0),
         fiber: fiber.clamp(0.0, 500.0),
+        clientRecordId: resolvedClientId,
+        clientRecordVersion: resolvedVersion,
       );
     } catch (e, st) {
       developer.log(

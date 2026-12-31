@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.core.view.WindowCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +16,9 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private var homeWidgetChannel: MethodChannel? = null
+    private var hapticsChannel: MethodChannel? = null
+    private var soundsChannel: MethodChannel? = null
+    private var feedbackChannel: MethodChannel? = null
     private var pendingWidgetAction: String? = null
     private var pendingWidgetActionAtMs: Long = 0L
     private var lastNightModeMask: Int = 0
@@ -64,7 +68,7 @@ class MainActivity : FlutterFragmentActivity() {
             channel.invokeMethod("onWidgetAction", action)
         } else {
             pendingWidgetAction = action
-            pendingWidgetActionAtMs = System.currentTimeMillis()
+            pendingWidgetActionAtMs = SystemClock.elapsedRealtime()
         }
     }
 
@@ -121,7 +125,7 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(true)
                 }
                 "getLaunchPortalContext" -> {
-                    val ageMs = System.currentTimeMillis() - pendingWidgetActionAtMs
+                    val ageMs = SystemClock.elapsedRealtime() - pendingWidgetActionAtMs
                     val hasPending = pendingWidgetAction != null &&
                         ageMs in 0..PENDING_ACTION_TTL_MS
                     result.success(
@@ -135,7 +139,7 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 "consumePendingAction" -> {
                     val action = pendingWidgetAction
-                    val ageMs = System.currentTimeMillis() - pendingWidgetActionAtMs
+                    val ageMs = SystemClock.elapsedRealtime() - pendingWidgetActionAtMs
                     pendingWidgetAction = null
                     pendingWidgetActionAtMs = 0L
                     if (action != null && ageMs in 0..PENDING_ACTION_TTL_MS) {
@@ -148,75 +152,81 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        MethodChannel(
+        hapticsChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.h4rysh.sique/haptics"
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "play") {
-                val args = call.arguments as? Map<*, *>
-                val pattern = args?.get("pattern") as? String
-                if (pattern.isNullOrBlank()) {
-                    result.error("INVALID_ARGUMENTS", "Expected non-empty pattern", null)
-                    return@setMethodCallHandler
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "play") {
+                    val args = call.arguments as? Map<*, *>
+                    val pattern = args?.get("pattern") as? String
+                    if (pattern.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENTS", "Expected non-empty pattern", null)
+                        return@setMethodCallHandler
+                    }
+                    result.success(SiqueHapticEngine.play(this, pattern))
+                } else {
+                    result.notImplemented()
                 }
-                result.success(SiqueHapticEngine.play(this, pattern))
-            } else {
-                result.notImplemented()
             }
         }
 
         SiqueSoundEngine.acquire(this)
-        MethodChannel(
+        soundsChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.h4rysh.sique/sounds"
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "play") {
-                val args = call.arguments as? Map<*, *>
-                val sound = args?.get("sound") as? String
-                if (sound.isNullOrBlank()) {
-                    result.error("INVALID_ARGUMENTS", "Expected non-empty sound", null)
-                    return@setMethodCallHandler
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "play") {
+                    val args = call.arguments as? Map<*, *>
+                    val sound = args?.get("sound") as? String
+                    if (sound.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENTS", "Expected non-empty sound", null)
+                        return@setMethodCallHandler
+                    }
+                    val rawVol = (args["volume"] as? Number)?.toFloat() ?: 1.0f
+                    val rawRate = (args["rate"] as? Number)?.toFloat() ?: 1.0f
+                    val safeVol = if (rawVol.isFinite()) rawVol.coerceIn(0f, 1f) else 1.0f
+                    val safeRate = if (rawRate.isFinite()) rawRate.coerceIn(0.85f, 1.25f) else 1.0f
+                    result.success(SiqueSoundEngine.play(this, sound, safeVol, safeRate))
+                } else {
+                    result.notImplemented()
                 }
-                val rawVol = (args["volume"] as? Number)?.toFloat() ?: 1.0f
-                val rawRate = (args["rate"] as? Number)?.toFloat() ?: 1.0f
-                val safeVol = if (rawVol.isFinite()) rawVol.coerceIn(0f, 1f) else 1.0f
-                val safeRate = if (rawRate.isFinite()) rawRate.coerceIn(0.85f, 1.25f) else 1.0f
-                result.success(SiqueSoundEngine.play(this, sound, safeVol, safeRate))
-            } else {
-                result.notImplemented()
             }
         }
 
-        MethodChannel(
+        feedbackChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.h4rysh.sique/feedback"
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "playPair") {
-                val args = call.arguments as? Map<*, *>
-                val haptic = args?.get("haptic") as? String
-                val sound = args?.get("sound") as? String
-                val rawVol = (args?.get("volume") as? Number)?.toFloat() ?: 1.0f
-                val rawRate = (args?.get("rate") as? Number)?.toFloat() ?: 1.0f
-                val safeVol = if (rawVol.isFinite()) rawVol.coerceIn(0f, 1f) else 1.0f
-                val safeRate = if (rawRate.isFinite()) rawRate.coerceIn(0.85f, 1.25f) else 1.0f
-                val hapticPlayed = if (!haptic.isNullOrBlank()) {
-                    SiqueHapticEngine.play(this, haptic)
-                } else {
-                    false
-                }
-                val soundPlayed = if (!sound.isNullOrBlank()) {
-                    SiqueSoundEngine.play(this, sound, safeVol, safeRate)
-                } else {
-                    false
-                }
-                result.success(
-                    mapOf(
-                        "haptic" to hapticPlayed,
-                        "sound" to soundPlayed,
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "playPair") {
+                    val args = call.arguments as? Map<*, *>
+                    val haptic = args?.get("haptic") as? String
+                    val sound = args?.get("sound") as? String
+                    val rawVol = (args?.get("volume") as? Number)?.toFloat() ?: 1.0f
+                    val rawRate = (args?.get("rate") as? Number)?.toFloat() ?: 1.0f
+                    val safeVol = if (rawVol.isFinite()) rawVol.coerceIn(0f, 1f) else 1.0f
+                    val safeRate = if (rawRate.isFinite()) rawRate.coerceIn(0.85f, 1.25f) else 1.0f
+                    val hapticPlayed = if (!haptic.isNullOrBlank()) {
+                        SiqueHapticEngine.play(this, haptic)
+                    } else {
+                        false
+                    }
+                    val soundPlayed = if (!sound.isNullOrBlank()) {
+                        SiqueSoundEngine.play(this, sound, safeVol, safeRate)
+                    } else {
+                        false
+                    }
+                    result.success(
+                        mapOf(
+                            "haptic" to hapticPlayed,
+                            "sound" to soundPlayed,
+                        )
                     )
-                )
-            } else {
-                result.notImplemented()
+                } else {
+                    result.notImplemented()
+                }
             }
         }
     }
@@ -224,6 +234,12 @@ class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         homeWidgetChannel?.setMethodCallHandler(null)
         homeWidgetChannel = null
+        hapticsChannel?.setMethodCallHandler(null)
+        hapticsChannel = null
+        soundsChannel?.setMethodCallHandler(null)
+        soundsChannel = null
+        feedbackChannel?.setMethodCallHandler(null)
+        feedbackChannel = null
         SiqueSoundEngine.releaseRef()
         super.cleanUpFlutterEngine(flutterEngine)
     }

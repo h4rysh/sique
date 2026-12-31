@@ -1,5 +1,6 @@
 import 'package:sique/utils/unit_formatter.dart';
 
+import '../constants/physiological_bounds.dart';
 import '../models/user_profile.dart';
 
 /// Centralized domain validation for nutritional math, demographic guardrails,
@@ -11,8 +12,8 @@ class DomainValidator {
   static const double minBmi = 18.5;
 
   /// Absolute allowable physical weight range in kilograms.
-  static const double minWeightKg = 30.0;
-  static const double maxWeightKg = 350.0;
+  static const double minWeightKg = PhysiologicalBounds.minWeightKg;
+  static const double maxWeightKg = PhysiologicalBounds.maxWeightKg;
 
   /// Rate-of-change safety limits (% of total bodyweight per week).
   /// Safe fat loss ceiling: max 1.5% bodyweight loss per week.
@@ -70,8 +71,14 @@ class DomainValidator {
     required GoalType goalType,
     bool useImperial = false,
   }) {
+    if (!heightCm.isFinite ||
+        heightCm < PhysiologicalBounds.minHeightCm ||
+        heightCm > PhysiologicalBounds.maxHeightCm) {
+      return ValidationResult.invalid(
+        'Height must be between ${PhysiologicalBounds.minHeightCm.toStringAsFixed(0)} cm and ${PhysiologicalBounds.maxHeightCm.toStringAsFixed(0)} cm.',
+      );
+    }
     if (!targetWeightKg.isFinite ||
-        !heightCm.isFinite ||
         targetWeightKg < minWeightKg ||
         targetWeightKg > maxWeightKg) {
       if (useImperial) {
