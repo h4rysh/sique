@@ -2,7 +2,9 @@ package com.h4rysh.sique
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import androidx.core.view.WindowCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,9 +18,22 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingWidgetAction: String? = null
     private var pendingWidgetActionAtMs: Long = 0L
     private var lastNightModeMask: Int = 0
+    private var isRestoredState: Boolean = false
+    private var isNonLauncherIntent: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Match Flutter's full-window edge-to-edge bounds before Android 12-14
+        // lays out the splash view, preventing a vertical center shift on Frame 1.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { splashScreenView ->
+                splashScreenView.remove()
+            }
+        }
+        isRestoredState = savedInstanceState != null
+        isNonLauncherIntent = intent?.action != Intent.ACTION_MAIN ||
+            !(intent?.hasCategory(Intent.CATEGORY_LAUNCHER) ?: false)
         lastNightModeMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         captureWidgetAction(intent, dispatchWarm = false)
     }
@@ -104,6 +119,19 @@ class MainActivity : FlutterFragmentActivity() {
                     pendingWidgetActionAtMs = 0L
                     SiqueWidgetStateStore.clearAndRefresh(this)
                     result.success(true)
+                }
+                "getLaunchPortalContext" -> {
+                    val ageMs = System.currentTimeMillis() - pendingWidgetActionAtMs
+                    val hasPending = pendingWidgetAction != null &&
+                        ageMs in 0..PENDING_ACTION_TTL_MS
+                    result.success(
+                        mapOf(
+                            "hasPendingWidgetAction" to hasPending,
+                            "isNonLauncherIntent" to isNonLauncherIntent,
+                            "isRestoredState" to isRestoredState,
+                            "isPreApi31" to (Build.VERSION.SDK_INT < Build.VERSION_CODES.S),
+                        )
+                    )
                 }
                 "consumePendingAction" -> {
                     val action = pendingWidgetAction

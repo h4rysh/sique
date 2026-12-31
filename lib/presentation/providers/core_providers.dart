@@ -73,3 +73,21 @@ final biometricsRevisionProvider =
 /// Revision counter tracking challenge settings changes (e.g. retired templates, extreme wildcards).
 final challengeSettingsRevisionProvider =
     NotifierProvider<CounterRevisionNotifier, int>(CounterRevisionNotifier.new);
+
+/// Tracks whether the cold-launch Spatial Portal overlay is currently active
+/// so speculative warmup (e.g., `defaultFoodBrowseProvider`) waits until completion.
+class LaunchPortalActiveNotifier extends Notifier<bool> {
+  LaunchPortalActiveNotifier([this._initialActive = false]);
+
+  final bool _initialActive;
+
+  @override
+  bool build() => _initialActive;
+
+  void setActive(bool value) => state = value;
+}
+
+final launchPortalActiveProvider =
+    NotifierProvider<LaunchPortalActiveNotifier, bool>(
+      LaunchPortalActiveNotifier.new,
+    );
