@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.6.0] - 2026-12-31
+
+### ✨ Apple Fluid Craft, Tactile Restraint & A11y Parity
+- **Spatial Rise & Android Predictive Back:** Fixed `_SiqueSpatialRiseRoute` self-recession bug in `SiquePageRoute` by scoping a local `SiqueSheetDepthController` per spatial-rise route so `FoodSearchScreen` renders at true `1.0` scale; restored native Android `PredictiveBackPageTransitionsBuilder` on `SiquePageRoute.push`.
+- **Single-Owner Haptics & Instant Pointer-Down Feedback:** Removed unconditional `AppHaptics.lightImpact()` from `showSiqueSheet` (opt-in `haptic` parameter), added subtle `6–8%` `WidgetState.pressed` tonal overlay on Material button themes while keeping `SiqueHapticSplashFactory`, opted out `NoSplash` on duplicate-haptic controls, removed `3 × 120ms` artificial delays in `QuickActionsSheet`, and added `onAnimationStart` lockstep callback to `SiqueThemeWipeHost`.
+- **Fluid Motion, Gesture Physics & Safe-Area Fixes:** Replaced non-momentum overshoot curves with `AppMotion.easeOut` on `QuickActionsSheet`, `FoodSearchScreen`, `DateCarouselRibbon`, `SiqueMorphIcon`, `SiqueRollingDigits`, `MacroGaugeRing`, `WeeklyChallengeRingTile`, and `SevenDayDistributionChart`; disabled synthetic tab-revisit replay and fake `-1` digit nudges; added momentum projection and velocity handoff to `SiqueSlidingSegment`; added progressive rubber-banding past `triggerDistance` in `SiquePullToSync`; fixed `showSiqueLogCelebration` bottom safe-area offset; fixed `showSiqueDialog` reverse curve.
+- **Accessibility, Ergonomics & Cleanroom Polish:** Added `MediaQuery.highContrastOf` opaque fallback in `SiqueFrostedChrome`; removed duplicate nested slider semantics and fixed mid-snap drag cancellation in `SiqueWeightRuler`; fixed `AppTypography` tracking inversions (`bodyLarge`, `labelLarge` → `0.0`); scrubbed competitor name comment in `collaborative_macro_editor_sheet.dart`; enlarged Android widget hit targets (`48dp×48dp` compact `+` wrapper, `42dp` `4×2` pills) with `tnum` numerals and dynamic TalkBack summaries.
+
+---
+
 ## [5.5.0] - 2026-12-31
 
 ### 📱 Interactive Android Home-Screen Widget Suite
