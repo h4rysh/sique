@@ -325,15 +325,16 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
               onChanged: (next) {
                 final origin = _themeToggleOrigin;
                 _themeToggleOrigin = null;
-                AppSounds.themeWipe();
                 final wipeHost = SiqueThemeWipeHost.maybeOf(context);
                 if (wipeHost != null) {
                   wipeHost.triggerWipe(
                     origin: origin,
+                    onAnimationStart: AppSounds.themeWipe,
                     onSwitchTheme: () =>
                         ref.read(themeModeProvider.notifier).setThemeMode(next),
                   );
                 } else {
+                  AppSounds.themeWipe();
                   ref.read(themeModeProvider.notifier).setThemeMode(next);
                 }
               },

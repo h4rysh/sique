@@ -265,8 +265,6 @@ class _CheckinRitualScreenState extends ConsumerState<CheckinRitualScreen> {
     final wipeHost = celebrate ? SiqueThemeWipeHost.maybeOf(context) : null;
 
     if (celebrate && wipeHost != null && !disableAnimations) {
-      AppHaptics.milestoneBloom();
-      AppSounds.milestone();
       final center =
           origin ??
           Offset(
@@ -276,6 +274,10 @@ class _CheckinRitualScreenState extends ConsumerState<CheckinRitualScreen> {
       wipeHost.triggerReveal(
         origin: center,
         duration: const Duration(milliseconds: 520),
+        onAnimationStart: () => AppFeedback.playPair(
+          haptic: SiqueHaptic.milestoneBloom,
+          sound: SiqueSound.milestone,
+        ),
         onCommit: () {
           apply();
           if (mounted) navigator.pop();

@@ -142,13 +142,15 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
         context,
         label: 'Logged $count ${count == 1 ? 'item' : 'items'}',
       );
-      showSiqueSnackBar(
-        context,
-        'Logged $count staged ${count == 1 ? 'item' : 'items'}',
-        aboveDock: true,
-        backgroundColor: context.sc.cardElevated,
-        duration: const Duration(seconds: 2),
-      );
+      if (MediaQuery.disableAnimationsOf(context)) {
+        showSiqueSnackBar(
+          context,
+          'Logged $count staged ${count == 1 ? 'item' : 'items'}',
+          aboveDock: true,
+          backgroundColor: context.sc.cardElevated,
+          duration: const Duration(seconds: 2),
+        );
+      }
     }
     Navigator.pop(context);
   }
@@ -308,14 +310,16 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
                   loggedAt: loggedAt,
                 );
 
-            final snackBg = context.sc.cardElevated;
-            showSiqueSnackBar(
-              context,
-              'Logged ${food.name} to Plate',
-              aboveDock: true,
-              backgroundColor: snackBg,
-              duration: const Duration(seconds: 2),
-            );
+            if (MediaQuery.disableAnimationsOf(context)) {
+              final snackBg = context.sc.cardElevated;
+              showSiqueSnackBar(
+                context,
+                'Logged ${food.name} to Plate',
+                aboveDock: true,
+                backgroundColor: snackBg,
+                duration: const Duration(seconds: 2),
+              );
+            }
 
             nav.pop();
           },
