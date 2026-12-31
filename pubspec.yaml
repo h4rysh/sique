@@ -2,7 +2,7 @@ name: sique
 description: "Sique: Adherence-neutral nutritional coaching with metabolic expenditure modeling."
 publish_to: 'none'
 
-version: 5.7.0+65
+version: 5.8.0+66
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
