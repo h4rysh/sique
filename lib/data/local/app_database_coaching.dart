@@ -12,12 +12,17 @@ extension AppDatabaseCoachingExtension on AppDatabase {
   static const String _activeProgramKey = 'active_coaching_program';
 
   /// Saves the active WeeklyMacroProgram as serialized JSON in app_settings.
-  void saveCoachingProgram(WeeklyMacroProgram program, {String? userId}) {
+  void saveCoachingProgram(
+    WeeklyMacroProgram program, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final jsonStr = jsonEncode(program.toJson());
     settingsDao.setSetting(
       _activeProgramKey,
       jsonStr,
       userId: userId ?? currentUserId,
+      markDirty: markDirty,
     );
   }
 
@@ -52,7 +57,11 @@ extension AppDatabaseCoachingExtension on AppDatabase {
   }
 
   /// Inserts a new coaching check-in record scoped to user_id.
-  void insertCoachingCheckIn(CoachingCheckIn checkIn, {String? userId}) {
+  void insertCoachingCheckIn(
+    CoachingCheckIn checkIn, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? currentUserId;
     final stmt = rawDb.prepare('''
       INSERT INTO coaching_check_ins (
@@ -105,6 +114,21 @@ extension AppDatabaseCoachingExtension on AppDatabase {
       ]);
     } finally {
       stmt.close();
+    }
+
+    if (markDirty) {
+      SyncEntityType.clearPendingDelete(
+        rawDb,
+        userId: uid,
+        entityType: SyncEntityType.checkIn,
+        entityId: checkIn.id,
+      );
+      SyncEntityType.markDirty(
+        rawDb,
+        userId: uid,
+        entityType: SyncEntityType.checkIn,
+        entityId: checkIn.id,
+      );
     }
   }
 

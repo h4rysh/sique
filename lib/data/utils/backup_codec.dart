@@ -502,6 +502,12 @@ class BackupCodec {
         350.0,
         fallback: 70.0,
       ),
+      name: p.name.trim().length > 120
+          ? p.name.trim().substring(0, 120)
+          : p.name.trim(),
+      dietType: p.dietType.length > 40
+          ? p.dietType.substring(0, 40)
+          : p.dietType,
       targetWeightKg: _clampFinite(
         p.targetWeightKg,
         20.0,

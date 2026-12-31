@@ -7,9 +7,9 @@ rules_version = '2';
 // Collection: users/{uid}
 // Document ID: Firebase Auth UID
 // Fields (all optional on merged writes, at least 1 required):
-//   - profile: map (optional, <= 50 keys) - serialized UserProfile
+//   - profile: map (optional, strict 35-key allow-list) - serialized UserProfile
 //   - settings: map (optional, <= 200 keys) - restorable app settings
-//   - activeProgram: map (optional, <= 50 keys) - active WeeklyMacroProgram
+//   - activeProgram: map (optional, strict 11-key allow-list) - active WeeklyMacroProgram
 //   - onboardingCompleted: bool (optional) - onboarding state
 //   - updatedAt: timestamp | string (optional) - server/ISO update marker
 //
@@ -75,11 +75,11 @@ rules_version = '2';
 //
 // Subcollection: users/{uid}/custom_foods/{docId}
 // Document ID: sanitized uuid or 'custom_<id>'
-// Fields (strict allow-list, 19 keys):
+// Fields (strict allow-list, 20 keys):
 //   - id, uuid, name, category, region, caloriesPer100g, proteinPer100g,
 //     carbsPer100g, fatPer100g, fiberPer100g, iconSvg, source, aliases,
 //     isVerified, diet_tags, allergen_tags, tags_verified,
-//     is_single_ingredient, updatedAt
+//     is_single_ingredient, portionUnits, updatedAt
 //
 // Subcollection: users/{uid}/repeat_items/{docId}
 // Document ID: item.id (must match id)
@@ -96,6 +96,9 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
+    // Physiological range bounds (400..15000 kcal, 20..350 kg) mirror
+    // PhysiologicalBounds (Wave 2 W2.1).
+
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -105,7 +108,18 @@ service cloud.firestore {
     }
 
     function isValidDateDoc(dateId) {
-      return dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      return dateId is string
+        && dateId.matches(
+          '^((19|20)[0-9]{2}-(0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(19|20)[0-9]{2}-(0[469]|11)-(0[1-9]|[12][0-9]|30)|(19|20)[0-9]{2}-02-(0[1-9]|1[0-9]|2[0-8])|((19|20)(0[48]|[2468][048]|[13579][26])|2000)-02-29)$'
+        );
+    }
+
+    function isValidIsoOrTimestamp(val) {
+      return val is timestamp
+        || (val is string
+          && val.size() > 0
+          && val.size() <= 64
+          && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?$'));
     }
 
     function isValidList(listVal, maxSize) {
@@ -179,27 +193,86 @@ service cloud.firestore {
           'updatedAt'
         ])
         && (!('onboardingCompleted' in d) || d.onboardingCompleted is bool)
+        // settings keys are intentionally unbounded by name due to CEL's no-loop limit.
         && (!('settings' in d) || (d.settings is map && d.settings.size() <= 200))
         && (!('profile' in d) || (
           d.profile is map
-          && d.profile.size() <= 50
+          && d.profile.keys().hasOnly([
+            'id',
+            'name',
+            'currentWeightKg',
+            'targetWeightKg',
+            'heightCm',
+            'age',
+            'dateOfBirth',
+            'isMale',
+            'goalType',
+            'programMode',
+            'weeklyRateOfChangePct',
+            'proteinPreference',
+            'calorieFloor',
+            'baselineExpenditureKcal',
+            'customCalories',
+            'customProteinGrams',
+            'customCarbsGrams',
+            'customFatGrams',
+            'dietType',
+            'calorieFloorType',
+            'liftingExperience',
+            'cardioExperience',
+            'bodyFatRange',
+            'weightHistoryMax',
+            'distributionMode',
+            'recentWeightTrend',
+            'exerciseFrequency',
+            'dailyActivity',
+            'reverseDietPacing',
+            'isInDietBreak',
+            'dailyWaterTargetMl',
+            'defaultFastingProtocol',
+            'periWorkoutTimingEnabled',
+            'neckCircumferenceCm',
+            'allergies'
+          ])
           && isValidOptionalString(d.profile, 'name', 120)
           && isValidOptionalNumber(d.profile, 'age', 13, 120)
+          && isValidOptionalNullableString(d.profile, 'dateOfBirth', 64)
           && (!('isMale' in d.profile) || d.profile.isMale is bool)
           && isValidOptionalNumber(d.profile, 'heightCm', 80, 260)
           && isValidOptionalNumber(d.profile, 'currentWeightKg', 20, 350)
           && isValidOptionalNumber(d.profile, 'targetWeightKg', 20, 350)
           && isValidOptionalNumber(d.profile, 'calorieFloor', 400, 15000)
           && isValidOptionalNumber(d.profile, 'baselineExpenditureKcal', 400, 15000)
+          && isValidOptionalNullableNumber(d.profile, 'customCalories', 400, 15000)
+          && isValidOptionalNullableNumber(d.profile, 'customProteinGrams', 0, 1000)
+          && isValidOptionalNullableNumber(d.profile, 'customCarbsGrams', 0, 2000)
+          && isValidOptionalNullableNumber(d.profile, 'customFatGrams', 0, 1000)
           && isValidOptionalString(d.profile, 'dietType', 40)
           && isValidOptionalString(d.profile, 'goalType', 40)
+          && isValidOptionalNullableString(d.profile, 'bodyFatRange', 64)
+          && isValidOptionalNullableNumber(d.profile, 'weightHistoryMax', 20, 350)
+          && isValidOptionalNullableNumber(d.profile, 'neckCircumferenceCm', 10, 150)
+          && (!('allergies' in d.profile) || isValidList(d.profile.allergies, 20))
         ))
         && (!('activeProgram' in d) || (
           d.activeProgram is map
-          && d.activeProgram.size() <= 50
+          && d.activeProgram.keys().hasOnly([
+            'id',
+            'style',
+            'mode',
+            'allocationType',
+            'workoutDays',
+            'dailyAverageCalories',
+            'days',
+            'createdAt',
+            'lastCheckInDate',
+            'checkInDayOfWeek',
+            'carbShareOverride'
+          ])
           && (!('days' in d.activeProgram) || isValidList(d.activeProgram.days, 7))
           && (!('workoutDays' in d.activeProgram) || isValidList(d.activeProgram.workoutDays, 7))
           && isValidOptionalNumber(d.activeProgram, 'dailyAverageCalories', 400, 15000)
+          && isValidOptionalNullableNumber(d.activeProgram, 'carbShareOverride', 0, 1)
         ))
         && isValidOptionalUpdatedAt(d);
     }
@@ -316,16 +389,16 @@ service cloud.firestore {
         ])
         && d.id is string && d.id.size() > 0 && d.id.size() <= 200
         && d.id == docId
-        && isValidOptionalNumber(d, 'previousCalories', 400, 15000)
-        && isValidOptionalNumber(d, 'recommendedCalories', 400, 15000)
-        && isValidOptionalNumber(d, 'expenditureKcal', 400, 15000)
-        && isValidOptionalNullableNumber(d, 'weightTrendKg', 10, 500)
+        && ('checkInDate' in d) && isValidIsoOrTimestamp(d.checkInDate)
+        && d.previousCalories is number && d.previousCalories >= 400 && d.previousCalories <= 15000
+        && d.recommendedCalories is number && d.recommendedCalories >= 400 && d.recommendedCalories <= 15000
+        && d.expenditureKcal is number && d.expenditureKcal >= 400 && d.expenditureKcal <= 15000
+        && d.weightTrendKg is number && d.weightTrendKg >= 20 && d.weightTrendKg <= 350
         && isValidOptionalNullableNumber(d, 'rawCalorieDelta', -5000, 5000)
         && isValidOptionalNullableNumber(d, 'dampedCalorieDelta', -5000, 5000)
         && isValidOptionalNullableBool(d, 'isAccepted')
         && isValidOptionalNullableBool(d, 'wasClamped')
         && isValidOptionalNullableBool(d, 'silentRecompDetected')
-        && isValidOptionalNullableTimestampOrString(d, 'checkInDate', 64)
         && isValidOptionalNullableTimestampOrString(d, 'createdAt', 64)
         && isValidOptionalNullableString(d, 'statusNote', 4096)
         && isValidOptionalNullableString(d, 'signalSummaryJson', 4096)
@@ -432,9 +505,11 @@ service cloud.firestore {
           'allergen_tags',
           'tags_verified',
           'is_single_ingredient',
+          'portionUnits',
           'updatedAt'
         ])
         && d.id is int
+        && isValidOptionalNullableString(d, 'uuid', 200)
         && docId.size() > 0 && docId.size() <= 200
         && (docId == ('custom_' + string(d.id))
           || ('uuid' in d && d.uuid is string && docId == d.uuid.trim().replace('/', '_')))
@@ -453,6 +528,10 @@ service cloud.firestore {
         && isValidOptionalNullableStringOrList(d, 'aliases', 1000, 30)
         && isValidOptionalNullableStringOrList(d, 'diet_tags', 256, 50)
         && isValidOptionalNullableStringOrList(d, 'allergen_tags', 256, 50)
+        && (!('isVerified' in d) || d.isVerified == null || d.isVerified == false)
+        && (!('tags_verified' in d) || d.tags_verified == null || d.tags_verified == false || (d.tags_verified is int && d.tags_verified == 0))
+        && (!('is_single_ingredient' in d) || d.is_single_ingredient == null || d.is_single_ingredient is bool || (d.is_single_ingredient is int && d.is_single_ingredient >= 0 && d.is_single_ingredient <= 1))
+        && (!('portionUnits' in d) || isValidList(d.portionUnits, 20))
         && isValidOptionalUpdatedAt(d);
     }
 
@@ -494,6 +573,9 @@ service cloud.firestore {
         && isValidOptionalNullableNumber(d, 'fiber', 0, 10000)
         && d.hour is int && d.hour >= 0 && d.hour <= 23
         && d.active_days_mask is int && d.active_days_mask >= 0 && d.active_days_mask <= 127
+        && (!('is_active' in d) || d.is_active == null || d.is_active is bool || (d.is_active is int && d.is_active >= 0 && d.is_active <= 1))
+        && (!('last_logged_date' in d) || d.last_logged_date == null || (d.last_logged_date is string && isValidDateDoc(d.last_logged_date)))
+        && (!('created_at' in d) || d.created_at == null || isValidIsoOrTimestamp(d.created_at))
         && isValidOptionalUpdatedAt(d);
     }
 

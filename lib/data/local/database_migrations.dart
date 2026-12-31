@@ -8,7 +8,7 @@ import 'database_schema.dart';
 class DatabaseMigrations {
   const DatabaseMigrations._();
 
-  static const int currentVersion = 11;
+  static const int currentVersion = 12;
   static const int busyTimeoutMs = 5000;
 
   /// Applies necessary schema migrations and performance pragmas to the database.
@@ -51,9 +51,9 @@ class DatabaseMigrations {
       return false;
     }
 
-    // 3. Fresh-install fast-path (avoids running v1..v10 DDL/rebuilds 3x)
+    // 3. Fresh-install fast-path (avoids running v1..v11 DDL/rebuilds)
     if (currentDbVersion == 0) {
-      _runStep(db, currentVersion, _applyFreshV11Schema);
+      _runStep(db, currentVersion, _applyFreshV12Schema);
       return true;
     }
 
@@ -101,6 +101,10 @@ class DatabaseMigrations {
     if (currentDbVersion < 11) {
       _runStep(db, 11, _applyVersion11);
     }
+
+    if (currentDbVersion < 12) {
+      _runStep(db, 12, _applyVersion12);
+    }
     return true;
   }
 
@@ -129,6 +133,8 @@ class DatabaseMigrations {
         _runStep(db, 10, _applyVersion10);
       case 11:
         _runStep(db, 11, _applyVersion11);
+      case 12:
+        _runStep(db, 12, _applyVersion12);
       default:
         throw ArgumentError('Unknown migration target version: $targetVersion');
     }
@@ -175,7 +181,7 @@ class DatabaseMigrations {
   }
 
   /// Fresh-install schema fast-path creating the complete v11 schema in one transaction.
-  static void _applyFreshV11Schema(CommonDatabase db) {
+  static void _applyFreshV12Schema(CommonDatabase db) {
     for (final statement in DatabaseSchema.allCreateStatements) {
       db.execute(statement);
     }
@@ -827,6 +833,16 @@ class DatabaseMigrations {
   static void _applyVersion11(CommonDatabase db) {
     db.execute(DatabaseSchema.createPendingSyncDeletesTable);
     db.execute(DatabaseSchema.createPendingDirtyDaysTable);
+  }
+
+  static void _applyVersion12(CommonDatabase db) {
+    db.execute(DatabaseSchema.createPendingDirtyEntitiesTable);
+    final dirtyDayCols = _getTableColumns(db, 'pending_dirty_days');
+    if (dirtyDayCols.isNotEmpty && !dirtyDayCols.contains('revision')) {
+      db.execute(
+        'ALTER TABLE pending_dirty_days ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;',
+      );
+    }
   }
 
   static Set<String> _getTableColumns(CommonDatabase db, String tableName) {

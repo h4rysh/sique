@@ -189,7 +189,7 @@ void main() {
       },
     );
 
-    test('isValidCustomFood allows every key from BackupCodec.foodToMap', () {
+    test('isValidCustomFood allows every key from buildCustomFoodMap', () {
       final allowed = _extractHasOnlyKeys(rules, 'isValidCustomFood');
       const food = FoodItem(
         id: -1,
@@ -205,11 +205,25 @@ void main() {
         iconSvg: 'i1.svg',
         source: 'user_custom',
         aliases: '',
+        isVerified: false,
       );
       final payload = {
-        ...BackupCodec.foodToMap(food),
+        ...FirestoreUserRepository.buildCustomFoodMap(
+          food,
+          portionUnits: const [
+            PortionUnit(
+              id: 0,
+              foodId: -1,
+              unitName: 'cube',
+              gramWeight: 30,
+              isDefault: true,
+            ),
+          ],
+        ),
         'updatedAt': '2026-12-26T00:00:00Z',
       };
+      expect(payload['isVerified'], isFalse);
+      expect(payload['tags_verified'], 0);
       expect(payload.keys.toSet().difference(allowed), isEmpty);
     });
 

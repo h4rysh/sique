@@ -370,7 +370,9 @@ class DayNoteAndRepeatsBanner extends ConsumerWidget {
                           final item = RepeatItemRecord(
                             id: 'rep_${food.id}_${now.millisecondsSinceEpoch}',
                             foodId: food.id,
-                            foodName: food.name,
+                            foodName: food.name.length > 200
+                                ? food.name.substring(0, 200)
+                                : food.name,
                             mealType: meal.name,
                             hour: now.hour,
                             servingQuantity: 1.0,

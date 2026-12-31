@@ -113,6 +113,32 @@ class AuthNotifier extends Notifier<AuthState> {
   StreamSubscription<UserAccount?>? _authSub;
   bool _explicitTransitionInProgress = false;
 
+  Future<void> _authTransitionQueue = Future<void>.value();
+  int _authEpoch = 0;
+
+  Future<T> _runSerializedAuth<T>(Future<T> Function(int epoch) action) {
+    final completer = Completer<T>();
+    _authTransitionQueue = _authTransitionQueue.then(
+      (_) async {
+        final epoch = ++_authEpoch;
+        try {
+          completer.complete(await action(epoch));
+        } catch (e, st) {
+          completer.completeError(e, st);
+        }
+      },
+      onError: (_) async {
+        final epoch = ++_authEpoch;
+        try {
+          completer.complete(await action(epoch));
+        } catch (e, st) {
+          completer.completeError(e, st);
+        }
+      },
+    );
+    return completer.future;
+  }
+
   @override
   AuthState build() {
     _db = ref.watch(databaseProvider);
@@ -129,9 +155,20 @@ class AuthNotifier extends Notifier<AuthState> {
           !_explicitTransitionInProgress &&
           state is AuthAuthenticated &&
           _authRepo.isConfigured) {
-        ref.read(cloudSyncStateProvider.notifier).resetState();
-        unawaited(_resetLocalUserSession());
-        state = AuthUnauthenticated();
+        unawaited(
+          _runSerializedAuth<void>((epoch) async {
+            if (!ref.mounted ||
+                epoch != _authEpoch ||
+                _explicitTransitionInProgress ||
+                state is! AuthAuthenticated) {
+              return;
+            }
+            ref.read(cloudSyncStateProvider.notifier).resetState();
+            await _resetLocalUserSession();
+            if (!ref.mounted || epoch != _authEpoch) return;
+            state = AuthUnauthenticated();
+          }),
+        );
       }
     });
     ref.onDispose(() {
@@ -168,136 +205,152 @@ class AuthNotifier extends Notifier<AuthState> {
 
   /// Checks current authentication status silently on startup.
   Future<void> checkCurrentUser() async {
-    try {
-      final currentUser = await _authRepo.getCurrentUser();
-      if (!ref.mounted) return;
-      if (currentUser != null) {
-        _db.saveAccountSession(currentUser);
-        final migratedGuestData = _db.migrateDefaultUserDataTo(currentUser.id);
-        _db.setUserId(currentUser.id);
-        await ref
-            .read(cloudSyncStateProvider.notifier)
-            .hydrateForSignIn(currentUser.id);
-        if (!ref.mounted) return;
-        unawaited(CrashlyticsTelemetry.bindUser(currentUser.id));
-        CrashlyticsTelemetry.logBreadcrumb('auth:session_restored');
-        state = AuthAuthenticated(currentUser);
-        if (migratedGuestData) {
-          unawaited(
-            ref
-                .read(cloudSyncStateProvider.notifier)
-                .pushLocalCacheForUser(currentUser.id),
+    return _runSerializedAuth<void>((epoch) async {
+      try {
+        final currentUser = await _authRepo.getCurrentUser();
+        if (!ref.mounted || epoch != _authEpoch) return;
+        if (currentUser != null) {
+          _db.saveAccountSession(currentUser);
+          final migratedGuestData = _db.migrateDefaultUserDataTo(
+            currentUser.id,
           );
+          _db.setUserId(currentUser.id);
+          await ref
+              .read(cloudSyncStateProvider.notifier)
+              .hydrateForSignIn(currentUser.id);
+          if (!ref.mounted || epoch != _authEpoch) return;
+          unawaited(CrashlyticsTelemetry.bindUser(currentUser.id));
+          CrashlyticsTelemetry.logBreadcrumb('auth:session_restored');
+          state = AuthAuthenticated(currentUser);
+          if (migratedGuestData) {
+            unawaited(
+              ref
+                  .read(cloudSyncStateProvider.notifier)
+                  .pushLocalCacheForUser(currentUser.id),
+            );
+          }
+        } else if (state.isAuthenticated && _authRepo.isConfigured) {
+          ref.read(cloudSyncStateProvider.notifier).resetState();
+          unawaited(CrashlyticsTelemetry.bindUser(null));
+          await _resetLocalUserSession();
+          if (!ref.mounted || epoch != _authEpoch) return;
+          state = AuthUnauthenticated();
         }
-      } else if (state.isAuthenticated && _authRepo.isConfigured) {
-        ref.read(cloudSyncStateProvider.notifier).resetState();
-        unawaited(CrashlyticsTelemetry.bindUser(null));
-        await _resetLocalUserSession();
-        if (!ref.mounted) return;
-        state = AuthUnauthenticated();
+      } on PlatformException catch (e, st) {
+        developer.log(
+          'PlatformException checking current user (preserving offline state)',
+          name: 'AuthProviders',
+          error: e,
+          stackTrace: st,
+        );
+      } on Exception catch (e, st) {
+        developer.log(
+          'Exception checking current user (preserving offline state)',
+          name: 'AuthProviders',
+          error: e,
+          stackTrace: st,
+        );
       }
-    } on PlatformException catch (e, st) {
-      developer.log(
-        'PlatformException checking current user (preserving offline state)',
-        name: 'AuthProviders',
-        error: e,
-        stackTrace: st,
-      );
-    } on Exception catch (e, st) {
-      developer.log(
-        'Exception checking current user (preserving offline state)',
-        name: 'AuthProviders',
-        error: e,
-        stackTrace: st,
-      );
-    }
+    });
   }
 
   /// Initiates interactive Google Sign-In.
   Future<bool> signInWithGoogle() async {
-    final previousUser = state.user;
-    state = AuthLoading(user: previousUser);
-    try {
-      final user = await _authRepo.signInWithGoogle();
-      _db.saveAccountSession(user);
-      final migratedGuestData = _db.migrateDefaultUserDataTo(user.id);
-      _db.setUserId(user.id);
-      await ref.read(cloudSyncStateProvider.notifier).hydrateForSignIn(user.id);
-      if (!ref.mounted) return true;
-      unawaited(CrashlyticsTelemetry.bindUser(user.id));
-      CrashlyticsTelemetry.logBreadcrumb('auth:sign_in_ok');
-      state = AuthAuthenticated(user);
-      if (migratedGuestData) {
-        unawaited(
-          ref
-              .read(cloudSyncStateProvider.notifier)
-              .pushLocalCacheForUser(user.id),
+    return _runSerializedAuth<bool>((epoch) async {
+      final previousUser = state.user;
+      _explicitTransitionInProgress = true;
+      state = AuthLoading(user: previousUser);
+      try {
+        final user = await _authRepo.signInWithGoogle();
+        if (!ref.mounted || epoch != _authEpoch) return false;
+        _db.saveAccountSession(user);
+        final migratedGuestData = _db.migrateDefaultUserDataTo(user.id);
+        _db.setUserId(user.id);
+        await ref
+            .read(cloudSyncStateProvider.notifier)
+            .hydrateForSignIn(user.id);
+        if (!ref.mounted || epoch != _authEpoch) return true;
+        unawaited(CrashlyticsTelemetry.bindUser(user.id));
+        CrashlyticsTelemetry.logBreadcrumb('auth:sign_in_ok');
+        state = AuthAuthenticated(user);
+        if (migratedGuestData) {
+          unawaited(
+            ref
+                .read(cloudSyncStateProvider.notifier)
+                .pushLocalCacheForUser(user.id),
+          );
+        }
+        return true;
+      } catch (e) {
+        if (!ref.mounted || epoch != _authEpoch) return false;
+        final cleanMessage = e.toString().replaceFirst(
+          RegExp(r'^(Exception|AuthException|ArgumentError|StateError):\s*'),
+          '',
         );
+        state = AuthError(
+          user: previousUser,
+          message: cleanMessage.isEmpty
+              ? 'Google Sign-In failed'
+              : cleanMessage,
+        );
+        return false;
+      } finally {
+        _explicitTransitionInProgress = false;
       }
-      return true;
-    } catch (e) {
-      if (!ref.mounted) return false;
-      final cleanMessage = e.toString().replaceFirst(
-        RegExp(r'^(Exception|AuthException|ArgumentError|StateError):\s*'),
-        '',
-      );
-      state = AuthError(
-        user: previousUser,
-        message: cleanMessage.isEmpty ? 'Google Sign-In failed' : cleanMessage,
-      );
-      return false;
-    }
+    });
   }
 
   /// Permanently deletes the active account, wipes Firestore user subtree
   /// only after Firebase re-authentication succeeds, and wipes local session data.
   Future<bool> deleteAccount() async {
-    final currentUser = state.user;
-    _explicitTransitionInProgress = true;
-    state = AuthLoading(user: currentUser);
-    ref.read(cloudSyncStateProvider.notifier).resetState();
-    try {
-      Future<void> wipeCloudData() async {
-        if (currentUser.isAuthenticated &&
-            currentUser.id.isNotEmpty &&
-            currentUser.id != 'guest') {
-          await ref
-              .read(userCloudRepositoryProvider)
-              .deleteAllUserData(uid: currentUser.id);
-        }
-      }
-
-      final authRepo = _authRepo;
-      if (authRepo is FirebaseAuthRepository) {
-        await authRepo.deleteAccount(beforeDelete: wipeCloudData);
-      } else {
-        await authRepo.deleteAccount();
-        await wipeCloudData();
-      }
-      await _resetLocalUserSession();
-      await ref.read(userCloudRepositoryProvider).clearLocalPersistence();
+    return _runSerializedAuth<bool>((epoch) async {
+      final currentUser = state.user;
+      _explicitTransitionInProgress = true;
+      state = AuthLoading(user: currentUser);
       ref.read(cloudSyncStateProvider.notifier).resetState();
-      unawaited(CrashlyticsTelemetry.bindUser(null));
-      CrashlyticsTelemetry.logBreadcrumb('auth:account_deleted');
-      if (!ref.mounted) return true;
-      state = AuthUnauthenticated();
-      return true;
-    } catch (e) {
-      if (!ref.mounted) return false;
-      final cleanMessage = e.toString().replaceFirst(
-        RegExp(r'^(Exception|AuthException|ArgumentError|StateError):\s*'),
-        '',
-      );
-      state = AuthError(
-        user: currentUser,
-        message: cleanMessage.isEmpty
-            ? 'Account deletion failed'
-            : cleanMessage,
-      );
-      return false;
-    } finally {
-      _explicitTransitionInProgress = false;
-    }
+      try {
+        Future<void> wipeCloudData() async {
+          if (currentUser.isAuthenticated &&
+              currentUser.id.isNotEmpty &&
+              currentUser.id != 'guest') {
+            await ref
+                .read(userCloudRepositoryProvider)
+                .deleteAllUserData(uid: currentUser.id);
+          }
+        }
+
+        final authRepo = _authRepo;
+        if (authRepo is FirebaseAuthRepository) {
+          await authRepo.deleteAccount(beforeDelete: wipeCloudData);
+        } else {
+          await authRepo.deleteAccount();
+          await wipeCloudData();
+        }
+        await _resetLocalUserSession();
+        await ref.read(userCloudRepositoryProvider).clearLocalPersistence();
+        ref.read(cloudSyncStateProvider.notifier).resetState();
+        unawaited(CrashlyticsTelemetry.bindUser(null));
+        CrashlyticsTelemetry.logBreadcrumb('auth:account_deleted');
+        if (!ref.mounted || epoch != _authEpoch) return true;
+        state = AuthUnauthenticated();
+        return true;
+      } catch (e) {
+        if (!ref.mounted || epoch != _authEpoch) return false;
+        final cleanMessage = e.toString().replaceFirst(
+          RegExp(r'^(Exception|AuthException|ArgumentError|StateError):\s*'),
+          '',
+        );
+        state = AuthError(
+          user: currentUser,
+          message: cleanMessage.isEmpty
+              ? 'Account deletion failed'
+              : cleanMessage,
+        );
+        return false;
+      } finally {
+        _explicitTransitionInProgress = false;
+      }
+    });
   }
 
   /// Clears all local user data, resets every user-scoped Riverpod provider,
@@ -413,30 +466,32 @@ class AuthNotifier extends Notifier<AuthState> {
   /// local cache, providers, export temp files, Firestore persistence cache, and
   /// home widget cache while preserving Firestore cloud data.
   Future<void> signOut() async {
-    final currentUser = state.user;
-    _explicitTransitionInProgress = true;
-    state = AuthLoading(user: currentUser);
-    ref.read(cloudSyncStateProvider.notifier).resetState();
-    try {
-      await _authRepo.signOut();
-    } catch (e, st) {
-      developer.log(
-        'Error during remote signOut',
-        name: 'AuthProviders',
-        error: e,
-        stackTrace: st,
-      );
-    } finally {
-      await _resetLocalUserSession();
-      await ref.read(userCloudRepositoryProvider).clearLocalPersistence();
+    return _runSerializedAuth<void>((epoch) async {
+      final currentUser = state.user;
+      _explicitTransitionInProgress = true;
+      state = AuthLoading(user: currentUser);
       ref.read(cloudSyncStateProvider.notifier).resetState();
-      unawaited(CrashlyticsTelemetry.bindUser(null));
-      CrashlyticsTelemetry.logBreadcrumb('auth:sign_out_ok');
-      _explicitTransitionInProgress = false;
-      if (ref.mounted) {
-        state = AuthUnauthenticated();
+      try {
+        await _authRepo.signOut();
+      } catch (e, st) {
+        developer.log(
+          'Error during remote signOut',
+          name: 'AuthProviders',
+          error: e,
+          stackTrace: st,
+        );
+      } finally {
+        await _resetLocalUserSession();
+        await ref.read(userCloudRepositoryProvider).clearLocalPersistence();
+        ref.read(cloudSyncStateProvider.notifier).resetState();
+        unawaited(CrashlyticsTelemetry.bindUser(null));
+        CrashlyticsTelemetry.logBreadcrumb('auth:sign_out_ok');
+        _explicitTransitionInProgress = false;
+        if (ref.mounted && epoch == _authEpoch) {
+          state = AuthUnauthenticated();
+        }
       }
-    }
+    });
   }
 
   /// Updates Health Connect enablement flag for both authenticated and guest sessions.

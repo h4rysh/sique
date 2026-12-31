@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/user_account.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sqlite3/common.dart';
@@ -19,7 +20,11 @@ class ProfileDao {
       _userIdProvider != null ? _userIdProvider!() : userId;
 
   /// Saves user profile and coaching settings using canonical 29-column upsert (R-01).
-  void saveUserProfile(UserProfile profile, {String? userId}) {
+  void saveUserProfile(
+    UserProfile profile, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? effectiveUserId;
 
     final stmt = _db.prepare('''
@@ -114,6 +119,15 @@ class ProfileDao {
       ]);
     } finally {
       stmt.close();
+    }
+
+    if (markDirty) {
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.rootProfile,
+        entityId: SyncEntityType.rootSingletonId,
+      );
     }
   }
 
@@ -371,6 +385,7 @@ class ProfileDao {
       _executeScopedDelete('daily_biometrics', targetUserId);
       _executeScopedDelete('pending_sync_deletes', targetUserId);
       _executeScopedDelete('pending_dirty_days', targetUserId);
+      _executeScopedDelete('pending_dirty_entities', targetUserId);
 
       final escapedUid = targetUserId
           .replaceAll(r'\', r'\\')
@@ -441,6 +456,7 @@ class ProfileDao {
       _db.execute('DELETE FROM daily_biometrics;');
       _db.execute('DELETE FROM pending_sync_deletes;');
       _db.execute('DELETE FROM pending_dirty_days;');
+      _db.execute('DELETE FROM pending_dirty_entities;');
       final hasFoods = _db
           .select(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'foods' LIMIT 1;",

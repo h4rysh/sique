@@ -27,6 +27,7 @@ extension _AppDatabaseSchemaBootstrap on AppDatabase {
       'daily_biometrics',
       'pending_sync_deletes',
       'pending_dirty_days',
+      'pending_dirty_entities',
     ];
 
     final db = _db;
@@ -79,6 +80,50 @@ extension _AppDatabaseSchemaBootstrap on AppDatabase {
           [table],
         ).isNotEmpty;
         if (!exists) continue;
+        if (table == 'pending_dirty_entities') {
+          final mergeStmt = db.prepare('''
+            INSERT INTO pending_dirty_entities (user_id, entity_type, entity_id, revision, updated_at)
+            SELECT ?, entity_type, entity_id, revision, updated_at
+            FROM pending_dirty_entities WHERE user_id = ?
+            ON CONFLICT (user_id, entity_type, entity_id)
+            DO UPDATE SET
+              revision = MAX(pending_dirty_entities.revision, excluded.revision) + 1,
+              updated_at = excluded.updated_at;
+          ''');
+          final cleanupStmt = db.prepare(
+            'DELETE FROM pending_dirty_entities WHERE user_id = ?;',
+          );
+          try {
+            mergeStmt.execute([targetUserId, 'default_user']);
+            cleanupStmt.execute(['default_user']);
+          } finally {
+            mergeStmt.close();
+            cleanupStmt.close();
+          }
+          continue;
+        }
+        if (table == 'pending_dirty_days') {
+          final mergeStmt = db.prepare('''
+            INSERT INTO pending_dirty_days (user_id, date, revision, updated_at)
+            SELECT ?, date, revision, updated_at
+            FROM pending_dirty_days WHERE user_id = ?
+            ON CONFLICT (user_id, date)
+            DO UPDATE SET
+              revision = MAX(pending_dirty_days.revision, excluded.revision) + 1,
+              updated_at = excluded.updated_at;
+          ''');
+          final cleanupStmt = db.prepare(
+            'DELETE FROM pending_dirty_days WHERE user_id = ?;',
+          );
+          try {
+            mergeStmt.execute([targetUserId, 'default_user']);
+            cleanupStmt.execute(['default_user']);
+          } finally {
+            mergeStmt.close();
+            cleanupStmt.close();
+          }
+          continue;
+        }
         final stmt = db.prepare(
           'UPDATE OR IGNORE $table SET user_id = ? WHERE user_id = ?;',
         );

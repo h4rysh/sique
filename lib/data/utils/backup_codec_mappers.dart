@@ -83,9 +83,13 @@ class _BackupSecondaryMappers {
       throw const FormatException('Invalid or missing "food.id" field.');
     }
     final foodId = rawId.toInt();
+    final rawUuid = m['uuid'] is String ? (m['uuid'] as String).trim() : '';
+    final safeUuid = rawUuid.isEmpty
+        ? 'custom_$foodId'
+        : (rawUuid.length > 200 ? rawUuid.substring(0, 200) : rawUuid);
     return FoodItem(
       id: foodId,
-      uuid: m['uuid'] is String ? m['uuid'] as String : 'custom_$foodId',
+      uuid: safeUuid,
       name: rawName.length > 200 ? rawName.substring(0, 200) : rawName,
       category: m['category'] is String ? m['category'] as String : 'Custom',
       region: m['region'] is String ? m['region'] as String : 'Custom',
@@ -389,12 +393,18 @@ class _BackupSecondaryMappers {
           BackupCodec._asNum(m['active_days_mask'])?.toInt().clamp(0, 127) ??
           127,
       isActive: m['is_active'] is bool ? m['is_active'] as bool : true,
-      lastLoggedDate: m['last_logged_date'] is String
+      lastLoggedDate:
+          (m['last_logged_date'] is String &&
+              BackupCodec._isValidIsoDate(m['last_logged_date']))
           ? m['last_logged_date'] as String
           : null,
-      createdAt: m['created_at'] is String
+      createdAt:
+          (m['created_at'] is String &&
+              (m['created_at'] as String).trim().isNotEmpty &&
+              (m['created_at'] as String).length <= 64 &&
+              DateTime.tryParse(m['created_at'] as String) != null)
           ? m['created_at'] as String
-          : DateTime.now().toIso8601String(),
+          : DateTime.now().toUtc().toIso8601String(),
     );
   }
 }

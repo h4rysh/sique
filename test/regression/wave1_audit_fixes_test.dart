@@ -12,10 +12,10 @@ void main() {
         final db = AppDatabase.inMemory();
         addTearDown(db.close);
 
-        expect(DatabaseMigrations.currentVersion, 11);
+        expect(DatabaseMigrations.currentVersion, 12);
         final version =
             db.rawDb.select('PRAGMA user_version;').first.values.first as int;
-        expect(version, 11);
+        expect(version, 12);
 
         final foodLogCols = db.rawDb
             .select("PRAGMA table_info('food_logs');")

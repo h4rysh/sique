@@ -82,7 +82,7 @@ void main() {
 
       expect(
         rawDb.select('PRAGMA user_version;').first.values.first,
-        equals(11),
+        equals(DatabaseMigrations.currentVersion),
       );
       final cols = rawDb
           .select("PRAGMA table_info('foods');")

@@ -110,7 +110,10 @@ void main() {
           isInMemory: true,
         );
         expect(migrated, isTrue);
-        expect(raw.select('PRAGMA user_version;').first.values.first, 11);
+        expect(
+          raw.select('PRAGMA user_version;').first.values.first,
+          DatabaseMigrations.currentVersion,
+        );
 
         final tables = raw
             .select("SELECT name FROM sqlite_master WHERE type='table';")
@@ -209,7 +212,9 @@ void main() {
         final results = await Future.wait([f1, f2]);
         expect(results, [true, true]);
 
-        expect(fakeRepo.callLog, [
+        // Assert exact ordering of syncNow's own steps (ignoring any trailing
+        // background checkCurrentUser hydration triggered by AuthNotifier.build).
+        expect(fakeRepo.callLog.take(3).toList(), [
           'deleteWeight:2026-12-25',
           'hydrate:u_sync',
           'pushAll:u_sync',

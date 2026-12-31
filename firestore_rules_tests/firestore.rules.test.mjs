@@ -71,7 +71,7 @@ describe('Sique Firestore Security Rules', () => {
     await assertFails(setDoc(doc(bobDb(), 'users/alice/weight_logs/2026-12-26'), { weightKg: 70 }));
   });
 
-  it('validates users/{uid} root document allow-list and types', async () => {
+  it('validates users/{uid} root document allow-list, full profile/activeProgram, and types', async () => {
     await assertSucceeds(
       setDoc(doc(aliceDb(), 'users/alice'), {
         onboardingCompleted: true,
@@ -79,6 +79,77 @@ describe('Sique Firestore Security Rules', () => {
         updatedAt: '2026-12-26T00:00:00Z',
       }),
     );
+
+    // Full 35-key UserProfile (explicit nulls on nullable fields) + full 11-key WeeklyMacroProgram
+    // to verify we stay well within Firestore's 1,000-expression CEL evaluation budget.
+    const fullProfile = {
+      id: 'active_user',
+      name: 'Alice',
+      currentWeightKg: 70.0,
+      targetWeightKg: 66.0,
+      heightCm: 170.0,
+      age: 29,
+      dateOfBirth: null,
+      isMale: false,
+      goalType: 'fatLoss',
+      programMode: 'coached',
+      weeklyRateOfChangePct: 0.5,
+      proteinPreference: 'moderate',
+      calorieFloor: 1300,
+      baselineExpenditureKcal: 2200,
+      customCalories: null,
+      customProteinGrams: null,
+      customCarbsGrams: null,
+      customFatGrams: null,
+      dietType: 'balanced',
+      calorieFloorType: 'standard',
+      liftingExperience: 'intermediate',
+      cardioExperience: 'moderate',
+      bodyFatRange: null,
+      weightHistoryMax: null,
+      distributionMode: 'even',
+      recentWeightTrend: 'steady',
+      exerciseFrequency: 'moderate',
+      dailyActivity: 'moderate',
+      reverseDietPacing: 'moderate',
+      isInDietBreak: false,
+      dailyWaterTargetMl: 2500,
+      defaultFastingProtocol: '16:8',
+      periWorkoutTimingEnabled: false,
+      neckCircumferenceCm: null,
+      allergies: ['peanut', 'shellfish'],
+    };
+    const fullProgram = {
+      id: 'prog_1',
+      style: 'balanced',
+      mode: 'coached',
+      allocationType: 'even',
+      workoutDays: [1, 3, 5],
+      dailyAverageCalories: 1950,
+      days: [
+        { day: 1 },
+        { day: 2 },
+        { day: 3 },
+        { day: 4 },
+        { day: 5 },
+        { day: 6 },
+        { day: 7 },
+      ],
+      createdAt: '2026-12-26T00:00:00.000Z',
+      lastCheckInDate: '2026-12-26T00:00:00.000',
+      checkInDayOfWeek: 1,
+      carbShareOverride: null,
+    };
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), 'users/alice'), {
+        profile: fullProfile,
+        activeProgram: fullProgram,
+        settings: { theme_mode: 'dark', unit: 'metric' },
+        onboardingCompleted: true,
+        updatedAt: '2026-12-26T00:00:00Z',
+      }),
+    );
+
     await assertFails(
       setDoc(doc(aliceDb(), 'users/alice'), {
         onboardingCompleted: true,
@@ -90,9 +161,29 @@ describe('Sique Firestore Security Rules', () => {
         onboardingCompleted: 'not-a-bool',
       }),
     );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice'), {
+        profile: { ...fullProfile, unknownProfileKey: 'nope' },
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice'), {
+        profile: { ...fullProfile, allergies: new Array(21).fill('soy') },
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice'), {
+        activeProgram: { ...fullProgram, unknownProgramKey: 'nope' },
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice'), {
+        activeProgram: { ...fullProgram, carbShareOverride: 1.5 },
+      }),
+    );
   });
 
-  it('validates daily_logs date format and bounds', async () => {
+  it('validates daily_logs calendar-aware date format and bounds', async () => {
     await assertSucceeds(
       setDoc(doc(aliceDb(), 'users/alice/daily_logs/2026-12-26'), {
         date: '2026-12-26',
@@ -104,8 +195,29 @@ describe('Sique Firestore Security Rules', () => {
         updatedAt: '2026-12-26T00:00:00Z',
       }),
     );
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), 'users/alice/daily_logs/2024-02-29'), { steps: 5000 }),
+    );
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), 'users/alice/daily_logs/2000-02-29'), { steps: 5000 }),
+    );
     await assertFails(
       setDoc(doc(aliceDb(), 'users/alice/daily_logs/bad-date'), { steps: 100 }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/daily_logs/2026-02-31'), { steps: 100 }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/daily_logs/2026-04-31'), { steps: 100 }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/daily_logs/1900-02-29'), { steps: 100 }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/daily_logs/0000-00-00'), { steps: 100 }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/daily_logs/9999-99-99'), { steps: 100 }),
     );
     await assertFails(
       setDoc(doc(aliceDb(), 'users/alice/daily_logs/2026-12-26'), {
@@ -193,26 +305,63 @@ describe('Sique Firestore Security Rules', () => {
     );
   });
 
-  it('validates check_ins calorie bounds and string size caps', async () => {
+  it('validates check_ins required fields, calorie/weight bounds, and string size caps', async () => {
+    const validCheckIn = {
+      id: 'ci_1',
+      checkInDate: '2026-12-26T09:30:00.123456',
+      previousCalories: 2000,
+      recommendedCalories: 1900,
+      expenditureKcal: 2400,
+      weightTrendKg: 70.2,
+      statusNote: 'On track',
+    };
     await assertSucceeds(
-      setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_1'), {
-        id: 'ci_1',
-        previousCalories: 2000,
-        recommendedCalories: 1900,
-        expenditureKcal: 2400,
-        statusNote: 'On track',
-      }),
+      setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_1'), validCheckIn),
     );
     await assertFails(
       setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_2'), {
+        ...validCheckIn,
         id: 'ci_2',
         recommendedCalories: 100,
       }),
     );
     await assertFails(
       setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_3'), {
+        ...validCheckIn,
         id: 'ci_3',
         statusNote: 'x'.repeat(5000),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_4'), {
+        id: 'ci_4',
+        previousCalories: 2000,
+        recommendedCalories: 1900,
+        expenditureKcal: 2400,
+        weightTrendKg: 70.2,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_5'), {
+        id: 'ci_5',
+        checkInDate: '2026-12-26T09:30:00Z',
+        previousCalories: 2000,
+        recommendedCalories: 1900,
+        expenditureKcal: 2400,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_6'), {
+        ...validCheckIn,
+        id: 'ci_6',
+        weightTrendKg: 15,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/check_ins/ci_7'), {
+        ...validCheckIn,
+        id: 'ci_7',
+        checkInDate: 'not-a-date',
       }),
     );
   });
@@ -265,8 +414,13 @@ describe('Sique Firestore Security Rules', () => {
     await assertSucceeds(
       setDoc(doc(aliceDb(), 'users/alice/custom_foods/custom_-1'), {
         id: -1,
+        uuid: 'food-uuid-1',
         name: 'Homemade Paneer',
         caloriesPer100g: 265,
+        isVerified: false,
+        tags_verified: 0,
+        is_single_ingredient: 1,
+        portionUnits: [{ name: 'cup', grams: 150 }],
       }),
     );
     await assertFails(
@@ -274,6 +428,38 @@ describe('Sique Firestore Security Rules', () => {
         id: -2,
         name: 'Impossible Food',
         caloriesPer100g: 1500,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/custom_foods/custom_-3'), {
+        id: -3,
+        name: 'Spoofed Verified',
+        caloriesPer100g: 100,
+        isVerified: true,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/custom_foods/custom_-4'), {
+        id: -4,
+        name: 'Spoofed Tags Verified',
+        caloriesPer100g: 100,
+        tags_verified: 1,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/custom_foods/custom_-5'), {
+        id: -5,
+        name: 'Too Many Units',
+        caloriesPer100g: 100,
+        portionUnits: new Array(21).fill({ name: 'g', grams: 1 }),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/custom_foods/custom_-6'), {
+        id: -6,
+        name: 'Bad Single Ingredient Flag',
+        caloriesPer100g: 100,
+        is_single_ingredient: 2,
       }),
     );
 
@@ -285,6 +471,9 @@ describe('Sique Firestore Security Rules', () => {
         calories: 90,
         hour: 8,
         active_days_mask: 127,
+        is_active: 1,
+        last_logged_date: '2026-12-26',
+        created_at: '2026-12-26T08:00:00Z',
       }),
     );
     await assertFails(
@@ -305,6 +494,39 @@ describe('Sique Firestore Security Rules', () => {
         calories: 90,
         hour: 8,
         active_days_mask: 999,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/repeat_items/rep_4'), {
+        id: 'rep_4',
+        user_id: 'alice',
+        food_name: 'Bad Active Flag',
+        calories: 90,
+        hour: 8,
+        active_days_mask: 127,
+        is_active: 2,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/repeat_items/rep_5'), {
+        id: 'rep_5',
+        user_id: 'alice',
+        food_name: 'Bad Last Logged Date',
+        calories: 90,
+        hour: 8,
+        active_days_mask: 127,
+        last_logged_date: '2026-02-31',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/repeat_items/rep_6'), {
+        id: 'rep_6',
+        user_id: 'alice',
+        food_name: 'Empty Created At',
+        calories: 90,
+        hour: 8,
+        active_days_mask: 127,
+        created_at: '',
       }),
     );
   });

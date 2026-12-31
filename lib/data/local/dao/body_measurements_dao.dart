@@ -1,3 +1,4 @@
+import 'package:sique/data/local/sync_entity_types.dart';
 import 'package:sique/domain/models/body_measurement_entry.dart';
 import 'package:sqlite3/common.dart';
 
@@ -20,7 +21,11 @@ class BodyMeasurementsDao {
       _userIdProvider != null ? _userIdProvider!() : userId;
 
   /// Inserts or updates body measurements for a specific date.
-  void upsertMeasurement(BodyMeasurementEntry entry, {String? userId}) {
+  void upsertMeasurement(
+    BodyMeasurementEntry entry, {
+    String? userId,
+    bool markDirty = true,
+  }) {
     final uid = userId ?? effectiveUserId;
     final stmt = _db.prepare('''
       INSERT INTO body_measurements (
@@ -58,6 +63,21 @@ class BodyMeasurementsDao {
       ]);
     } finally {
       stmt.close();
+    }
+
+    if (markDirty) {
+      SyncEntityType.clearPendingDelete(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.bodyMeasurement,
+        entityId: entry.id,
+      );
+      SyncEntityType.markDirty(
+        _db,
+        userId: uid,
+        entityType: SyncEntityType.bodyMeasurement,
+        entityId: entry.id,
+      );
     }
   }
 

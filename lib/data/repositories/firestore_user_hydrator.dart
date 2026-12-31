@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 
 import 'package:sique/data/local/app_database.dart';
 import 'package:sique/data/repositories/backup_export_repository.dart';
+import 'package:sique/data/services/crashlytics_telemetry.dart';
 import 'package:sique/data/utils/backup_codec.dart';
 import 'package:sique/domain/models/food_models.dart';
 import 'package:sique/domain/models/macro_program.dart';
@@ -62,6 +63,11 @@ class FirestoreUserHydrator {
 
     final pendingDeletes = db.getPendingSyncDeleteMap(userId: dbUid);
     final dirtyDays = db.getDirtyDays(userId: dbUid);
+    final dirtyEntities = db.getPendingDirtyEntityMap(userId: dbUid);
+    final skippedCounts = <String, int>{};
+    void recordSkipped(String entityType) {
+      skippedCounts[entityType] = (skippedCounts[entityType] ?? 0) + 1;
+    }
 
     db.rawDb.execute('BEGIN TRANSACTION;');
     try {
@@ -69,32 +75,51 @@ class FirestoreUserHydrator {
         db,
         snapshot.customFoods,
         userId: dbUid,
-        deletedCustomFoodIds: pendingDeletes['custom_food'] ?? const {},
+        deletedCustomFoodIds:
+            pendingDeletes[SyncEntityType.customFood] ?? const {},
+        dirtyCustomFoodIds:
+            dirtyEntities[SyncEntityType.customFood] ?? const {},
+        onSkipped: () => recordSkipped(SyncEntityType.customFood),
       );
-      _hydrateRootData(db, snapshot.rootData, dbUid);
+      _hydrateRootData(
+        db,
+        snapshot.rootData,
+        dbUid,
+        dirtyEntities: dirtyEntities,
+        onSkipped: recordSkipped,
+      );
       _hydrateDailyLogs(
         db,
         snapshot.dailyLogs,
         remappedFoodIds,
         dbUid,
         dirtyDays: dirtyDays,
+        dirtyEntities: dirtyEntities,
+        onSkipped: recordSkipped,
       );
 
-      final deletedWeights = pendingDeletes['weight_log'] ?? const {};
+      final deletedWeights =
+          pendingDeletes[SyncEntityType.weightLog] ?? const {};
+      final dirtyWeights = dirtyEntities[SyncEntityType.weightLog] ?? const {};
       for (final m in snapshot.weightLogs) {
         if (m['date'] is String) {
           try {
             final w = BackupCodec.weightFromMap(m);
             final dateStr = BackupCodec.formatLocalDate(w.date);
-            if (deletedWeights.contains(dateStr)) continue;
+            if (deletedWeights.contains(dateStr) ||
+                dirtyWeights.contains(dateStr)) {
+              continue;
+            }
             db.weightDao.insertWeightLog(
               dateStr,
               w.weightKg,
               w.note,
               userId: dbUid,
               source: w.source,
+              markDirty: false,
             );
           } catch (e, st) {
+            recordSkipped(SyncEntityType.weightLog);
             developer.log(
               'Skipping malformed cloud weight_log doc',
               name: 'FirestoreUserHydrator',
@@ -105,16 +130,22 @@ class FirestoreUserHydrator {
         }
       }
 
-      final deletedBody = pendingDeletes['body_measurement'] ?? const {};
+      final deletedBody =
+          pendingDeletes[SyncEntityType.bodyMeasurement] ?? const {};
+      final dirtyBody =
+          dirtyEntities[SyncEntityType.bodyMeasurement] ?? const {};
       for (final m in snapshot.bodyMeasurements) {
         if (m['id'] is String && m['date'] is String) {
-          if (deletedBody.contains(m['id'] as String)) continue;
+          final id = m['id'] as String;
+          if (deletedBody.contains(id) || dirtyBody.contains(id)) continue;
           try {
             db.bodyMeasurementsDao.upsertMeasurement(
               BackupCodec.bodyMeasurementFromMap(m),
               userId: dbUid,
+              markDirty: false,
             );
           } catch (e, st) {
+            recordSkipped(SyncEntityType.bodyMeasurement);
             developer.log(
               'Skipping malformed cloud body_measurement doc',
               name: 'FirestoreUserHydrator',
@@ -125,16 +156,23 @@ class FirestoreUserHydrator {
         }
       }
 
-      final deletedCheckIns = pendingDeletes['check_in'] ?? const {};
+      final deletedCheckIns =
+          pendingDeletes[SyncEntityType.checkIn] ?? const {};
+      final dirtyCheckIns = dirtyEntities[SyncEntityType.checkIn] ?? const {};
       for (final m in snapshot.checkIns) {
         if (m['id'] is String) {
-          if (deletedCheckIns.contains(m['id'] as String)) continue;
+          final id = m['id'] as String;
+          if (deletedCheckIns.contains(id) || dirtyCheckIns.contains(id)) {
+            continue;
+          }
           try {
             db.insertCoachingCheckIn(
               CoachingCheckIn.fromJson(m),
               userId: dbUid,
+              markDirty: false,
             );
           } catch (e, st) {
+            recordSkipped(SyncEntityType.checkIn);
             developer.log(
               'Skipping malformed cloud check_in doc',
               name: 'FirestoreUserHydrator',
@@ -145,16 +183,24 @@ class FirestoreUserHydrator {
         }
       }
 
-      final deletedChallenges = pendingDeletes['weekly_challenge'] ?? const {};
+      final deletedChallenges =
+          pendingDeletes[SyncEntityType.weeklyChallenge] ?? const {};
+      final dirtyChallenges =
+          dirtyEntities[SyncEntityType.weeklyChallenge] ?? const {};
       for (final m in snapshot.weeklyChallenges) {
         if (m['id'] is String) {
-          if (deletedChallenges.contains(m['id'] as String)) continue;
+          final id = m['id'] as String;
+          if (deletedChallenges.contains(id) || dirtyChallenges.contains(id)) {
+            continue;
+          }
           try {
             db.challengesDao.upsertChallenge(
               BackupCodec.challengeFromMap(m),
               userId: dbUid,
+              markDirty: false,
             );
           } catch (e, st) {
+            recordSkipped(SyncEntityType.weeklyChallenge);
             developer.log(
               'Skipping malformed cloud weekly_challenge doc',
               name: 'FirestoreUserHydrator',
@@ -165,10 +211,16 @@ class FirestoreUserHydrator {
         }
       }
 
-      final deletedRecipes = pendingDeletes['custom_recipe'] ?? const {};
+      final deletedRecipes =
+          pendingDeletes[SyncEntityType.customRecipe] ?? const {};
+      final dirtyRecipes =
+          dirtyEntities[SyncEntityType.customRecipe] ?? const {};
       for (final m in snapshot.customRecipes) {
         if (m['id'] is String && m['name'] is String) {
-          if (deletedRecipes.contains(m['id'] as String)) continue;
+          final id = m['id'] as String;
+          if (deletedRecipes.contains(id) || dirtyRecipes.contains(id)) {
+            continue;
+          }
           try {
             final recipe = BackupCodec.recipeFromMap(m);
             final remappedIngredients = recipe.ingredients
@@ -182,8 +234,10 @@ class FirestoreUserHydrator {
               recipe.copyWith(ingredients: remappedIngredients),
               userId: dbUid,
               manageTransaction: false,
+              markDirty: false,
             );
           } catch (e, st) {
+            recordSkipped(SyncEntityType.customRecipe);
             developer.log(
               'Skipping malformed cloud custom_recipe doc',
               name: 'FirestoreUserHydrator',
@@ -194,18 +248,27 @@ class FirestoreUserHydrator {
         }
       }
 
-      final deletedRepeatItems = pendingDeletes['repeat_item'] ?? const {};
+      final deletedRepeatItems =
+          pendingDeletes[SyncEntityType.repeatItem] ?? const {};
+      final dirtyRepeatItems =
+          dirtyEntities[SyncEntityType.repeatItem] ?? const {};
       for (final m in snapshot.repeatItems) {
         if (m['id'] is String && m['food_name'] is String) {
-          if (deletedRepeatItems.contains(m['id'] as String)) continue;
+          final id = m['id'] as String;
+          if (deletedRepeatItems.contains(id) ||
+              dirtyRepeatItems.contains(id)) {
+            continue;
+          }
           try {
             final item = BackupCodec.repeatItemFromMap(m);
             final mappedFoodId = remappedFoodIds[item.foodId];
             db.diaryToolsDao.upsertRepeatItem(
               mappedFoodId != null ? item.copyWith(foodId: mappedFoodId) : item,
               userId: dbUid,
+              markDirty: false,
             );
           } catch (e, st) {
+            recordSkipped(SyncEntityType.repeatItem);
             developer.log(
               'Skipping malformed cloud repeat_item doc',
               name: 'FirestoreUserHydrator',
@@ -216,7 +279,10 @@ class FirestoreUserHydrator {
         }
       }
 
-      final deletedMicroGoals = pendingDeletes['micro_goal'] ?? const {};
+      final deletedMicroGoals =
+          pendingDeletes[SyncEntityType.microGoal] ?? const {};
+      final dirtyMicroGoals =
+          dirtyEntities[SyncEntityType.microGoal] ?? const {};
       for (final m in snapshot.microGoals) {
         final nid = (m['nutrientId'] as num?)?.toInt();
         final target = (m['target'] as num?)?.toDouble();
@@ -226,8 +292,16 @@ class FirestoreUserHydrator {
             target.isFinite &&
             target > 0 &&
             target <= 100000) {
-          if (deletedMicroGoals.contains('$nid')) continue;
-          db.diaryToolsDao.setCustomMicroGoal(nid, target, userId: dbUid);
+          if (deletedMicroGoals.contains('$nid') ||
+              dirtyMicroGoals.contains('$nid')) {
+            continue;
+          }
+          db.diaryToolsDao.setCustomMicroGoal(
+            nid,
+            target,
+            userId: dbUid,
+            markDirty: false,
+          );
         }
       }
 
@@ -245,6 +319,21 @@ class FirestoreUserHydrator {
       }
       rethrow;
     }
+
+    if (skippedCounts.isNotEmpty) {
+      final totalSkipped = skippedCounts.values.fold<int>(0, (a, b) => a + b);
+      CrashlyticsTelemetry.recordNonFatal(
+        StateError('hydration_skipped_malformed_docs:$totalSkipped'),
+        StackTrace.current,
+        reason: 'Skipped malformed cloud documents during hydration',
+        keys: {
+          'total_skipped': totalSkipped,
+          'counts': skippedCounts.entries
+              .map((e) => '${e.key}=${e.value}')
+              .join(','),
+        },
+      );
+    }
   }
 
   static Map<int, int> _hydrateCustomFoods(
@@ -252,6 +341,8 @@ class FirestoreUserHydrator {
     List<Map<String, dynamic>> rawFoods, {
     required String userId,
     Set<String> deletedCustomFoodIds = const {},
+    Set<String> dirtyCustomFoodIds = const {},
+    void Function()? onSkipped,
   }) {
     const minSafeCustomId = -1000000000;
     // Scan ALL negative food IDs globally (foods.id is a shared PRIMARY KEY
@@ -277,25 +368,61 @@ class FirestoreUserHydrator {
       }
     }
 
-    final parsedFoods = <FoodItem>[];
+    final parsedEntries =
+        <({FoodItem food, List<PortionUnit> units, bool hasPortionUnits})>[];
     for (final m in rawFoods) {
       if (m['id'] is num) {
         try {
           final cf = BackupCodec.foodFromMap(m);
-          final candidateDocId = cf.uuid.isNotEmpty
-              ? cf.uuid.replaceAll('/', '_')
-              : 'custom_${cf.id.abs()}';
+          final candidateDocId = SyncEntityType.customFoodDocId(
+            id: cf.id,
+            uuid: cf.uuid,
+          );
           if (deletedCustomFoodIds.contains(candidateDocId) ||
-              deletedCustomFoodIds.contains('${cf.id}')) {
+              deletedCustomFoodIds.contains('${cf.id}') ||
+              dirtyCustomFoodIds.contains(candidateDocId) ||
+              dirtyCustomFoodIds.contains('${cf.id}')) {
             continue;
           }
-          parsedFoods.add(cf);
+          final units = <PortionUnit>[];
+          final rawUnits = m['portionUnits'];
+          final hasPortionUnits = rawUnits is List;
+          if (rawUnits is List) {
+            for (final item in rawUnits.take(20)) {
+              if (item is! Map) continue;
+              final unitName = item['unitName'];
+              final gramWeight = item['gramWeight'];
+              if (unitName is String &&
+                  unitName.trim().isNotEmpty &&
+                  unitName.trim().length <= 64 &&
+                  gramWeight is num &&
+                  gramWeight.isFinite &&
+                  gramWeight > 0 &&
+                  gramWeight <= 50000) {
+                units.add(
+                  PortionUnit(
+                    id: 0,
+                    foodId: cf.id,
+                    unitName: unitName.trim(),
+                    gramWeight: gramWeight.toDouble(),
+                    isDefault: item['isDefault'] == true,
+                  ),
+                );
+              }
+            }
+          }
+          parsedEntries.add((
+            food: cf,
+            units: units,
+            hasPortionUnits: hasPortionUnits,
+          ));
           if (cf.id < 0 &&
               cf.id >= minSafeCustomId &&
               cf.id <= nextSafeNegativeId) {
             nextSafeNegativeId = cf.id - 1;
           }
         } catch (e, st) {
+          onSkipped?.call();
           developer.log(
             'Skipping malformed cloud custom_food doc',
             name: 'FirestoreUserHydrator',
@@ -307,7 +434,8 @@ class FirestoreUserHydrator {
     }
 
     final remappedFoodIds = <int, int>{};
-    for (final cf in parsedFoods) {
+    for (final entry in parsedEntries) {
+      final cf = entry.food;
       final existingIdForUuid = cf.uuid.isNotEmpty
           ? existingIdByUuid[cf.uuid]
           : null;
@@ -329,8 +457,11 @@ class FirestoreUserHydrator {
       if (assignedId != cf.id) {
         remappedFoodIds[cf.id] = assignedId;
       }
-      final safeUuid = cf.uuid.startsWith('custom_')
-          ? cf.uuid
+      final trimmedUuid = cf.uuid.trim();
+      final safeUuid = trimmedUuid.isNotEmpty
+          ? (trimmedUuid.length > 200
+                ? trimmedUuid.substring(0, 200)
+                : trimmedUuid)
           : 'custom_cloud_${assignedId.abs()}';
       existingIdByUuid[safeUuid] = assignedId;
       existingUuidById[assignedId] = safeUuid;
@@ -357,7 +488,29 @@ class FirestoreUserHydrator {
           isSingleIngredient: cf.isSingleIngredient == 1 ? 1 : 0,
         ),
         userId: userId,
+        markDirty: false,
       );
+      if (entry.hasPortionUnits) {
+        final delStmt = db.rawDb.prepare(
+          'DELETE FROM portion_units WHERE food_id = ?;',
+        );
+        try {
+          delStmt.execute([assignedId]);
+        } finally {
+          delStmt.close();
+        }
+        for (final u in entry.units) {
+          db.foodDao.insertPortionUnit(
+            PortionUnit(
+              id: 0,
+              foodId: assignedId,
+              unitName: u.unitName,
+              gramWeight: u.gramWeight,
+              isDefault: u.isDefault,
+            ),
+          );
+        }
+      }
     }
     return remappedFoodIds;
   }
@@ -365,17 +518,27 @@ class FirestoreUserHydrator {
   static void _hydrateRootData(
     AppDatabase db,
     Map<String, dynamic>? rootData,
-    String dbUid,
-  ) {
+    String dbUid, {
+    Map<String, Set<String>> dirtyEntities = const {},
+    void Function(String entityType)? onSkipped,
+  }) {
     if (rootData == null) return;
+    bool isRootDirty(String entityType) =>
+        dirtyEntities[entityType]?.contains(SyncEntityType.rootSingletonId) ==
+        true;
+    final dirtyDayNotes = dirtyEntities[SyncEntityType.dayNote] ?? const {};
+
     final rawProfile = rootData['profile'];
-    if (rawProfile is Map<String, dynamic>) {
+    if (rawProfile is Map<String, dynamic> &&
+        !isRootDirty(SyncEntityType.rootProfile)) {
       try {
         db.profileDao.saveUserProfile(
           BackupCodec.profileFromMap(rawProfile),
           userId: dbUid,
+          markDirty: false,
         );
       } catch (e, st) {
+        onSkipped?.call(SyncEntityType.rootProfile);
         developer.log(
           'Skipping malformed cloud profile payload',
           name: 'FirestoreUserHydrator',
@@ -387,43 +550,57 @@ class FirestoreUserHydrator {
 
     final rawSettings = rootData['settings'];
     if (rawSettings is Map) {
+      final settingsDirty = isRootDirty(SyncEntityType.rootSettings);
       final dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
       rawSettings.forEach((k, v) {
         if (k is! String || v is! String) return;
         if (k.startsWith('day_note:')) {
           final dateKey = k.substring('day_note:'.length).trim();
-          if (dateRe.hasMatch(dateKey) && v.trim().isNotEmpty) {
+          if (dateRe.hasMatch(dateKey) &&
+              v.trim().isNotEmpty &&
+              !dirtyDayNotes.contains(dateKey)) {
             final safeNote = v.trim().length > 4000
                 ? v.trim().substring(0, 4000)
                 : v.trim();
-            db.diaryToolsDao.saveDayNote(dateKey, safeNote, userId: dbUid);
+            db.diaryToolsDao.saveDayNote(
+              dateKey,
+              safeNote,
+              userId: dbUid,
+              markDirty: false,
+            );
           }
           return;
         }
-        if (v.length <= BackupCodec.maxSettingValueLength &&
+        if (!settingsDirty &&
+            v.length <= BackupCodec.maxSettingValueLength &&
             BackupExportRepository.isRestorableSettingKey(k)) {
-          db.settingsDao.setSetting(k, v, userId: dbUid);
+          db.settingsDao.setSetting(k, v, userId: dbUid, markDirty: false);
         }
       });
     }
 
     final onboardingCompleted = rootData['onboardingCompleted'];
-    if (onboardingCompleted is bool) {
+    if (onboardingCompleted is bool &&
+        !isRootDirty(SyncEntityType.rootOnboarding)) {
       db.settingsDao.setSetting(
         'onboarding_completed',
         onboardingCompleted ? 'true' : 'false',
         userId: dbUid,
+        markDirty: false,
       );
     }
 
     final rawProgram = rootData['activeProgram'];
-    if (rawProgram is Map<String, dynamic>) {
+    if (rawProgram is Map<String, dynamic> &&
+        !isRootDirty(SyncEntityType.rootProgram)) {
       try {
         db.saveCoachingProgram(
           WeeklyMacroProgram.fromJson(rawProgram),
           userId: dbUid,
+          markDirty: false,
         );
       } catch (e, st) {
+        onSkipped?.call(SyncEntityType.rootProgram);
         developer.log(
           'Skipping malformed cloud activeProgram payload',
           name: 'FirestoreUserHydrator',
@@ -440,7 +617,13 @@ class FirestoreUserHydrator {
     Map<int, int> remappedFoodIds,
     String dbUid, {
     Set<String> dirtyDays = const {},
+    Map<String, Set<String>> dirtyEntities = const {},
+    void Function(String entityType)? onSkipped,
   }) {
+    final dirtyNotes = dirtyEntities[SyncEntityType.dayNote] ?? const {};
+    final dirtySteps = dirtyEntities[SyncEntityType.daySteps] ?? const {};
+    final dirtyFasting = dirtyEntities[SyncEntityType.dayFasting] ?? const {};
+    final dirtyWorkouts = dirtyEntities[SyncEntityType.dayWorkouts] ?? const {};
     final stepEntries = <({String date, int steps, String stepSource})>[];
     final workouts = <WorkoutSession>[];
 
@@ -581,18 +764,35 @@ class FirestoreUserHydrator {
 
       final dayComplete = bucket['dayComplete'];
       if (dayComplete is bool && !dirtyDays.contains(dateStr)) {
-        db.expenditureDao.setDayComplete(dateStr, dayComplete, userId: dbUid);
+        db.expenditureDao.setDayComplete(
+          dateStr,
+          dayComplete,
+          userId: dbUid,
+          markDirty: false,
+        );
       }
 
-      final dayNote = bucket['dayNote'];
-      if (dayNote is String) {
-        db.diaryToolsDao.saveDayNote(dateStr, dayNote.trim(), userId: dbUid);
-      } else if (bucket.containsKey('dayNote')) {
-        db.diaryToolsDao.saveDayNote(dateStr, '', userId: dbUid);
+      if (!dirtyNotes.contains(dateStr)) {
+        final dayNote = bucket['dayNote'];
+        if (dayNote is String) {
+          db.diaryToolsDao.saveDayNote(
+            dateStr,
+            dayNote.trim(),
+            userId: dbUid,
+            markDirty: false,
+          );
+        } else if (bucket.containsKey('dayNote')) {
+          db.diaryToolsDao.saveDayNote(
+            dateStr,
+            '',
+            userId: dbUid,
+            markDirty: false,
+          );
+        }
       }
 
       final steps = bucket['steps'];
-      if (steps is num) {
+      if (steps is num && !dirtySteps.contains(dateStr)) {
         stepEntries.add((
           date: dateStr,
           steps: steps.toInt(),
@@ -601,15 +801,17 @@ class FirestoreUserHydrator {
       }
 
       final rawFasts = bucket['fastingSessions'];
-      if (rawFasts is List) {
+      if (rawFasts is List && !dirtyFasting.contains(dateStr)) {
         for (final item in rawFasts) {
           if (item is Map<String, dynamic> && item['id'] is String) {
             try {
               db.fastingDao.upsertFastingSession(
                 BackupCodec.fastingSessionFromMap(item),
                 userId: dbUid,
+                markDirty: false,
               );
             } catch (e, st) {
+              onSkipped?.call(SyncEntityType.dayFasting);
               developer.log(
                 'Skipping malformed cloud fasting session for $dateStr',
                 name: 'FirestoreUserHydrator',
@@ -622,12 +824,13 @@ class FirestoreUserHydrator {
       }
 
       final rawWorkouts = bucket['workouts'];
-      if (rawWorkouts is List) {
+      if (rawWorkouts is List && !dirtyWorkouts.contains(dateStr)) {
         for (final item in rawWorkouts) {
           if (item is Map<String, dynamic>) {
             try {
               workouts.add(WorkoutSession.fromMap(item));
             } catch (e, st) {
+              onSkipped?.call(SyncEntityType.dayWorkouts);
               developer.log(
                 'Skipping malformed cloud workout entry for $dateStr',
                 name: 'FirestoreUserHydrator',
@@ -645,6 +848,7 @@ class FirestoreUserHydrator {
         stepEntries,
         userId: dbUid,
         manageTransaction: false,
+        markDirty: false,
       );
     }
     if (workouts.isNotEmpty) {
@@ -652,6 +856,7 @@ class FirestoreUserHydrator {
         workouts,
         userId: dbUid,
         manageTransaction: false,
+        markDirty: false,
       );
     }
   }

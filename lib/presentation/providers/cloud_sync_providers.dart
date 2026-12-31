@@ -63,14 +63,10 @@ class CloudSyncState {
 /// Provides [FirestoreUserRepository] when Firebase is initialized, or
 /// [NoopUserCloudRepository] in headless unit/widget tests.
 final userCloudRepositoryProvider = Provider<UserCloudRepository>((ref) {
-  try {
-    if (Firebase.apps.isNotEmpty) {
-      return FirestoreUserRepository();
-    }
-  } catch (_) {
-    // Fall back to no-op in headless tests without Firebase initialization.
+  if (Firebase.apps.isEmpty) {
+    return const NoopUserCloudRepository();
   }
-  return const NoopUserCloudRepository();
+  return FirestoreUserRepository();
 });
 
 /// Controller orchestrating Cloud Firestore hydration, manual sync, and
@@ -80,6 +76,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
   Timer? _rootDebounce;
   final Map<String, Timer> _dailyDebounces = {};
+  final Map<String, Future<void>> _entityQueues = {};
   int _sessionEpoch = 0;
   Future<bool>? _activeSyncFuture;
   static const Duration _debounceDelay = Duration(milliseconds: 350);
@@ -87,7 +84,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   @override
   CloudSyncState build() {
     _cloudRepo = ref.watch(userCloudRepositoryProvider);
-    ref.onDispose(_cancelPendingTimers);
+    ref.onDispose(() {
+      _cancelPendingTimers();
+      _entityQueues.clear();
+    });
     return const CloudSyncState();
   }
 
@@ -115,64 +115,114 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     _sessionEpoch++;
     _activeSyncFuture = null;
     _cancelPendingTimers();
+    _entityQueues.clear();
     if (ref.mounted) {
       state = const CloudSyncState();
     }
   }
 
+  Future<void> _enqueueEntityWrite({
+    required String uid,
+    required String entityKey,
+    required Future<void> Function(int epoch) op,
+  }) {
+    final epoch = _sessionEpoch;
+    final namespacedKey = '$uid:$entityKey';
+    final previous = _entityQueues[namespacedKey] ?? Future<void>.value();
+    Future<void> run() async {
+      if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
+        return;
+      }
+      await op(epoch);
+    }
+
+    final current = previous.then((_) => run(), onError: (_) => run());
+    _entityQueues[namespacedKey] = current;
+    current.whenComplete(() {
+      if (identical(_entityQueues[namespacedKey], current)) {
+        _entityQueues.remove(namespacedKey);
+      }
+    });
+    return current;
+  }
+
   Future<void> _replayPendingDeletes(String uid, AppDatabase db) async {
     final pending = db.getPendingSyncDeletes(userId: uid);
     for (final row in pending) {
-      try {
-        switch (row.entityType) {
-          case 'weight_log':
-            await _cloudRepo.deleteWeightLog(uid: uid, dateStr: row.entityId);
-          case 'body_measurement':
-            await _cloudRepo.deleteBodyMeasurement(uid: uid, id: row.entityId);
-          case 'check_in':
-            await _cloudRepo.deleteCheckIn(uid: uid, id: row.entityId);
-          case 'weekly_challenge':
-            await _cloudRepo.deleteWeeklyChallenge(uid: uid, id: row.entityId);
-          case 'custom_recipe':
-            await _cloudRepo.deleteCustomRecipe(uid: uid, id: row.entityId);
-          case 'custom_food':
-            await _cloudRepo.deleteCustomFood(uid: uid, docId: row.entityId);
-          case 'repeat_item':
-            await _cloudRepo.deleteRepeatItem(uid: uid, id: row.entityId);
-          case 'micro_goal':
-            final nid = int.tryParse(row.entityId);
-            if (nid != null && nid > 0) {
-              await _cloudRepo.deleteMicroGoal(uid: uid, nutrientId: nid);
+      await _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${row.entityType}:${row.entityId}',
+        op: (_) async {
+          final stillPending =
+              db
+                  .getPendingSyncDeleteMap(userId: uid)[row.entityType]
+                  ?.contains(row.entityId) ??
+              false;
+          if (!stillPending) return;
+          try {
+            switch (row.entityType) {
+              case 'weight_log':
+                await _cloudRepo.deleteWeightLog(
+                  uid: uid,
+                  dateStr: row.entityId,
+                );
+              case 'body_measurement':
+                await _cloudRepo.deleteBodyMeasurement(
+                  uid: uid,
+                  id: row.entityId,
+                );
+              case 'check_in':
+                await _cloudRepo.deleteCheckIn(uid: uid, id: row.entityId);
+              case 'weekly_challenge':
+                await _cloudRepo.deleteWeeklyChallenge(
+                  uid: uid,
+                  id: row.entityId,
+                );
+              case 'custom_recipe':
+                await _cloudRepo.deleteCustomRecipe(uid: uid, id: row.entityId);
+              case 'custom_food':
+                await _cloudRepo.deleteCustomFood(
+                  uid: uid,
+                  docId: row.entityId,
+                );
+              case 'repeat_item':
+                await _cloudRepo.deleteRepeatItem(uid: uid, id: row.entityId);
+              case 'micro_goal':
+                final nid = int.tryParse(row.entityId);
+                if (nid != null && nid > 0) {
+                  await _cloudRepo.deleteMicroGoal(uid: uid, nutrientId: nid);
+                }
+              default:
+                break;
             }
-          default:
-            break;
-        }
-        db.clearPendingSyncDelete(
-          entityType: row.entityType,
-          entityId: row.entityId,
-          userId: uid,
-        );
-      } on FirebaseException catch (e) {
-        if (e.code == 'not-found') {
-          db.clearPendingSyncDelete(
-            entityType: row.entityType,
-            entityId: row.entityId,
-            userId: uid,
-          );
-        } else {
-          developer.log(
-            'Retaining pending delete ${row.entityType}/${row.entityId}: ${e.code}',
-            name: 'CloudSyncController',
-          );
-        }
-      } catch (e, st) {
-        developer.log(
-          'Retaining pending delete ${row.entityType}/${row.entityId}',
-          name: 'CloudSyncController',
-          error: e,
-          stackTrace: st,
-        );
-      }
+            db.clearPendingSyncDelete(
+              entityType: row.entityType,
+              entityId: row.entityId,
+              userId: uid,
+            );
+          } on FirebaseException catch (e) {
+            if (e.code == 'not-found') {
+              db.clearPendingSyncDelete(
+                entityType: row.entityType,
+                entityId: row.entityId,
+                userId: uid,
+              );
+            } else {
+              developer.log(
+                'Retaining pending delete ${row.entityType}/${row.entityId}: ${e.code}',
+                name: 'CloudSyncController',
+              );
+            }
+          } catch (e, st) {
+            developer.log(
+              'Retaining pending delete ${row.entityType}/${row.entityId}',
+              name: 'CloudSyncController',
+              error: e,
+              stackTrace: st,
+            );
+          }
+        },
+      );
     }
   }
 
@@ -186,9 +236,14 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       final db = ref.read(databaseProvider);
       await _replayPendingDeletes(uid, db);
       if (!ref.mounted || epoch != _sessionEpoch) return false;
+      final dirtyDaysSnapshot = db.getDirtyDayRevisions(userId: uid);
+      final dirtyEntitiesSnapshot = db.getPendingDirtyEntityRevisions(
+        userId: uid,
+      );
       await _cloudRepo.pushAllFromLocalCache(uid: uid, db: db);
       if (!ref.mounted || epoch != _sessionEpoch) return false;
-      db.clearAllDirtyDays(userId: uid);
+      db.clearDirtyDaysUpToSnapshot(dirtyDaysSnapshot, userId: uid);
+      db.clearDirtyEntitiesUpToSnapshot(dirtyEntitiesSnapshot, userId: uid);
       _markSynced();
       return true;
     } catch (e, st) {
@@ -261,11 +316,16 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
         return false;
       }
+      final dirtyDaysSnapshot = db.getDirtyDayRevisions(userId: uid);
+      final dirtyEntitiesSnapshot = db.getPendingDirtyEntityRevisions(
+        userId: uid,
+      );
       await _cloudRepo.pushAllFromLocalCache(uid: uid, db: db);
       if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
         return false;
       }
-      db.clearAllDirtyDays(userId: uid);
+      db.clearDirtyDaysUpToSnapshot(dirtyDaysSnapshot, userId: uid);
+      db.clearDirtyEntitiesUpToSnapshot(dirtyEntitiesSnapshot, userId: uid);
       _invalidateHydratedProviders();
       if (ref.mounted) {
         state = state.copyWith(
@@ -299,15 +359,44 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     }
     try {
       final db = ref.read(databaseProvider);
+      final profile = db.getUserProfile();
       final settings = db.getAllSettings();
+      final activeProgram = db.getCoachingProgram();
+      final rootRevisions = db.getPendingDirtyEntityRevisions(userId: uid);
       await _cloudRepo.pushRootState(
         uid: uid,
-        profile: db.getUserProfile(),
+        profile: profile,
         settings: settings,
-        activeProgram: db.getCoachingProgram(),
+        activeProgram: activeProgram,
         onboardingCompleted: settings['onboarding_completed'] == 'true',
       );
-      if (ref.mounted && epoch == _sessionEpoch) _markSynced();
+      if (ref.mounted && epoch == _sessionEpoch) {
+        void clearRootKeyIfSnapshotted(String entityType) {
+          final rev =
+              rootRevisions[SyncEntityType.snapshotKey(
+                entityType,
+                SyncEntityType.rootSingletonId,
+              )];
+          if (rev != null) {
+            db.clearDirtyEntityIfRevision(
+              entityType,
+              SyncEntityType.rootSingletonId,
+              rev,
+              userId: uid,
+            );
+          }
+        }
+
+        if (profile != null) {
+          clearRootKeyIfSnapshotted(SyncEntityType.rootProfile);
+        }
+        clearRootKeyIfSnapshotted(SyncEntityType.rootSettings);
+        clearRootKeyIfSnapshotted(SyncEntityType.rootOnboarding);
+        if (activeProgram != null) {
+          clearRootKeyIfSnapshotted(SyncEntityType.rootProgram);
+        }
+        _markSynced();
+      }
     } catch (e, st) {
       if (!ref.mounted || epoch != _sessionEpoch) return;
       _handleSyncError('syncRootState', e, st);
@@ -349,7 +438,21 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       final bioList = db.biometricsDao.getStepsRange(dateStr, dateStr);
       final bio = bioList.isNotEmpty ? bioList.first : null;
       final fasts = db.fastingDao.getFastsForDate(dateStr);
-      // Omit `workouts` from daily bucket writes so merge:true never wipes
+      final dirtyDaysSnap = db.getDirtyDayRevisions(userId: uid);
+      final dirtyEntitySnap = db.getPendingDirtyEntityRevisions(userId: uid);
+      final workoutsRev =
+          dirtyEntitySnap[SyncEntityType.snapshotKey(
+            SyncEntityType.dayWorkouts,
+            dateStr,
+          )];
+      final workouts = workoutsRev != null
+          ? db.workoutDao.getWorkoutSessionsInRange(
+              DateTime.parse('${dateStr}T00:00:00'),
+              DateTime.parse('${dateStr}T23:59:59.999'),
+              userId: uid,
+            )
+          : null;
+      // Only include `workouts` when locally dirty so merge:true never wipes
       // historical remote workout records when logging a meal or glass of water.
       await _cloudRepo.pushDailyBucket(
         uid: uid,
@@ -361,9 +464,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         steps: bio?.steps,
         stepSource: bio?.stepSource,
         fastingSessions: fasts,
+        workouts: workouts,
       );
       if (ref.mounted && epoch == _sessionEpoch) {
-        db.clearDirtyDay(dateStr, userId: uid);
+        final dayRev = dirtyDaysSnap[dateStr];
+        if (dayRev != null) {
+          db.clearDirtyDay(dateStr, userId: uid, maxRevision: dayRev);
+        }
+        for (final fieldType in const [
+          SyncEntityType.dayNote,
+          SyncEntityType.daySteps,
+          SyncEntityType.dayFasting,
+          SyncEntityType.dayWorkouts,
+        ]) {
+          final rev =
+              dirtyEntitySnap[SyncEntityType.snapshotKey(fieldType, dateStr)];
+          if (rev != null) {
+            db.clearDirtyEntityIfRevision(fieldType, dateStr, rev, userId: uid);
+          }
+        }
         _markSynced();
       }
     } catch (e, st) {
@@ -380,14 +499,22 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     ref
         .read(databaseProvider)
         .clearPendingSyncDelete(
-          entityType: 'weight_log',
+          entityType: SyncEntityType.weightLog,
           entityId: dateStr,
           userId: uid,
         );
     unawaited(
-      _runWrite(
-        'syncWeightLog',
-        () => _cloudRepo.pushWeightLog(uid: uid, entry: entry),
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.weightLog}:$dateStr',
+        op: (epoch) => _runWrite(
+          'syncWeightLog',
+          () => _cloudRepo.pushWeightLog(uid: uid, entry: entry),
+          uid: uid,
+          epoch: epoch,
+          entityType: SyncEntityType.weightLog,
+          entityId: dateStr,
+        ),
       ),
     );
   }
@@ -395,13 +522,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteWeightLog(String dateStr) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.weightLog,
+          entityId: dateStr,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteWeightLog',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'weight_log',
-        entityId: dateStr,
-        action: () => _cloudRepo.deleteWeightLog(uid: uid, dateStr: dateStr),
+        entityKey: '${SyncEntityType.weightLog}:$dateStr',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteWeightLog',
+          uid: uid,
+          entityType: SyncEntityType.weightLog,
+          entityId: dateStr,
+          epoch: epoch,
+          action: () => _cloudRepo.deleteWeightLog(uid: uid, dateStr: dateStr),
+        ),
       ),
     );
   }
@@ -412,14 +551,22 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     ref
         .read(databaseProvider)
         .clearPendingSyncDelete(
-          entityType: 'body_measurement',
+          entityType: SyncEntityType.bodyMeasurement,
           entityId: entry.id,
           userId: uid,
         );
     unawaited(
-      _runWrite(
-        'syncBodyMeasurement',
-        () => _cloudRepo.pushBodyMeasurement(uid: uid, entry: entry),
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.bodyMeasurement}:${entry.id}',
+        op: (epoch) => _runWrite(
+          'syncBodyMeasurement',
+          () => _cloudRepo.pushBodyMeasurement(uid: uid, entry: entry),
+          uid: uid,
+          epoch: epoch,
+          entityType: SyncEntityType.bodyMeasurement,
+          entityId: entry.id,
+        ),
       ),
     );
   }
@@ -427,13 +574,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteBodyMeasurement(String id) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.bodyMeasurement,
+          entityId: id,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteBodyMeasurement',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'body_measurement',
-        entityId: id,
-        action: () => _cloudRepo.deleteBodyMeasurement(uid: uid, id: id),
+        entityKey: '${SyncEntityType.bodyMeasurement}:$id',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteBodyMeasurement',
+          uid: uid,
+          entityType: SyncEntityType.bodyMeasurement,
+          entityId: id,
+          epoch: epoch,
+          action: () => _cloudRepo.deleteBodyMeasurement(uid: uid, id: id),
+        ),
       ),
     );
   }
@@ -444,14 +603,22 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     ref
         .read(databaseProvider)
         .clearPendingSyncDelete(
-          entityType: 'check_in',
+          entityType: SyncEntityType.checkIn,
           entityId: checkIn.id,
           userId: uid,
         );
     unawaited(
-      _runWrite(
-        'syncCheckIn',
-        () => _cloudRepo.pushCheckIn(uid: uid, checkIn: checkIn),
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.checkIn}:${checkIn.id}',
+        op: (epoch) => _runWrite(
+          'syncCheckIn',
+          () => _cloudRepo.pushCheckIn(uid: uid, checkIn: checkIn),
+          uid: uid,
+          epoch: epoch,
+          entityType: SyncEntityType.checkIn,
+          entityId: checkIn.id,
+        ),
       ),
     );
   }
@@ -459,13 +626,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteCheckIn(String id) {
     final uid = _authenticatedUid;
     if (uid == null || id.isEmpty) return;
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.checkIn,
+          entityId: id,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteCheckIn',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'check_in',
-        entityId: id,
-        action: () => _cloudRepo.deleteCheckIn(uid: uid, id: id),
+        entityKey: '${SyncEntityType.checkIn}:$id',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteCheckIn',
+          uid: uid,
+          entityType: SyncEntityType.checkIn,
+          entityId: id,
+          epoch: epoch,
+          action: () => _cloudRepo.deleteCheckIn(uid: uid, id: id),
+        ),
       ),
     );
   }
@@ -476,14 +655,22 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     ref
         .read(databaseProvider)
         .clearPendingSyncDelete(
-          entityType: 'weekly_challenge',
+          entityType: SyncEntityType.weeklyChallenge,
           entityId: challenge.id,
           userId: uid,
         );
     unawaited(
-      _runWrite(
-        'syncWeeklyChallenge',
-        () => _cloudRepo.pushWeeklyChallenge(uid: uid, challenge: challenge),
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.weeklyChallenge}:${challenge.id}',
+        op: (epoch) => _runWrite(
+          'syncWeeklyChallenge',
+          () => _cloudRepo.pushWeeklyChallenge(uid: uid, challenge: challenge),
+          uid: uid,
+          epoch: epoch,
+          entityType: SyncEntityType.weeklyChallenge,
+          entityId: challenge.id,
+        ),
       ),
     );
   }
@@ -491,13 +678,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteWeeklyChallenge(String id) {
     final uid = _authenticatedUid;
     if (uid == null || id.isEmpty) return;
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.weeklyChallenge,
+          entityId: id,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteWeeklyChallenge',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'weekly_challenge',
-        entityId: id,
-        action: () => _cloudRepo.deleteWeeklyChallenge(uid: uid, id: id),
+        entityKey: '${SyncEntityType.weeklyChallenge}:$id',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteWeeklyChallenge',
+          uid: uid,
+          entityType: SyncEntityType.weeklyChallenge,
+          entityId: id,
+          epoch: epoch,
+          action: () => _cloudRepo.deleteWeeklyChallenge(uid: uid, id: id),
+        ),
       ),
     );
   }
@@ -508,14 +707,22 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     ref
         .read(databaseProvider)
         .clearPendingSyncDelete(
-          entityType: 'custom_recipe',
+          entityType: SyncEntityType.customRecipe,
           entityId: recipe.id,
           userId: uid,
         );
     unawaited(
-      _runWrite(
-        'syncCustomRecipe',
-        () => _cloudRepo.pushCustomRecipe(uid: uid, recipe: recipe),
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.customRecipe}:${recipe.id}',
+        op: (epoch) => _runWrite(
+          'syncCustomRecipe',
+          () => _cloudRepo.pushCustomRecipe(uid: uid, recipe: recipe),
+          uid: uid,
+          epoch: epoch,
+          entityType: SyncEntityType.customRecipe,
+          entityId: recipe.id,
+        ),
       ),
     );
   }
@@ -523,13 +730,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteCustomRecipe(String id) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.customRecipe,
+          entityId: id,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteCustomRecipe',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'custom_recipe',
-        entityId: id,
-        action: () => _cloudRepo.deleteCustomRecipe(uid: uid, id: id),
+        entityKey: '${SyncEntityType.customRecipe}:$id',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteCustomRecipe',
+          uid: uid,
+          entityType: SyncEntityType.customRecipe,
+          entityId: id,
+          epoch: epoch,
+          action: () => _cloudRepo.deleteCustomRecipe(uid: uid, id: id),
+        ),
       ),
     );
   }
@@ -537,18 +756,30 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncCustomFood(FoodItem food) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    final db = ref.read(databaseProvider);
     final docId = FirestoreUserRepository.customFoodDocId(food);
-    ref
-        .read(databaseProvider)
-        .clearPendingSyncDelete(
-          entityType: 'custom_food',
-          entityId: docId,
-          userId: uid,
-        );
+    final units = db.foodDao.getPortionUnitsForFood(food.id);
+    db.clearPendingSyncDelete(
+      entityType: SyncEntityType.customFood,
+      entityId: docId,
+      userId: uid,
+    );
     unawaited(
-      _runWrite(
-        'syncCustomFood',
-        () => _cloudRepo.pushCustomFood(uid: uid, food: food),
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.customFood}:$docId',
+        op: (epoch) => _runWrite(
+          'syncCustomFood',
+          () => _cloudRepo.pushCustomFood(
+            uid: uid,
+            food: food,
+            portionUnits: units,
+          ),
+          uid: uid,
+          epoch: epoch,
+          entityType: SyncEntityType.customFood,
+          entityId: docId,
+        ),
       ),
     );
   }
@@ -556,13 +787,26 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteCustomFood(String docId) {
     final uid = _authenticatedUid;
     if (uid == null || docId.isEmpty) return;
+    final normalized = docId.replaceAll('/', '_');
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.customFood,
+          entityId: normalized,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteCustomFood',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'custom_food',
-        entityId: docId.replaceAll('/', '_'),
-        action: () => _cloudRepo.deleteCustomFood(uid: uid, docId: docId),
+        entityKey: '${SyncEntityType.customFood}:$normalized',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteCustomFood',
+          uid: uid,
+          entityType: SyncEntityType.customFood,
+          entityId: normalized,
+          epoch: epoch,
+          action: () => _cloudRepo.deleteCustomFood(uid: uid, docId: docId),
+        ),
       ),
     );
   }
@@ -573,14 +817,22 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     ref
         .read(databaseProvider)
         .clearPendingSyncDelete(
-          entityType: 'repeat_item',
+          entityType: SyncEntityType.repeatItem,
           entityId: item.id,
           userId: uid,
         );
     unawaited(
-      _runWrite(
-        'syncRepeatItem',
-        () => _cloudRepo.pushRepeatItem(uid: uid, item: item),
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.repeatItem}:${item.id}',
+        op: (epoch) => _runWrite(
+          'syncRepeatItem',
+          () => _cloudRepo.pushRepeatItem(uid: uid, item: item),
+          uid: uid,
+          epoch: epoch,
+          entityType: SyncEntityType.repeatItem,
+          entityId: item.id,
+        ),
       ),
     );
   }
@@ -588,13 +840,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteRepeatItem(String id) {
     final uid = _authenticatedUid;
     if (uid == null || id.isEmpty) return;
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.repeatItem,
+          entityId: id,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteRepeatItem',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'repeat_item',
-        entityId: id,
-        action: () => _cloudRepo.deleteRepeatItem(uid: uid, id: id),
+        entityKey: '${SyncEntityType.repeatItem}:$id',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteRepeatItem',
+          uid: uid,
+          entityType: SyncEntityType.repeatItem,
+          entityId: id,
+          epoch: epoch,
+          action: () => _cloudRepo.deleteRepeatItem(uid: uid, id: id),
+        ),
       ),
     );
   }
@@ -602,20 +866,29 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void syncMicroGoal(int nutrientId, double target) {
     final uid = _authenticatedUid;
     if (uid == null) return;
+    final idStr = '$nutrientId';
     ref
         .read(databaseProvider)
         .clearPendingSyncDelete(
-          entityType: 'micro_goal',
-          entityId: '$nutrientId',
+          entityType: SyncEntityType.microGoal,
+          entityId: idStr,
           userId: uid,
         );
     unawaited(
-      _runWrite(
-        'syncMicroGoal',
-        () => _cloudRepo.pushMicroGoal(
+      _enqueueEntityWrite(
+        uid: uid,
+        entityKey: '${SyncEntityType.microGoal}:$idStr',
+        op: (epoch) => _runWrite(
+          'syncMicroGoal',
+          () => _cloudRepo.pushMicroGoal(
+            uid: uid,
+            nutrientId: nutrientId,
+            target: target,
+          ),
           uid: uid,
-          nutrientId: nutrientId,
-          target: target,
+          epoch: epoch,
+          entityType: SyncEntityType.microGoal,
+          entityId: idStr,
         ),
       ),
     );
@@ -624,14 +897,27 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void deleteMicroGoal(int nutrientId) {
     final uid = _authenticatedUid;
     if (uid == null || nutrientId <= 0) return;
+    final idStr = '$nutrientId';
+    ref
+        .read(databaseProvider)
+        .recordPendingSyncDelete(
+          entityType: SyncEntityType.microGoal,
+          entityId: idStr,
+          userId: uid,
+        );
     unawaited(
-      _runTrackedDelete(
-        label: 'deleteMicroGoal',
+      _enqueueEntityWrite(
         uid: uid,
-        entityType: 'micro_goal',
-        entityId: '$nutrientId',
-        action: () =>
-            _cloudRepo.deleteMicroGoal(uid: uid, nutrientId: nutrientId),
+        entityKey: '${SyncEntityType.microGoal}:$idStr',
+        op: (epoch) => _runTrackedDelete(
+          label: 'deleteMicroGoal',
+          uid: uid,
+          entityType: SyncEntityType.microGoal,
+          entityId: idStr,
+          epoch: epoch,
+          action: () =>
+              _cloudRepo.deleteMicroGoal(uid: uid, nutrientId: nutrientId),
+        ),
       ),
     );
   }
@@ -642,14 +928,16 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     required String entityType,
     required String entityId,
     required Future<void> Function() action,
+    int? epoch,
   }) async {
     final db = ref.read(databaseProvider);
-    db.recordPendingSyncDelete(
-      entityType: entityType,
-      entityId: entityId,
-      userId: uid,
-    );
-    final epoch = _sessionEpoch;
+    final stillPending =
+        db
+            .getPendingSyncDeleteMap(userId: uid)[entityType]
+            ?.contains(entityId) ??
+        false;
+    if (!stillPending) return;
+    final activeEpoch = epoch ?? _sessionEpoch;
     try {
       await action();
       db.clearPendingSyncDelete(
@@ -657,7 +945,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         entityId: entityId,
         userId: uid,
       );
-      if (!ref.mounted || epoch != _sessionEpoch) return;
+      if (!ref.mounted || activeEpoch != _sessionEpoch) return;
       _markSynced();
     } on FirebaseException catch (e, st) {
       if (e.code == 'not-found') {
@@ -666,39 +954,79 @@ class CloudSyncController extends Notifier<CloudSyncState> {
           entityId: entityId,
           userId: uid,
         );
-        if (!ref.mounted || epoch != _sessionEpoch) return;
+        if (!ref.mounted || activeEpoch != _sessionEpoch) return;
         _markSynced();
         return;
       }
-      if (!ref.mounted || epoch != _sessionEpoch) return;
+      if (!ref.mounted || activeEpoch != _sessionEpoch) return;
       _handleSyncError(label, e, st);
     } catch (e, st) {
-      if (!ref.mounted || epoch != _sessionEpoch) return;
+      if (!ref.mounted || activeEpoch != _sessionEpoch) return;
       _handleSyncError(label, e, st);
     }
   }
 
   /// Pushes the entire local SQLite cache to Firestore (e.g. after backup restore).
+  ///
+  /// Chains behind any active `_activeSyncFuture` instead of dropping the push
+  /// so post-restore local data is always uploaded.
   void syncAll() {
     final uid = _authenticatedUid;
     if (uid == null) return;
     _cancelPendingTimers();
-    unawaited(
-      _runWrite('syncAll', () {
-        final db = ref.read(databaseProvider);
-        return _cloudRepo.pushAllFromLocalCache(uid: uid, db: db);
-      }),
-    );
+    final epoch = _sessionEpoch;
+    final prev = _activeSyncFuture;
+    final Future<bool> next = (prev ?? Future<bool>.value(true)).then<bool>((
+      _,
+    ) {
+      if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
+        return Future<bool>.value(false);
+      }
+      return pushLocalCacheForUser(uid);
+    });
+    _activeSyncFuture = next;
+    next.whenComplete(() {
+      if (identical(_activeSyncFuture, next)) {
+        _activeSyncFuture = null;
+      }
+    });
+    unawaited(next);
   }
 
-  Future<void> _runWrite(String label, Future<void> Function() action) async {
-    final epoch = _sessionEpoch;
+  Future<void> _runWrite(
+    String label,
+    Future<void> Function() action, {
+    String? uid,
+    int? epoch,
+    String? entityType,
+    String? entityId,
+  }) async {
+    final activeEpoch = epoch ?? _sessionEpoch;
+    final activeUid = uid ?? _authenticatedUid;
+    final db = ref.read(databaseProvider);
+    final int? snapRev =
+        (activeUid != null && entityType != null && entityId != null)
+        ? db.getPendingDirtyEntityRevisions(
+            userId: activeUid,
+          )[SyncEntityType.snapshotKey(entityType, entityId)]
+        : null;
     try {
       await action();
-      if (!ref.mounted || epoch != _sessionEpoch) return;
+      if (!ref.mounted || activeEpoch != _sessionEpoch) return;
+      if (activeUid != null &&
+          entityType != null &&
+          entityId != null &&
+          snapRev != null) {
+        db.clearDirtyEntityIfRevision(
+          entityType,
+          entityId,
+          snapRev,
+          userId: activeUid,
+        );
+      }
       _markSynced();
     } catch (e, st) {
-      if (!ref.mounted || epoch != _sessionEpoch) return;
+      if (!ref.mounted || activeEpoch != _sessionEpoch) return;
       _handleSyncError(label, e, st);
     }
   }

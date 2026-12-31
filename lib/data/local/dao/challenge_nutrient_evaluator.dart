@@ -304,19 +304,21 @@ class ChallengeNutrientEvaluator {
     DateTime? referenceDate,
   }) {
     final nowIso = (referenceDate ?? DateTime.now()).toUtc().toIso8601String();
-    final checkStmt = db.prepare('''
-      SELECT is_complete FROM day_completions
-      WHERE user_id = ? AND date = ? LIMIT 1;
-    ''');
-    final upsertStmt = db.prepare('''
-      INSERT INTO day_completions (user_id, date, is_complete, updated_at)
-      VALUES (?, ?, 1, ?)
-      ON CONFLICT(user_id, date) DO UPDATE SET
-        is_complete = 1,
-        updated_at = excluded.updated_at;
-    ''');
+    CommonPreparedStatement? checkStmt;
+    CommonPreparedStatement? upsertStmt;
     var changed = false;
     try {
+      checkStmt = db.prepare('''
+        SELECT is_complete FROM day_completions
+        WHERE user_id = ? AND date = ? LIMIT 1;
+      ''');
+      upsertStmt = db.prepare('''
+        INSERT INTO day_completions (user_id, date, is_complete, updated_at)
+        VALUES (?, ?, 1, ?)
+        ON CONFLICT(user_id, date) DO UPDATE SET
+          is_complete = 1,
+          updated_at = excluded.updated_at;
+      ''');
       for (final d in dates) {
         final existing = checkStmt.select([uid, d]);
         final alreadyComplete =
@@ -328,8 +330,8 @@ class ChallengeNutrientEvaluator {
         }
       }
     } finally {
-      checkStmt.close();
-      upsertStmt.close();
+      checkStmt?.close();
+      upsertStmt?.close();
     }
     return changed;
   }
