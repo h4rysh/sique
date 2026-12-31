@@ -42,15 +42,27 @@ class DashboardScreen extends ConsumerStatefulWidget {
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<double> _scrollCollapse = ValueNotifier<double>(0.0);
+  late final AnimationController _collapseController = AnimationController(
+    vsync: this,
+    value: 0.0,
+  );
+  late final Animation<double> _collapseOpacity = Tween<double>(
+    begin: 1.0,
+    end: 0.72,
+  ).animate(_collapseController);
+  late final Animation<double> _collapseScale = Tween<double>(
+    begin: 1.0,
+    end: 0.92,
+  ).animate(_collapseController);
   final ValueNotifier<bool> _showStickyPill = ValueNotifier<bool>(false);
 
   @override
   void dispose() {
     _scrollController.dispose();
-    _scrollCollapse.dispose();
+    _collapseController.dispose();
     _showStickyPill.dispose();
     super.dispose();
   }
@@ -151,8 +163,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               if (notification.metrics.axis == Axis.vertical) {
                 final pixels = notification.metrics.pixels;
                 final t = (pixels / 60.0).clamp(0.0, 1.0);
-                if ((_scrollCollapse.value - t).abs() > 0.01) {
-                  _scrollCollapse.value = t;
+                if ((_collapseController.value - t).abs() > 0.01) {
+                  _collapseController.value = t;
                 }
                 final shouldShow = pixels > 180.0;
                 if (_showStickyPill.value != shouldShow) {
@@ -178,83 +190,78 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       toolbarHeight:
                           (74.0 * MediaQuery.textScalerOf(context).scale(1.0))
                               .clamp(74.0, 118.0),
-                      title: ValueListenableBuilder<double>(
-                        valueListenable: _scrollCollapse,
-                        builder: (context, collapse, child) {
-                          final disableAnimations =
-                              MediaQuery.disableAnimationsOf(context);
-                          final t = disableAnimations ? 0.0 : collapse;
-                          return Opacity(
-                            opacity: (1.0 - 0.28 * t).clamp(0.72, 1.0),
-                            child: Transform.scale(
-                              scale: 1.0 - 0.08 * t,
-                              alignment: Alignment.centerLeft,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    DateFormat(
-                                      'EEE, MMM d',
-                                    ).format(selectedDate),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: sc.textSecondary,
-                                      letterSpacing: 0.2,
+                      title: FadeTransition(
+                        opacity: MediaQuery.disableAnimationsOf(context)
+                            ? const AlwaysStoppedAnimation<double>(1.0)
+                            : _collapseOpacity,
+                        child: ScaleTransition(
+                          scale: MediaQuery.disableAnimationsOf(context)
+                              ? const AlwaysStoppedAnimation<double>(1.0)
+                              : _collapseScale,
+                          alignment: Alignment.centerLeft,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      DateFormat(
+                                        'EEE, MMM d',
+                                      ).format(selectedDate),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: sc.textSecondary,
+                                        letterSpacing: 0.2,
+                                      ),
                                     ),
-                                  ),
-                                  if (syncState.isSyncing ||
-                                      syncState.hasPermissions) ...[
-                                    const SizedBox(width: 6),
-                                    Tooltip(
-                                      message: syncState.isSyncing
-                                          ? 'Health Connect syncing'
-                                          : 'Health Connect synced',
-                                      child: syncState.isSyncing
-                                          ? SiquePulseDot(
-                                              size: 6,
-                                              color: sc.accentStrong,
-                                            )
-                                          : Container(
-                                              width: 6,
-                                              height: 6,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: sc.accent,
+                                    if (syncState.isSyncing ||
+                                        syncState.hasPermissions) ...[
+                                      const SizedBox(width: 6),
+                                      Tooltip(
+                                        message: syncState.isSyncing
+                                            ? 'Health Connect syncing'
+                                            : 'Health Connect synced',
+                                        child: syncState.isSyncing
+                                            ? SiquePulseDot(
+                                                size: 6,
+                                                color: sc.accentStrong,
+                                              )
+                                            : Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: sc.accent,
+                                                ),
                                               ),
-                                            ),
-                                    ),
+                                      ),
+                                    ],
                                   ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                'Dashboard',
-                                style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w700,
-                                  color: sc.textPrimary,
-                                  letterSpacing: -0.7,
-                                  height: 1.05,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 1),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Dashboard',
+                                  style: TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w700,
+                                    color: sc.textPrimary,
+                                    letterSpacing: -0.7,
+                                    height: 1.05,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       actions: [

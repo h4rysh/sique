@@ -92,27 +92,33 @@ class _Step08ActivityTrainingState extends State<Step08ActivityTraining> {
             const SizedBox(height: 10),
           ],
           const SizedBox(height: 22),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Training days / week',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: context.sc.textPrimary,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'Training days / week',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: context.sc.textPrimary,
+                  ),
                 ),
-              ),
-              Text(
-                '${_workoutDays.length} days',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: context.sc.accent,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                Text(
+                  '${_workoutDays.length} days',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.sc.accent,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           for (final rowStart in [0, 4]) ...[
@@ -138,12 +144,12 @@ class _Step08ActivityTrainingState extends State<Step08ActivityTraining> {
                           height: 48,
                           decoration: BoxDecoration(
                             color: selected
-                                ? context.sc.accent
+                                ? context.sc.buttonBackground
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: selected
-                                  ? context.sc.accent
+                                  ? context.sc.buttonBackground
                                   : context.sc.cardBorder,
                               width: selected ? 0 : 0.9,
                             ),
@@ -155,7 +161,7 @@ class _Step08ActivityTrainingState extends State<Step08ActivityTraining> {
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: selected
-                                  ? Colors.white
+                                  ? context.sc.buttonText
                                   : context.sc.textPrimary,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -178,54 +184,72 @@ class _Step08ActivityTrainingState extends State<Step08ActivityTraining> {
                 ? const SizedBox.shrink()
                 : Padding(
                     padding: const EdgeInsets.only(top: 14),
-                    child: Row(
+                    child: Wrap(
+                      spacing: 0,
+                      runSpacing: 4,
                       children: List.generate(7, (i) {
                         final day = i + 1;
                         final active = _workoutDays.contains(day);
-                        return Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(right: i < 6 ? 6 : 0),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                AppHaptics.selectionClick();
-                                setState(() {
-                                  if (active) {
-                                    _workoutDays.remove(day);
-                                  } else {
-                                    _workoutDays.add(day);
-                                  }
-                                });
-                                _notify();
-                              },
-                              child: AnimatedContainer(
-                                duration: disable
-                                    ? Duration.zero
-                                    : AppMotion.fast,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: active
-                                      ? context.sc.accent.withValues(
-                                          alpha: 0.16,
-                                        )
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: active
-                                        ? context.sc.accent
-                                        : context.sc.cardBorder,
-                                    width: active ? 1.1 : 0.8,
+                        return Semantics(
+                          button: true,
+                          selected: active,
+                          excludeSemantics: true,
+                          label: dayNames[i],
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              AppHaptics.selectionClick();
+                              setState(() {
+                                if (active) {
+                                  _workoutDays.remove(day);
+                                } else {
+                                  _workoutDays.add(day);
+                                }
+                              });
+                              _notify();
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              child: Center(
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child: AnimatedContainer(
+                                  duration: disable
+                                      ? Duration.zero
+                                      : AppMotion.fast,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 38,
                                   ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  dayNames[i],
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
                                     color: active
-                                        ? context.sc.accent
-                                        : context.sc.textSecondary,
+                                        ? context.sc.buttonBackground
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: active
+                                          ? context.sc.buttonBackground
+                                          : context.sc.cardBorder,
+                                      width: active ? 0 : 0.8,
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    dayNames[i],
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: active
+                                          ? context.sc.buttonText
+                                          : context.sc.textSecondary,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -446,16 +470,15 @@ class _Step09DietStaplesState extends State<Step09DietStaples> {
             ),
           ),
           const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.8,
-            children: [
-              for (final (slug, label, icon) in diets)
-                OnboardingChoiceTile(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+              final tileWidth = (constraints.maxWidth - 10) / 2;
+              final singleColumn = textScale > 1.3 || tileWidth < 180;
+
+              Widget buildDietTile((String, String, IconData) entry) {
+                final (slug, label, icon) = entry;
+                return OnboardingChoiceTile(
                   title: label,
                   compact: true,
                   leading: Icon(
@@ -470,8 +493,40 @@ class _Step09DietStaplesState extends State<Step09DietStaples> {
                     setState(() => _dietType = slug);
                     _notify();
                   },
-                ),
-            ],
+                );
+              }
+
+              if (singleColumn) {
+                return Column(
+                  children: [
+                    for (var i = 0; i < diets.length; i++) ...[
+                      buildDietTile(diets[i]),
+                      if (i < diets.length - 1) const SizedBox(height: 10),
+                    ],
+                  ],
+                );
+              }
+
+              return Column(
+                children: [
+                  for (var row = 0; row < diets.length; row += 2) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: buildDietTile(diets[row])),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: row + 1 < diets.length
+                              ? buildDietTile(diets[row + 1])
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                    if (row + 2 < diets.length) const SizedBox(height: 10),
+                  ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: 24),
           Text(

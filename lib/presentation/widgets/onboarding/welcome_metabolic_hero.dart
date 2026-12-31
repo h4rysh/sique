@@ -297,7 +297,7 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
   }
 }
 
-class _EditorialCopy extends StatelessWidget {
+class _EditorialCopy extends StatefulWidget {
   const _EditorialCopy({
     required this.pillar,
     required this.reveal,
@@ -309,93 +309,152 @@ class _EditorialCopy extends StatelessWidget {
   final bool instant;
 
   @override
+  State<_EditorialCopy> createState() => _EditorialCopyState();
+}
+
+class _EditorialCopyState extends State<_EditorialCopy> {
+  List<CurvedAnimation> _wordAnims = const [];
+  late CurvedAnimation _subAnim;
+
+  List<String> get _words => widget.pillar.headlineLines
+      .expand((line) => line.split(' '))
+      .toList(growable: false);
+
+  void _initAnimations() {
+    for (final anim in _wordAnims) {
+      anim.dispose();
+    }
+    final wordCount = _words.length;
+    _wordAnims = List.generate(wordCount, (index) {
+      final start = (index * 0.085).clamp(0.0, 0.5);
+      final end = (start + 0.45).clamp(0.0, 1.0);
+      return CurvedAnimation(
+        parent: widget.reveal,
+        curve: Interval(start, end, curve: AppMotion.kowalskiEaseOut),
+      );
+    });
+    _subAnim = CurvedAnimation(
+      parent: widget.reveal,
+      curve: const Interval(0.34, 0.86, curve: AppMotion.kowalskiEaseOut),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _initAnimations();
+  }
+
+  @override
+  void didUpdateWidget(covariant _EditorialCopy oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reveal != widget.reveal ||
+        oldWidget.pillar != widget.pillar) {
+      _subAnim.dispose();
+      _initAnimations();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final anim in _wordAnims) {
+      anim.dispose();
+    }
+    _subAnim.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final words = pillar.headlineLines
-        .expand((line) => line.split(' '))
-        .toList(growable: false);
-    final firstLineCount = pillar.headlineLines.first.split(' ').length;
+    final words = _words;
+    final firstLineCount = widget.pillar.headlineLines.first.split(' ').length;
 
-    return AnimatedBuilder(
-      animation: reveal,
-      builder: (context, _) {
-        final progress = instant ? 1.0 : reveal.value;
+    Widget buildWord(String word, int index) {
+      final anim = _wordAnims[index];
+      final textWidget = Text(
+        word,
+        style: TextStyle(
+          fontSize: 36,
+          fontWeight: FontWeight.w300,
+          height: 1.10,
+          letterSpacing: -1.1,
+          color: context.sc.textPrimary,
+        ),
+      );
 
-        Widget buildWord(String word, int index) {
-          final start = (index * 0.085).clamp(0.0, 0.5);
-          final end = (start + 0.45).clamp(0.0, 1.0);
-          final raw = ((progress - start) / (end - start)).clamp(0.0, 1.0);
-          final eased = AppMotion.kowalskiEaseOut.transform(raw);
+      if (widget.instant) {
+        return textWidget;
+      }
+
+      return AnimatedBuilder(
+        animation: anim,
+        builder: (context, child) {
+          final eased = anim.value;
           final blur = (1.0 - eased) * 10.0;
-
-          Widget text = Text(
-            word,
-            style: TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w300,
-              height: 1.10,
-              letterSpacing: -1.1,
-              color: context.sc.textPrimary,
-            ),
-          );
-
+          Widget content = child!;
           if (blur > 0.25) {
-            text = ImageFiltered(
+            content = ImageFiltered(
               imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-              child: text,
+              child: content,
             );
           }
-
           return Transform.translate(
             offset: Offset(0, (1.0 - eased) * 12.0),
-            child: Opacity(opacity: eased, child: text),
+            child: content,
           );
-        }
+        },
+        child: FadeTransition(opacity: anim, child: textWidget),
+      );
+    }
 
-        final subRaw = ((progress - 0.34) / 0.52).clamp(0.0, 1.0);
-        final subEased = AppMotion.kowalskiEaseOut.transform(subRaw);
+    final subtitleWidget = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Text(
+        widget.pillar.subtitle,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w400,
+          height: 1.42,
+          color: context.sc.textSecondary,
+        ),
+      ),
+    );
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 9,
-              children: List.generate(
-                firstLineCount,
-                (i) => buildWord(words[i], i),
-              ),
-            ),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 9,
-              children: List.generate(
-                words.length - firstLineCount,
-                (i) => buildWord(words[firstLineCount + i], firstLineCount + i),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Transform.translate(
-              offset: Offset(0, (1.0 - subEased) * 8.0),
-              child: Opacity(
-                opacity: subEased,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(
-                    pillar.subtitle,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w400,
-                      height: 1.42,
-                      color: context.sc.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 9,
+          children: List.generate(
+            firstLineCount,
+            (i) => buildWord(words[i], i),
+          ),
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 9,
+          children: List.generate(
+            words.length - firstLineCount,
+            (i) => buildWord(words[firstLineCount + i], firstLineCount + i),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (widget.instant)
+          subtitleWidget
+        else
+          AnimatedBuilder(
+            animation: _subAnim,
+            builder: (context, child) {
+              return Transform.translate(
+                offset: Offset(0, (1.0 - _subAnim.value) * 8.0),
+                child: child,
+              );
+            },
+            child: FadeTransition(opacity: _subAnim, child: subtitleWidget),
+          ),
+      ],
     );
   }
 }

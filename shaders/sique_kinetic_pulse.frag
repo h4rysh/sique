@@ -30,7 +30,7 @@ float fb(vec2 p) {
   float a = 0.5;
   float s = 0.0;
   mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 3; i++) {
     s += a * ns(p);
     p = rot * p * 2.03 + 7.1;
     a *= 0.5;
@@ -57,6 +57,9 @@ void main() {
   vec3 darkC = vec3(0.02, 0.50, 0.34) * centerGlow * 0.58;
   float inkField = centerGlow * 0.42;
 
+  // Hoist continuous periodic noise outside the 6-ring loop (removes ±π seam).
+  float ringNoise = fb(vec2(cos(a), sin(a)) * 1.5 + vec2(r * 16.0 - uTime * 0.8, 0.0));
+
   // 6 razor-sharp concentric optical rings with traveling comet arcs
   for (int i = 0; i < 6; i++) {
     float fi = float(i);
@@ -71,9 +74,8 @@ void main() {
     float head = uTime * dir * (1.12 + 0.16 * fi) + fi * 1.75;
     float da = mod(a - head + 3.1416, 6.2832) - 3.1416;
     float comet = da < 0.0 ? exp(clamp(da * 2.1, -12.0, 0.0)) : exp(clamp(-da * 16.0, -12.0, 0.0));
-    float n = fb(vec2(a * 3.0, rr * 16.0 - uTime * 0.8));
 
-    float e = (ring * (0.28 + 1.25 * comet + 0.26 * n) + soft * (0.35 + comet)) * fade;
+    float e = (ring * (0.28 + 1.25 * comet + 0.26 * ringNoise) + soft * (0.35 + comet)) * fade;
     vec3 tint = mix(vec3(0.08, 0.78, 0.46), vec3(0.22, 0.96, 0.78), fi / 5.0);
     darkC += tint * e * 0.98;
     darkC += vec3(0.90, 1.0, 0.96) * pow(max(ring * comet * fade, 0.0001), 1.4) * 0.76;

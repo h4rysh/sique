@@ -286,10 +286,10 @@ class OnboardingChoiceTile extends StatelessWidget {
                   ),
                 ),
                 child: isSelected
-                    ? const Icon(
+                    ? Icon(
                         Icons.check_rounded,
                         size: 14,
-                        color: Colors.white,
+                        color: _wcagForeground(accent),
                       )
                     : null,
               ),
@@ -299,6 +299,13 @@ class OnboardingChoiceTile extends StatelessWidget {
       ),
     );
   }
+}
+
+Color _wcagForeground(Color bg) {
+  final lum = bg.computeLuminance();
+  final contrastWhite = 1.05 / (lum + 0.05);
+  final contrastBlack = (lum + 0.05) / 0.05;
+  return contrastWhite >= contrastBlack ? Colors.white : Colors.black;
 }
 
 /// Minimal pill unit toggle (`cm / ft·in` or `kg / lb`).
