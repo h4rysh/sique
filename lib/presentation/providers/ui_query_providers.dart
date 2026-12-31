@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/local/dao/food_dao.dart';
 import 'package:sique/data/local/dao/biometrics_dao.dart';
 import 'package:sique/data/local/dao/diary_tools_dao.dart';
 import 'package:sique/data/local/dao/nutrient_explorer_dao.dart';
