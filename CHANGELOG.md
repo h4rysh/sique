@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.4.0] - 2026-12-31
+
+### 🎯 Flagship 2-Step Weekly Check-In Ritual
+- **Full-Screen 2-Step Ritual (`CheckinRitualScreen`):** Replaced the legacy modal bottom sheet (`CheckinReviewSheet`) with a full-screen 2-step guided flow (`Step 1: Week in Review & Target Calibration`, `Step 2: Weekly Challenges & Commit`) with `PopScope` step-back navigation, frozen snapshot/tenant/weekStart isolation, single `_isCommitting` guard across all 4 commit CTAs, and `Locked` Manual-mode targets.
+- **Inline Weekly Challenge Swapping:** Added shared `_buildRankedCandidates` and `generateAdaptiveChallengePoolV2` in `ChallengeGenerationService` / `AppDatabase`, lazy Step-2 swap-pool memoization by `(proteinTargetG, dailyCalorieTargetKcal)`, `signalGroup` & `templateId` diversity, shared `ensureUniqueChallengeId` collision guarding (SQLite + in-memory sibling slots), and full revert safety via `CheckInRecommendationV2.withProposedChallenges(...)`.
+- **O(1) Dashboard Entry Points:** Added lightweight `checkInScheduleProvider` (UTC DST-safe day subtraction and Day-0 pill suppression with zero SQLite aggregation on food logs), `DashboardCheckInHeaderPill` beside the Dashboard avatar on non-due days, and `DashboardCheckInBanner` above `MacroGaugeRing` when due with device-local `Dismiss for today` persistence (`AppLifecycleListener` midnight refresh).
+
+---
+
 ## [5.3.1] - 2026-12-30
 
 ### 🎨 Full-App Visual Polish & Theme Token Hygiene
