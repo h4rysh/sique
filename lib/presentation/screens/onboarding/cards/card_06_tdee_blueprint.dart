@@ -456,55 +456,57 @@ class _Card06TdeeBlueprintState extends State<Card06TdeeBlueprint> {
         AppHaptics.selectionClick();
         setState(() => _disclaimerAcknowledged = !_disclaimerAcknowledged);
       },
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : AppMotion.fast,
-            width: 22,
-            height: 22,
-            margin: const EdgeInsets.only(top: 1),
-            decoration: BoxDecoration(
-              color: _disclaimerAcknowledged ? sc.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: _disclaimerAcknowledged ? sc.accent : sc.cardBorder,
-                width: 1.4,
-              ),
-            ),
-            child: _disclaimerAcknowledged
-                ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: 'I have read, understood, and agree to the ',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.35,
-                  color: sc.textSecondary,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppMotion.fast,
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: _disclaimerAcknowledged ? sc.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: _disclaimerAcknowledged ? sc.accent : sc.cardBorder,
+                  width: 1.4,
                 ),
-                children: [
-                  TextSpan(
-                    text: 'Health & Medical Disclaimer',
-                    style: TextStyle(
-                      color: sc.accent,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                      decorationColor: sc.accent,
-                    ),
-                    recognizer: _disclaimerRecognizer,
+              ),
+              child: _disclaimerAcknowledged
+                  ? Icon(Icons.check_rounded, size: 15, color: sc.onAccent)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  text: 'I have read, understood, and agree to the ',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: sc.textSecondary,
                   ),
-                  const TextSpan(text: '.'),
-                ],
+                  children: [
+                    TextSpan(
+                      text: 'Health & Medical Disclaimer',
+                      style: TextStyle(
+                        color: sc.accent,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                        decorationColor: sc.accent,
+                      ),
+                      recognizer: _disclaimerRecognizer,
+                    ),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
 

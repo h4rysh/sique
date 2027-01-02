@@ -336,7 +336,9 @@ class _ChallengeSlotCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: challenge.isWildcard ? sc.accent : sc.textSecondary,
+                    color: challenge.isWildcard
+                        ? sc.activeBlueText
+                        : sc.textSecondary,
                   ),
                 ),
               ),

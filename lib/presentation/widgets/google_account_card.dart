@@ -84,7 +84,7 @@ class GoogleAccountCard extends ConsumerWidget {
                     children: [
                       Icon(
                         Icons.error_outline_rounded,
-                        color: context.sc.calories,
+                        color: context.sc.activeBlueText,
                         size: 18,
                       ),
                       const SizedBox(width: 8),
@@ -94,7 +94,7 @@ class GoogleAccountCard extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: context.sc.calories,
+                            color: context.sc.activeBlueText,
                           ),
                         ),
                       ),
@@ -103,7 +103,7 @@ class GoogleAccountCard extends ConsumerWidget {
                         icon: Icon(
                           Icons.close_rounded,
                           size: 16,
-                          color: context.sc.calories,
+                          color: context.sc.activeBlueText,
                         ),
                         constraints: const BoxConstraints(
                           minWidth: 48,

@@ -198,8 +198,8 @@ Future<T?> showSiqueOriginMenu<T>({
           final t = animation.status == AnimationStatus.reverse
               ? Curves.easeIn.transform(animation.value)
               : AppMotion.stitchEaseOut.transform(animation.value);
-          return Opacity(
-            opacity: t.clamp(0.0, 1.0),
+          return FadeTransition(
+            opacity: AlwaysStoppedAnimation<double>(t.clamp(0.0, 1.0)),
             child: Transform.scale(
               alignment: originAlignment,
               scale: 0.94 + (0.06 * t),

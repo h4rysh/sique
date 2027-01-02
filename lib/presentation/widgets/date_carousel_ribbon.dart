@@ -314,8 +314,11 @@ class _DateCarouselRibbonState extends State<DateCarouselRibbon> {
                                     ),
                                     const SizedBox(height: 3),
                                     Container(
-                                      width: 26,
-                                      height: 26,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 26,
+                                        minHeight: 26,
+                                      ),
+                                      padding: const EdgeInsets.all(2),
                                       alignment: Alignment.center,
                                       decoration: isSelected
                                           ? BoxDecoration(

@@ -30,7 +30,7 @@ float fb(vec2 p) {
   float a = 0.5;
   float s = 0.0;
   mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 3; i++) {
     s += a * ns(p);
     p = rot * p * 2.03 + 7.1;
     a *= 0.5;
@@ -43,6 +43,12 @@ void main() {
   vec2 p = (uv - 0.5 * uSize) / max(uSize.x, 1.0);
   p.y = -p.y;
   float aspect = uSize.y / max(uSize.x, 1.0);
+  float verticalMask = smoothstep(-aspect * 0.10, aspect * 0.06, p.y);
+  if (verticalMask <= 0.0001) {
+    vec3 bg = mix(vec3(0.0), vec3(0.968, 0.968, 0.976), clamp(uLightMode, 0.0, 1.0));
+    fragColor = vec4(bg, 1.0);
+    return;
+  }
   vec2 q = p - vec2(0.0, aspect * 0.145);
 
   // True physical-pixel size on high-DPI AMOLED screens
@@ -56,11 +62,11 @@ void main() {
   rq.y /= max(tilt, 0.15);
 
   float r = length(rq);
-  float a = atan(rq.y, rq.x);
+  float a = r > 1e-6 ? atan(rq.y, rq.x) : 0.0;
   float R0 = 0.285 + 0.010 * sin(uTime * 0.55);
   float ringEnv = exp(-pow((r - R0) / 0.070, 2.0));
 
-  // High-frequency 5-octave plasma filaments
+  // High-frequency 3-octave plasma filaments
   vec2 flow = vec2(cos(a - uTime * 0.48), sin(a - uTime * 0.48)) * 2.2;
   float n1 = fb(flow * 1.45 + vec2(r * 13.0 - uTime * 0.65, uTime * 0.30));
   float n2 = fb(flow * 3.10 + vec2(n1 * 2.4, -uTime * 0.52));
@@ -104,7 +110,6 @@ void main() {
     sparks += (coreDot + haloDot) * tw;
   }
 
-  float verticalMask = smoothstep(-aspect * 0.10, aspect * 0.06, p.y);
   energy *= verticalMask;
   sparks *= verticalMask;
 

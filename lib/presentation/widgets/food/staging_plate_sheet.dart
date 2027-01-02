@@ -748,7 +748,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                                         }
                                       },
                                       child: Padding(
-                                        padding: const EdgeInsets.all(10),
+                                        padding: const EdgeInsets.all(14),
                                         child: Icon(
                                           Icons.remove_circle_outline_rounded,
                                           size: 20,
@@ -776,7 +776,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                                         _recordRemovedForUndo(item, index);
                                       },
                                       child: Padding(
-                                        padding: const EdgeInsets.all(10),
+                                        padding: const EdgeInsets.all(14),
                                         child: Icon(
                                           Icons.delete_outline_rounded,
                                           size: 20,
@@ -799,7 +799,7 @@ class _StagingPlateSheetState extends ConsumerState<StagingPlateSheet> {
                                         item.quantity + step,
                                       ),
                                       child: Padding(
-                                        padding: const EdgeInsets.all(10),
+                                        padding: const EdgeInsets.all(14),
                                         child: Icon(
                                           Icons.add_circle_outline_rounded,
                                           size: 20,

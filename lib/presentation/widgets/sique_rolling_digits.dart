@@ -205,6 +205,14 @@ class _SiqueRollingDigitsState extends State<SiqueRollingDigits>
     final t = AppMotion.easeOut.transform(raw).clamp(0.0, 1.0);
     final dir = _direction.toDouble();
 
+    final baseColor =
+        style.color ?? DefaultTextStyle.of(context).style.color ?? Colors.white;
+    final outAlpha = (baseColor.a * (1.0 - raw * 1.15).clamp(0.0, 1.0)).clamp(
+      0.0,
+      1.0,
+    );
+    final inAlpha = (baseColor.a * (raw * 1.3).clamp(0.0, 1.0)).clamp(0.0, 1.0);
+
     return ClipRect(
       child: SizedBox(
         height: lineHeight,
@@ -214,16 +222,20 @@ class _SiqueRollingDigitsState extends State<SiqueRollingDigits>
           children: [
             Transform.translate(
               offset: Offset(0, -dir * lineHeight * t),
-              child: Opacity(
-                opacity: (1.0 - raw * 1.15).clamp(0.0, 1.0),
-                child: Text(oldChar, style: style),
+              child: Text(
+                oldChar,
+                style: style.copyWith(
+                  color: baseColor.withValues(alpha: outAlpha),
+                ),
               ),
             ),
             Transform.translate(
               offset: Offset(0, dir * lineHeight * (1.0 - t)),
-              child: Opacity(
-                opacity: (raw * 1.3).clamp(0.0, 1.0),
-                child: Text(newChar, style: style),
+              child: Text(
+                newChar,
+                style: style.copyWith(
+                  color: baseColor.withValues(alpha: inAlpha),
+                ),
               ),
             ),
           ],

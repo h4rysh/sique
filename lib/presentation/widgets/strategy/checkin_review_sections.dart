@@ -368,7 +368,7 @@ class CheckInProposedChallengesCard extends StatelessWidget {
                       child: Text(
                         'WILDCARD',
                         style: AppTypography.labelSmall.copyWith(
-                          color: sc.calories,
+                          color: sc.activeBlueText,
                           fontSize: 11,
                         ),
                       ),

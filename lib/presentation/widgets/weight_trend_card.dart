@@ -258,7 +258,8 @@ class _WeightTrendCardState extends State<WeightTrendCard> {
                 )
               else
                 Container(
-                  height: 28,
+                  constraints: const BoxConstraints(minHeight: 28),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Tap to log',

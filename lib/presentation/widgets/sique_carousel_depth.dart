@@ -36,8 +36,8 @@ class SiqueCarouselPageItem extends StatelessWidget {
           final scale = 1.0 - (0.045 * dist);
           final dy = 16.0 * dist;
           final opacity = (1.0 - (0.45 * dist)).clamp(0.0, 1.0);
-          return Opacity(
-            opacity: opacity,
+          return FadeTransition(
+            opacity: AlwaysStoppedAnimation<double>(opacity),
             child: Transform.translate(
               offset: Offset(0, dy),
               child: Transform.scale(scale: scale, child: child),

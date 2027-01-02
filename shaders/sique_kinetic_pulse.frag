@@ -43,6 +43,12 @@ void main() {
   vec2 p = (uv - 0.5 * uSize) / max(uSize.x, 1.0);
   p.y = -p.y;
   float aspect = uSize.y / max(uSize.x, 1.0);
+  float verticalMask = smoothstep(-aspect * 0.10, aspect * 0.06, p.y);
+  if (verticalMask <= 0.0001) {
+    vec3 bg = mix(vec3(0.0), vec3(0.968, 0.968, 0.976), clamp(uLightMode, 0.0, 1.0));
+    fragColor = vec4(bg, 1.0);
+    return;
+  }
   vec2 q = p - vec2(0.0, aspect * 0.145);
 
   float px = 1.0 / max(uSize.x * max(uDpr, 1.0), 1.0);
@@ -51,7 +57,7 @@ void main() {
   float tilt = 0.58 + 0.035 * sin(uTime * 0.4);
   vec2 rq = vec2(q.x, q.y / tilt);
   float r = length(rq);
-  float a = atan(rq.y, rq.x);
+  float a = r > 1e-6 ? atan(rq.y, rq.x) : 0.0;
 
   float centerGlow = exp(-r * r * 11.0) * (0.50 + 0.50 * fb(q * 3.8 + uTime * 0.22));
   vec3 darkC = vec3(0.02, 0.50, 0.34) * centerGlow * 0.58;
@@ -101,7 +107,6 @@ void main() {
   }
   darkC += vec3(0.78, 1.0, 0.92) * sparks * 0.90;
 
-  float verticalMask = smoothstep(-aspect * 0.10, aspect * 0.06, p.y);
   darkC *= verticalMask;
   inkField *= verticalMask;
   sparks *= verticalMask;

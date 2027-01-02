@@ -121,7 +121,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     neutralInfo: Color(0xFF3A3A3C),
     success: Color(0xFF166534),
     warning: Color(0xFF92400E),
-    errorText: Color(0xFFDC2626),
+    errorText: Color(0xFFB91C1C),
     dockBackground: Color(0xE6F8F9FB),
     dockBorder: Color(0xFFD2D6DF),
   );
@@ -143,7 +143,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     buttonBackground: Color(0xFFFFFFFF),
     buttonText: Color(0xFF000000),
     buttonForeground: Color(0xFF000000),
-    onAccent: Color(0xFFFFFFFF),
+    onAccent: Color(0xFF000000),
     activeBlue: Color(0xFFFF375F),
     activeBlueText: Color(0xFFFF6482),
     accent: Color(0xFFFF375F),
@@ -163,7 +163,7 @@ class SiqueColors extends ThemeExtension<SiqueColors> {
     neutralInfo: Color(0xFFD1D1D6),
     success: Color(0xFF30D158),
     warning: Color(0xFFFFD60A),
-    errorText: Color(0xFFFF453A),
+    errorText: Color(0xFFFF6961),
     dockBackground: Color(0xCC1C1C1E),
     dockBorder: Color(0x1FFFFFFF),
   );

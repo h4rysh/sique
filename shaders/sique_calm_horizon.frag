@@ -53,19 +53,25 @@ void main() {
   float archY = -0.055 + 0.44 * q.x * q.x * (0.94 + 0.06 * cos(uTime * 0.4));
   float d = q.y - archY;
 
+  float viewportMask =
+      smoothstep(0.0, 0.12, uvNorm.x) *
+      (1.0 - smoothstep(0.88, 1.0, uvNorm.x)) *
+      smoothstep(0.0, 0.10, uvNorm.y) *
+      (1.0 - smoothstep(0.42, 0.68, uvNorm.y));
+  if (viewportMask <= 0.0001) {
+    vec3 bg = mix(vec3(0.0), vec3(0.9686, 0.9686, 0.9765), clamp(uLightMode, 0.0, 1.0));
+    fragColor = vec4(bg, 1.0);
+    return;
+  }
+
   // Low-frequency atmospheric mist warp for organic aurora drift.
   float drift = fb(vec2(q.x * 2.2 + uTime * 0.08, q.y * 1.9 - uTime * 0.05));
   float mistDrift = fb(vec2(q.x * 1.5 - uTime * 0.06, q.y * 2.6 + 3.1));
 
   // Smooth oval & vertical edge fades so no rectangular clipping ever appears.
-  float edgeX = smoothstep(0.56, 0.16, abs(q.x));
-  float topFade = smoothstep(0.52, 0.14, q.y);
+  float edgeX = 1.0 - smoothstep(0.16, 0.56, abs(q.x));
+  float topFade = 1.0 - smoothstep(0.14, 0.52, q.y);
   float bottomFade = smoothstep(-0.32, -0.02, q.y);
-  float viewportMask =
-      smoothstep(0.0, 0.12, uvNorm.x) *
-      smoothstep(1.0, 0.88, uvNorm.x) *
-      smoothstep(0.0, 0.10, uvNorm.y) *
-      smoothstep(0.68, 0.42, uvNorm.y);
   float stageMask = edgeX * topFade * bottomFade * viewportMask;
 
   // Upward dawn aurora bloom resting cleanly along the horizon dome.
@@ -81,7 +87,7 @@ void main() {
   float crestSoft = exp(-abs(d) / (lineW * 5.2)) * edgeX;
 
   // Subtle dissolving reflection mist just below the crest.
-  float belowGlow = smoothstep(-0.18, 0.0, d) * smoothstep(0.015, -0.01, d);
+  float belowGlow = smoothstep(-0.18, 0.0, d) * (1.0 - smoothstep(-0.01, 0.015, d));
   belowGlow *= exp(-q.x * q.x * 5.0) * (0.45 + 0.55 * mistDrift);
 
   // Palette: Sique Sapphire (#0A84FF) -> Glacier Cyan (#22D3EE) -> Pearl mist.
@@ -97,7 +103,7 @@ void main() {
   darkC += mix(sapphire, cyan, 0.45) * belowGlow * 0.34;
   darkC += mix(sapphire, pearl, 0.55) * crestSoft * 0.34;
   darkC += pearl * crest * 0.88;
-  darkC *= viewportMask * smoothstep(-0.30, 0.02, q.y) * smoothstep(0.54, 0.16, q.y);
+  darkC *= viewportMask * smoothstep(-0.30, 0.02, q.y) * (1.0 - smoothstep(0.16, 0.54, q.y));
   darkC = max(darkC, 0.0);
   darkC = (darkC * (2.51 * darkC + 0.03)) / (darkC * (2.43 * darkC + 0.59) + 0.14);
 

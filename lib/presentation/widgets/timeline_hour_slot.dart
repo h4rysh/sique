@@ -135,7 +135,7 @@ class TimelineHourSlot extends StatelessWidget {
                       ),
                       _HourStatChip(
                         label: '${totalProtein.round()}g P',
-                        textColor: context.sc.accent,
+                        textColor: context.sc.activeBlueText,
                       ),
                     ],
                   ],
