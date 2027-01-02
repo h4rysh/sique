@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sique/data/local/dao/sqlite_whole_food_catalog_port.dart';
 import 'package:sique/data/local/app_database.dart';
 import 'package:sique/data/utils/backup_codec.dart';
 import 'package:sique/domain/algorithms/challenge_catalog_definitions.dart';
@@ -486,13 +487,13 @@ void main() {
               final deck1 =
                   ChallengeGenerationService.generateAdaptiveChallengesV2(
                     snapshot: snap,
-                    db: masterDb,
+                    catalogPort: SqliteWholeFoodCatalogPort(masterDb),
                     weekStart: weekStart,
                   );
               final deck2 =
                   ChallengeGenerationService.generateAdaptiveChallengesV2(
                     snapshot: snap,
-                    db: masterDb,
+                    catalogPort: SqliteWholeFoodCatalogPort(masterDb),
                     weekStart: weekStart,
                   );
 
@@ -576,7 +577,7 @@ void main() {
             }
             final hints =
                 ChallengeGenerationService.findWholeFoodHintsForNutrient(
-                  db: masterDb,
+                  catalog: SqliteWholeFoodCatalogPort(masterDb),
                   nutrientId: nid,
                   secondaryNutrientId: spec.secondaryNutrientId,
                   dietType: diet,
@@ -707,7 +708,7 @@ void main() {
 
         final deck = ChallengeGenerationService.generateAdaptiveChallengesV2(
           snapshot: snap,
-          db: masterDb,
+          catalogPort: SqliteWholeFoodCatalogPort(masterDb),
           weekStart: weekStart,
           catalog: customCatalog,
         );
@@ -787,9 +788,9 @@ void main() {
         const targetCalories = 1800.0;
         const kcalCap = 216.0; // min(250, 0.12 * 1800)
         final weekStart = DateTime(2026, 12, 7);
-        final unitsByFood = WholeFoodHintClassifier.loadPortionUnitsByFood(
+        final unitsByFood = SqliteWholeFoodCatalogPort(
           masterDb,
-        );
+        ).loadPortionUnitsByFood();
 
         final nutrientDefs = masterDb
             .select(
@@ -838,7 +839,7 @@ void main() {
           );
           final deck = ChallengeGenerationService.generateAdaptiveChallengesV2(
             snapshot: snap,
-            db: masterDb,
+            catalogPort: SqliteWholeFoodCatalogPort(masterDb),
             weekStart: weekStart,
             catalog: [
               ...ngSpecs,

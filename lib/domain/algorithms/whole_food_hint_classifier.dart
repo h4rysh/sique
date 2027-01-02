@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:sique/domain/algorithms/challenge_catalog_definitions.dart';
 import 'package:sique/domain/models/challenge_template_spec.dart';
-import 'package:sqlite3/common.dart';
 
 typedef PortionUnitOption = ({String name, double grams, bool isDef});
 
@@ -35,32 +34,6 @@ class WholeFoodHintClassifier {
       return false;
     }
     return true;
-  }
-
-  /// Loads `portion_units` (`gram_weight >= 10.0`) grouped by `food_id`.
-  static Map<int, List<PortionUnitOption>> loadPortionUnitsByFood(
-    CommonDatabase db,
-  ) {
-    final unitStmt = db.prepare('''
-      SELECT food_id, unit_name, gram_weight, is_default
-      FROM portion_units
-      WHERE gram_weight >= 10.0
-      ORDER BY food_id ASC, is_default DESC, gram_weight DESC;
-    ''');
-    try {
-      final unitsByFood = <int, List<PortionUnitOption>>{};
-      for (final u in unitStmt.select()) {
-        final fid = (u['food_id'] as num).toInt();
-        unitsByFood.putIfAbsent(fid, () => []).add((
-          name: (u['unit_name'] as String?) ?? 'serving',
-          grams: (u['gram_weight'] as num).toDouble(),
-          isDef: (u['is_default'] as num?)?.toInt() == 1,
-        ));
-      }
-      return unitsByFood;
-    } finally {
-      unitStmt.close();
-    }
   }
 
   /// Selects a cap-safe portion unit for [foodName] within [kcalCap] and

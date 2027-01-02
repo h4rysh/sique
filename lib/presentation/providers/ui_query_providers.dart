@@ -95,7 +95,7 @@ final challengeWholeFoodHintsProvider =
         return const [];
       }
       return WholeFoodHintService.suggestFixingFoods(
-        db,
+        db.wholeFoodCatalogPort,
         challenge,
         dietType: profile.dietType,
         userAllergies: profile.allergies,
@@ -165,8 +165,7 @@ final sevenDayDistributionSummaryProvider = Provider<WeekRebalanceSummary>((
   final loggedByDate = <String, double>{
     for (final entry in dailySummaries.entries) entry.key: entry.value.calories,
   };
-  final wildcardDates = WeekRebalanceHelper.findCompletedLowCalWildcardDates(
-    db,
+  final wildcardDates = db.challengesDao.findCompletedLowCalWildcardDates(
     challenges,
     weekMonday: weekMonday,
     loggedCaloriesByDate: loggedByDate,

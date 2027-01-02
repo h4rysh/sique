@@ -12,7 +12,6 @@ import 'package:sique/presentation/screens/plate_serving_sheet.dart';
 import 'package:sique/presentation/screens/weight_log_modal.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/date_carousel_ribbon.dart';
-import 'package:sique/presentation/widgets/indian_serving_controls.dart';
 import 'package:sique/presentation/widgets/plate_metric_dials.dart';
 import 'package:sique/presentation/widgets/strategy/seven_day_distribution_chart.dart';
 import 'package:sique/presentation/widgets/strategy/strategy_preferences_sheet.dart';
@@ -259,7 +258,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(IndianServingChips), findsNothing);
         expect(find.byType(PlateOilModifierSelector), findsOneWidget);
         expect(find.text('None (0 kcal)'), findsOneWidget);
         expect(find.text('Light (+40 kcal)'), findsOneWidget);

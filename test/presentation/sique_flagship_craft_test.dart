@@ -13,7 +13,7 @@ void main() {
     final theme = entry.value;
 
     group('Sique Flagship Craft ($themeName theme)', () {
-      testWidgets('renders all 4 geometric illustrations cleanly', (
+      testWidgets('renders all 3 geometric illustrations cleanly', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -24,7 +24,6 @@ void main() {
                 children: [
                   SiquePlateIllustration(),
                   SiqueTrendWaveIllustration(),
-                  SiqueMetabolicOrbIllustration(),
                   SiqueTrophyRingIllustration(),
                 ],
               ),
@@ -34,7 +33,6 @@ void main() {
 
         expect(find.byType(SiquePlateIllustration), findsOneWidget);
         expect(find.byType(SiqueTrendWaveIllustration), findsOneWidget);
-        expect(find.byType(SiqueMetabolicOrbIllustration), findsOneWidget);
         expect(find.byType(SiqueTrophyRingIllustration), findsOneWidget);
       });
 

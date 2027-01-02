@@ -1,12 +1,7 @@
-import 'dart:convert';
-import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
-import 'package:sique/data/local/app_database.dart';
-import 'package:sique/domain/algorithms/day_intake_classifier.dart';
 import 'package:sique/domain/models/macro_program.dart';
-import 'package:sique/domain/models/weekly_challenge_model.dart';
 
 /// Per-day planned vs logged energy breakdown for the current 7-day window.
 @immutable
@@ -77,135 +72,6 @@ class WeekRebalanceHelper {
   static DateTime mondayOfWeek(DateTime date) {
     final truncated = DateTime(date.year, date.month, date.day);
     return truncated.subtract(Duration(days: truncated.weekday - 1));
-  }
-
-  /// Identifies dates (`YYYY-MM-DD`) within `[weekMonday .. weekMonday + 6d]`
-  /// where a low-calorie bonus-deficit wildcard (e.g., `wc_spike_800_kcal_day`)
-  /// was completed/hit so its bonus savings are excluded from `Rebalance Week`.
-  static Set<String> findCompletedLowCalWildcardDates(
-    AppDatabase db,
-    List<WeeklyChallengeModel> challenges, {
-    required DateTime weekMonday,
-    Map<String, double>? loggedCaloriesByDate,
-  }) {
-    final weekDates = <String>{
-      for (var i = 0; i < 7; i++)
-        formatDate(
-          DateTime(weekMonday.year, weekMonday.month, weekMonday.day + i),
-        ),
-    };
-    final result = <String>{};
-
-    final seenIds = <String>{};
-    final candidates = <WeeklyChallengeModel>[];
-    for (final ch in challenges) {
-      if (seenIds.add(ch.id)) candidates.add(ch);
-    }
-
-    try {
-      final rows = db.rawDb.select(
-        '''
-        SELECT * FROM weekly_challenges
-        WHERE user_id = ?
-          AND status IN ('active', 'completed')
-          AND (is_wildcard = 1 OR rule_kind = 'wildcard');
-        ''',
-        [db.currentUserId],
-      );
-      for (final row in rows) {
-        final model = WeeklyChallengeModel.fromRow(row);
-        if (seenIds.add(model.id)) candidates.add(model);
-      }
-    } catch (_) {
-      // Minimal DBs without weekly_challenges rely on passed-in challenges.
-    }
-
-    for (final ch in candidates) {
-      final cap = _extractLowCalWildcardCap(ch);
-      if (cap == null) continue;
-
-      try {
-        final cdpRows = db.rawDb.select(
-          '''
-          SELECT cdp.date
-          FROM challenge_daily_progress cdp
-          INNER JOIN weekly_challenges wc ON wc.id = cdp.challenge_id
-          WHERE cdp.challenge_id = ? AND wc.user_id = ? AND cdp.is_target_hit = 1;
-          ''',
-          [ch.id, db.currentUserId],
-        );
-        for (final r in cdpRows) {
-          final d = r['date'] as String?;
-          if (d != null && weekDates.contains(d)) {
-            result.add(d);
-          }
-        }
-      } catch (e, st) {
-        developer.log(
-          'Failed to query challenge progress or decode wildcard payload',
-          name: 'WeekRebalanceHelper',
-          error: e,
-          stackTrace: st,
-        );
-      }
-
-      if (ch.isFulfilled || ch.status == ChallengeStatus.completed) {
-        if (ch.completedAt != null) {
-          final d = formatDate(ch.completedAt!);
-          if (weekDates.contains(d)) {
-            result.add(d);
-          }
-        }
-        if (loggedCaloriesByDate != null) {
-          for (final d in weekDates) {
-            final kcal = loggedCaloriesByDate[d];
-            if (kcal != null &&
-                kcal >= DayIntakeClassifier.wildcardMinKcal &&
-                kcal <= cap + DayIntakeClassifier.wildcardUpperToleranceKcal) {
-              result.add(d);
-            }
-          }
-        }
-      }
-    }
-
-    return result;
-  }
-
-  static double? _extractLowCalWildcardCap(WeeklyChallengeModel ch) {
-    final isWildcard = ch.isWildcard || ch.ruleKind == 'wildcard';
-    if (!isWildcard) return null;
-
-    final tid = (ch.templateId ?? '').toLowerCase();
-    final metric = ch.targetMetric.toLowerCase();
-    if (ch.rulePayload != null && ch.rulePayload!.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(ch.rulePayload!);
-        if (decoded is Map) {
-          final capVal =
-              decoded['kcal_cap'] ??
-              decoded['kcalCap'] ??
-              decoded['max_kcal'] ??
-              decoded['maxKcal'];
-          if (capVal is num) return capVal.toDouble();
-          final subtype = (decoded['subtype'] as String? ?? '').toLowerCase();
-          if (subtype.contains('spike') || subtype.contains('800')) {
-            return DayIntakeClassifier.defaultWildcardCapKcal;
-          }
-        }
-      } catch (e, st) {
-        developer.log(
-          'Failed to query challenge progress or decode wildcard payload',
-          name: 'WeekRebalanceHelper',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    }
-    if (tid.contains('spike_800') || metric.contains('kcal_cap')) {
-      return DayIntakeClassifier.defaultWildcardCapKcal;
-    }
-    return null;
   }
 
   /// Builds a deterministic signature for an already-rebalanced week state so

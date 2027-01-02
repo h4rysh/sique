@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sique/data/local/dao/sqlite_whole_food_catalog_port.dart';
 import 'package:sique/data/local/app_database.dart';
 import 'package:sique/domain/algorithms/challenge_catalog_definitions.dart';
 import 'package:sique/domain/algorithms/challenge_generation_service.dart';
@@ -284,12 +285,12 @@ void main() {
 
       final deckA = ChallengeGenerationService.generateAdaptiveChallengesV2(
         snapshot: snap,
-        db: masterDb,
+        catalogPort: SqliteWholeFoodCatalogPort(masterDb),
         weekStart: weekStart,
       );
       final deckB = ChallengeGenerationService.generateAdaptiveChallengesV2(
         snapshot: snap,
-        db: masterDb,
+        catalogPort: SqliteWholeFoodCatalogPort(masterDb),
         weekStart: weekStart,
       );
 
@@ -409,7 +410,7 @@ void main() {
               final deck =
                   ChallengeGenerationService.generateAdaptiveChallengesV2(
                     snapshot: snap,
-                    db: appDb.rawDb,
+                    catalogPort: appDb.wholeFoodCatalogPort,
                     weekStart: weekStart,
                   );
 
@@ -480,7 +481,7 @@ void main() {
         final fallbackDeck =
             ChallengeGenerationService.generateAdaptiveChallengesV2(
               snapshot: impossibleSnap,
-              db: appDb.rawDb,
+              catalogPort: appDb.wholeFoodCatalogPort,
               weekStart: weekStart,
             );
         expect(fallbackDeck.length, equals(3));
@@ -641,7 +642,7 @@ void main() {
             final deck =
                 ChallengeGenerationService.generateAdaptiveChallengesV2(
                   snapshot: snap,
-                  db: masterDb,
+                  catalogPort: SqliteWholeFoodCatalogPort(masterDb),
                   weekStart: weekStart,
                   challengeHistory: history,
                 );

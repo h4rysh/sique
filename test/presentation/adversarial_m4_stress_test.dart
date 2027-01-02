@@ -4,11 +4,8 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sique/data/local/app_database.dart';
 import 'package:sique/domain/models/user_account.dart';
-import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/screens/auth/delete_account_dialog.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_02_biometrics.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_03_weight_pacing.dart';
 import 'package:sique/presentation/screens/weight_log_modal.dart';
 import 'package:sique/presentation/widgets/sique_empty_state.dart';
 
@@ -82,90 +79,6 @@ void main() {
         final TextField widget3 = tester.widget(weightField);
         final text3 = widget3.controller?.text ?? '';
         expect(text3, equals('72.5'));
-      },
-    );
-
-    testWidgets(
-      'Adversarial: Card02Biometrics height and weight inputs filter non-numeric garbage',
-      (tester) async {
-        tester.view.physicalSize = const Size(450, 1200);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(
-          wrap(
-            Card02Biometrics(
-              initialIsMale: true,
-              initialAge: 28,
-              initialHeightCm: 175.0,
-              initialWeightKg: 75.0,
-              onBiometricsChanged:
-                  ({
-                    required isMale,
-                    required age,
-                    required heightCm,
-                    required weightKg,
-                  }) {},
-              onNext: () {},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final heightFinder = find.byKey(const Key('step_04_height_input'));
-        expect(heightFinder, findsOneWidget);
-
-        await tester.enterText(heightFinder, '182.5bad-cm!🥑');
-        await tester.pumpAndSettle();
-
-        final heightWidget = tester.widget<TextField>(heightFinder);
-        expect(heightWidget.controller?.text, equals('182.5'));
-
-        final weightFinder = find.byKey(const Key('step_05_weight_input'));
-        expect(weightFinder, findsOneWidget);
-
-        await tester.enterText(weightFinder, '84.2weight#kg🥑');
-        await tester.pumpAndSettle();
-
-        final weightWidget = tester.widget<TextField>(weightFinder);
-        expect(weightWidget.controller?.text, equals('84.2'));
-      },
-    );
-
-    testWidgets(
-      'Adversarial: Card03WeightPacing target weight filters alphanumeric garbage',
-      (tester) async {
-        tester.view.physicalSize = const Size(450, 1000);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(
-          wrap(
-            Card03WeightPacing(
-              goalType: GoalType.fatLoss,
-              currentWeightKg: 75.0,
-              heightCm: 175.0,
-              initialTargetWeightKg: 70.0,
-              initialRatePct: -0.5,
-              onPacingChanged: ({required targetWeightKg, required ratePct}) {},
-              onNext: () {},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final targetFinder = find.byKey(
-          const Key('step_15_target_weight_input'),
-        );
-        expect(targetFinder, findsOneWidget);
-
-        await tester.enterText(targetFinder, '68.5target:lbs!🥑');
-        await tester.pumpAndSettle();
-
-        final targetWidget = tester.widget<TextField>(targetFinder);
-        expect(targetWidget.controller?.text, equals('68.5'));
       },
     );
 

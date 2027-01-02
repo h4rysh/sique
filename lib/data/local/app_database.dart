@@ -18,6 +18,7 @@ import 'package:sique/data/local/dao/nutrient_explorer_dao.dart';
 import 'package:sique/data/local/dao/profile_dao.dart';
 import 'package:sique/data/local/dao/recipes_dao.dart';
 import 'package:sique/data/local/dao/settings_dao.dart';
+import 'package:sique/data/local/dao/sqlite_whole_food_catalog_port.dart';
 import 'package:sique/data/local/dao/water_dao.dart';
 import 'package:sique/data/local/dao/weight_dao.dart';
 import 'package:sique/data/local/dao/workout_dao.dart';
@@ -32,6 +33,7 @@ import 'package:sique/domain/models/user_account.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
 import 'package:sique/domain/models/workout_session.dart';
+import 'package:sique/domain/ports/whole_food_catalog_port.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 export 'app_database_coaching.dart';
@@ -773,7 +775,7 @@ class AppDatabase {
   }) => ChallengeGenerationService.generateAdaptiveChallengesV2(
     metrics: metrics,
     snapshot: snapshot,
-    db: hasFoodsTable ? _db : null,
+    catalogPort: hasFoodsTable ? wholeFoodCatalogPort : null,
     weekStart: weekStart,
     userId: userId ?? currentUserId,
     proteinTargetG: proteinTargetG,
@@ -788,6 +790,11 @@ class AppDatabase {
     catalog: catalog,
     limit: limit,
   );
+
+  /// Pure Dart read-only port exposing food-catalog & profile-diet lookups
+  /// for challenge generation and whole-food hint selection.
+  WholeFoodCatalogPort get wholeFoodCatalogPort =>
+      SqliteWholeFoodCatalogPort(_db, defaultUserId: currentUserId);
 
   /// Returns full sorted gap and wildcard candidate pools with `signalGroup`
   /// for inline swap cycling in the Weekly Check-In ritual.
@@ -809,7 +816,7 @@ class AppDatabase {
   }) => ChallengeGenerationService.generateAdaptiveChallengePoolV2(
     metrics: metrics,
     snapshot: snapshot,
-    db: hasFoodsTable ? _db : null,
+    catalogPort: hasFoodsTable ? wholeFoodCatalogPort : null,
     weekStart: weekStart,
     userId: userId ?? currentUserId,
     proteinTargetG: proteinTargetG,

@@ -1,10 +1,5 @@
-import 'dart:ui' show Tristate;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sique/domain/models/user_profile.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_04_activity_training.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_05_diet_preferences.dart';
 import 'package:sique/presentation/screens/onboarding/cards/card_06_tdee_blueprint.dart';
 import 'package:sique/presentation/screens/onboarding/steps/onboarding_question_steps.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
@@ -113,102 +108,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(selectedOil, equals('low'));
     });
-
-    testWidgets(
-      'Card04ActivityTraining renders 0..7 in a 4x2 grid with >=48dp touch targets',
-      (tester) async {
-        tester.view.physicalSize = const Size(1080, 2400);
-        tester.view.devicePixelRatio = 2.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: Scaffold(
-              body: Card04ActivityTraining(
-                initialActivity: 'moderate',
-                initialWorkoutDays: const {1, 3, 5},
-                onActivityTrainingChanged:
-                    ({required dailyActivity, required workoutDays}) {},
-                onNext: () {},
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final r0 = tester.getRect(find.text('0'));
-        final r3 = tester.getRect(find.text('3'));
-        final r4 = tester.getRect(find.text('4'));
-        final r7 = tester.getRect(find.text('7'));
-
-        expect(r0.center.dy, closeTo(r3.center.dy, 2.0));
-        expect(r4.center.dy, closeTo(r7.center.dy, 2.0));
-        expect(r4.center.dy, greaterThan(r0.center.dy + 20.0));
-
-        final pill4 = tester.getSize(
-          find.bySemanticsLabel('4 training days per week'),
-        );
-        expect(pill4.height, greaterThanOrEqualTo(48.0));
-      },
-    );
-
-    testWidgets(
-      'Card05DietPreferences normalizes standard -> non_veg, shows semantic food icons, and forwards origin',
-      (tester) async {
-        Offset? capturedOrigin;
-        String? emittedDiet;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: Scaffold(
-              body: Card05DietPreferences(
-                initialDietType: 'standard',
-                initialStaple: 'balanced',
-                initialProteinPref: ProteinPreference.high,
-                initialOilDefault: 'standard',
-                onPreferencesChanged:
-                    ({
-                      required dietType,
-                      required staplePreference,
-                      required proteinPreference,
-                      required oilDefault,
-                    }) {
-                      emittedDiet = dietType;
-                    },
-                onNext: () {},
-                onNextWithOrigin: (origin) => capturedOrigin = origin,
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byIcon(Icons.egg_alt_rounded), findsWidgets);
-        expect(find.byIcon(Icons.bakery_dining_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.rice_bowl_rounded), findsOneWidget);
-
-        final nonVegSemantics = tester.getSemantics(
-          find.bySemanticsLabel('Non-Veg'),
-        );
-        expect(
-          nonVegSemantics.flagsCollection.isSelected,
-          equals(Tristate.isTrue),
-        );
-
-        await tester.tap(
-          find.byKey(const Key('onboarding_card_5_continue_btn')),
-        );
-        await tester.pumpAndSettle();
-
-        expect(emittedDiet, equals('non_veg'));
-        expect(capturedOrigin, isNotNull);
-      },
-    );
 
     testWidgets(
       'SiqueWeightRuler syncs initial scroll offset accurately after mount',

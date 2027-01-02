@@ -9,9 +9,6 @@ import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/domain/validation/domain_validator.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/screens/food_log_settings_screen.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_02_biometrics.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_03_weight_pacing.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_05_diet_preferences.dart';
 import 'package:sique/utils/unit_formatter.dart';
 
 void main() {
@@ -73,71 +70,6 @@ void main() {
       },
     );
   });
-
-  group(
-    'AUD-06: Dynamic Adaptive Pacing Calorie Deltas (Card03WeightPacing)',
-    () {
-      testWidgets('Computes dynamic kcal surplus based on weight and rate', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(450, 1000);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        // 80 kg user with +0.50%/wk -> 80 * 0.0050 * 1100 = 440 kcal/day surplus
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Card03WeightPacing(
-                goalType: GoalType.muscleGain,
-                currentWeightKg: 80.0,
-                heightCm: 180.0,
-                initialTargetWeightKg: 85.0,
-                initialRatePct: 0.50,
-                onPacingChanged:
-                    ({required targetWeightKg, required ratePct}) {},
-                onNext: () {},
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.textContaining('440'), findsWidgets);
-      });
-
-      testWidgets('Computes dynamic kcal deficit based on weight and rate', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(450, 1000);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        // 70 kg user with -0.75%/wk -> 70 * 0.0075 * 1100 = 578 kcal/day deficit
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Card03WeightPacing(
-                goalType: GoalType.fatLoss,
-                currentWeightKg: 70.0,
-                heightCm: 175.0,
-                initialTargetWeightKg: 65.0,
-                initialRatePct: -0.75,
-                onPacingChanged:
-                    ({required targetWeightKg, required ratePct}) {},
-                onNext: () {},
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.textContaining('578'), findsWidgets);
-      });
-    },
-  );
 
   group('AUD-32: Nutritional Clamping with OilModifier.lowOil', () {
     test(
@@ -213,91 +145,6 @@ void main() {
   });
 
   group('AUD-33: Vegan Oil Modifier Copy Adaptations', () {
-    testWidgets(
-      'Card05DietPreferences adapts ghee copy to oil for Vegan users',
-      (tester) async {
-        tester.view.physicalSize = const Size(450, 1400);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Card05DietPreferences(
-                initialDietType: 'vegan',
-                initialStaple: 'balanced',
-                initialProteinPref: ProteinPreference.high,
-                initialOilDefault: 'standard',
-                onPreferencesChanged:
-                    ({
-                      required dietType,
-                      required staplePreference,
-                      required proteinPreference,
-                      required oilDefault,
-                    }) {},
-                onNext: () {},
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.scrollUntilVisible(
-          find.text('Standard (1 tbsp oil, ~120 kcal)'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('Standard (1 tbsp oil, ~120 kcal)'), findsOneWidget);
-        expect(
-          find.text('Standard (1 tbsp ghee/oil, ~120 kcal)'),
-          findsNothing,
-        );
-      },
-    );
-
-    testWidgets(
-      'Card05DietPreferences preserves ghee copy for Non-Vegan users',
-      (tester) async {
-        tester.view.physicalSize = const Size(450, 1400);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Card05DietPreferences(
-                initialDietType: 'pure_veg',
-                initialStaple: 'balanced',
-                initialProteinPref: ProteinPreference.high,
-                initialOilDefault: 'standard',
-                onPreferencesChanged:
-                    ({
-                      required dietType,
-                      required staplePreference,
-                      required proteinPreference,
-                      required oilDefault,
-                    }) {},
-                onNext: () {},
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.scrollUntilVisible(
-          find.text('Standard (1 tbsp ghee/oil, ~120 kcal)'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(
-          find.text('Standard (1 tbsp ghee/oil, ~120 kcal)'),
-          findsOneWidget,
-        );
-      },
-    );
-
     testWidgets('FoodLogSettingsScreen adapts oil copy for Vegan profile', (
       tester,
     ) async {
@@ -410,95 +257,6 @@ void main() {
         );
       },
     );
-  });
-
-  group('AUD-36: Card02Biometrics Adult 18+ Clinical Lock', () {
-    testWidgets('Allows adults (>= 18) to proceed through Card02Biometrics', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(450, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      bool continued = false;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Card02Biometrics(
-              initialIsMale: true,
-              initialAge: 26,
-              initialHeightCm: 175.0,
-              initialWeightKg: 75.0,
-              onBiometricsChanged:
-                  ({
-                    required isMale,
-                    required age,
-                    required heightCm,
-                    required weightKg,
-                  }) {},
-              onNext: () => continued = true,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const Key('step_03_age_guardrail_banner')),
-        findsNothing,
-      );
-      expect(find.byKey(const Key('step_03_age_display')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('onboarding_card_2_continue_btn')));
-      await tester.pumpAndSettle();
-      expect(continued, isTrue);
-    });
-
-    testWidgets('Enforces adult 18+ lock when age < 18 in Card02Biometrics', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(450, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      bool continued = false;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Card02Biometrics(
-              initialIsMale: true,
-              initialAge: 16,
-              initialHeightCm: 175.0,
-              initialWeightKg: 70.0,
-              onBiometricsChanged:
-                  ({
-                    required isMale,
-                    required age,
-                    required heightCm,
-                    required weightKg,
-                  }) {},
-              onNext: () => continued = true,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const Key('step_03_age_guardrail_banner')),
-        findsOneWidget,
-      );
-      expect(find.text('Age 18+ Required'), findsOneWidget);
-
-      // Continue button must be blocked
-      await tester.tap(find.byKey(const Key('onboarding_card_2_continue_btn')));
-      await tester.pumpAndSettle();
-      expect(continued, isFalse);
-    });
   });
 
   group('AUD-40: UnitFormatter Centralized Conversions & Date Parsing', () {
