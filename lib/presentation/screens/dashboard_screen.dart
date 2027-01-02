@@ -783,7 +783,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     numericValue: !hasLoggedFood
                         ? 0.0
                         : energyBalanceKcal.toDouble(),
-                    replayOnVisit: true,
                     style: AppTypography.numericLarge.copyWith(
                       fontSize: 34,
                       fontWeight: FontWeight.w700,

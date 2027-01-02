@@ -1,42 +1,8 @@
-import 'package:sique/data/local/dao/challenges_dao.dart';
+import 'package:sique/domain/models/mined_deficit_metrics.dart';
 import 'package:sqlite3/common.dart';
 
-/// Full-spectrum deficit metrics mined across all 6 local SQLite tables.
-class MinedDeficitMetricsV2 extends MinedDeficitMetrics {
-  const MinedDeficitMetricsV2({
-    required super.totalLoggedDays,
-    required super.proteinHitDays,
-    required super.avgFiberG,
-    required super.produceDays,
-    required super.weighInDays,
-    required super.avgHydrationMl,
-    required this.avgDailyProteinG,
-    required this.workoutDays,
-    required this.extendedFastCount,
-    required this.lateNightSnackDays,
-    required this.daysSinceLastMeasurement,
-    required this.adaptiveWaterTargetMl,
-    this.worstNutrientId,
-    this.worstNutrientName,
-    this.worstNutrientUnit,
-    this.worstNutrientRda,
-    this.worstNutrientDailyAvg,
-    this.worstNutrientDeficitRatio,
-  });
-
-  final double avgDailyProteinG;
-  final int workoutDays;
-  final int extendedFastCount;
-  final int lateNightSnackDays;
-  final int daysSinceLastMeasurement;
-  final int adaptiveWaterTargetMl;
-  final int? worstNutrientId;
-  final String? worstNutrientName;
-  final String? worstNutrientUnit;
-  final double? worstNutrientRda;
-  final double? worstNutrientDailyAvg;
-  final double? worstNutrientDeficitRatio;
-}
+export 'package:sique/domain/models/mined_deficit_metrics.dart'
+    show MinedDeficitMetricsV2;
 
 /// Executes full-spectrum 6-table deficit mining with >=75% sparse micronutrient coverage gating.
 class DeficitMiningV2 {

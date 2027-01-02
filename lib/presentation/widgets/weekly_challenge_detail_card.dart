@@ -538,7 +538,7 @@ class WeeklyChallengeCard extends ConsumerWidget {
     Color themeColor,
   ) {
     final foods = WholeFoodHintService.suggestFixingFoods(
-      db,
+      db.wholeFoodCatalogPort,
       challenge,
       dietType: profile.dietType,
       userAllergies: profile.allergies,

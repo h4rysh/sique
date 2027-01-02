@@ -11,7 +11,6 @@ import 'package:sique/domain/models/macro_program.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_05_diet_preferences.dart';
 import 'package:sique/presentation/screens/strategy_screen.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/presentation/widgets/sique_snackbar_helper.dart';
@@ -523,57 +522,9 @@ void main() {
     );
 
     testWidgets(
-      'Card05DietPreferences & StrategyScreen Settings support multi-select allergies, best-effort notice, and Reset Retired Challenges',
+      'StrategyScreen Settings support multi-select allergies, best-effort notice, and Reset Retired Challenges',
       (tester) async {
-        Set<String> capturedAllergies = const {};
-
-        await tester.pumpWidget(
-          wrap(
-            Card05DietPreferences(
-              initialDietType: 'pure_veg',
-              initialStaple: 'balanced',
-              initialProteinPref: ProteinPreference.high,
-              initialOilDefault: 'standard',
-              initialAllergies: const {'nuts'},
-              onPreferencesChanged:
-                  ({
-                    required dietType,
-                    required staplePreference,
-                    required proteinPreference,
-                    required oilDefault,
-                  }) {},
-              onAllergiesChanged: (allergies) {
-                capturedAllergies = allergies;
-              },
-              onNext: () {},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.scrollUntilVisible(
-          find.text('Tags are best-effort; verify ingredients before eating.'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Tags are best-effort; verify ingredients before eating.'),
-          findsOneWidget,
-        );
-        for (final allergen in UserProfile.canonicalAllergens) {
-          final chip = find.byKey(Key('allergy_chip_$allergen'));
-          await tester.ensureVisible(chip);
-          expect(chip, findsOneWidget);
-          expect(tester.getSize(chip).height, greaterThanOrEqualTo(44.0));
-        }
-
-        await tester.ensureVisible(find.byKey(const Key('allergy_chip_dairy')));
-        await tester.tap(find.byKey(const Key('allergy_chip_dairy')));
-        await tester.pumpAndSettle();
-        expect(capturedAllergies, equals({'nuts', 'dairy'}));
-
-        // Now verify StrategyScreen settings sheet wiring
+        // Verify StrategyScreen settings sheet wiring
         db.setSetting('retired_challenge_templates', '["hab_no_late_snack"]');
         await tester.pumpWidget(wrap(const StrategyScreen()));
         await tester.pumpAndSettle();

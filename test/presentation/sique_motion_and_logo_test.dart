@@ -19,7 +19,7 @@ void main() {
     );
   }
 
-  group('SiqueLogoMark & SiqueWordmark', () {
+  group('SiqueLogoMark', () {
     testWidgets(
       'renders static logo mark with semantics in light & dark mode',
       (tester) async {
@@ -52,14 +52,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Sique logo'), findsOneWidget);
-    });
-
-    testWidgets('SiqueWordmark renders lowercase sique with excluded mark', (
-      tester,
-    ) async {
-      await tester.pumpWidget(wrap(const SiqueWordmark()));
-      expect(find.text('sique'), findsOneWidget);
-      expect(find.bySemanticsLabel('Sique logo'), findsNothing);
     });
   });
 

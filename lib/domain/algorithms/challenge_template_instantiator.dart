@@ -10,7 +10,7 @@ import 'package:sique/domain/models/challenge_template_spec.dart';
 import 'package:sique/domain/models/check_in_v2_models.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
-import 'package:sqlite3/common.dart';
+import 'package:sique/domain/ports/whole_food_catalog_port.dart';
 
 /// Scored candidate produced by instantiating a declarative [ChallengeTemplateSpec].
 class InstantiatedChallengeCandidate {
@@ -144,7 +144,7 @@ class ChallengeTemplateInstantiator {
   static InstantiatedChallengeCandidate? instantiateAndScore({
     required ChallengeTemplateSpec spec,
     required AllDataWeeklySnapshot snapshot,
-    required CommonDatabase? db,
+    required WholeFoodCatalogPort? catalog,
     required String userId,
     required String dietType,
     required Set<String> allergies,
@@ -209,7 +209,7 @@ class ChallengeTemplateInstantiator {
         return _instantiateNutrientGap(
           spec: spec,
           snapshot: snapshot,
-          db: db,
+          catalog: catalog,
           userId: userId,
           dietType: dietType,
           allergies: allergies,
@@ -357,7 +357,7 @@ class ChallengeTemplateInstantiator {
   static InstantiatedChallengeCandidate? _instantiateNutrientGap({
     required ChallengeTemplateSpec spec,
     required AllDataWeeklySnapshot snapshot,
-    required CommonDatabase? db,
+    required WholeFoodCatalogPort? catalog,
     required String userId,
     required String dietType,
     required Set<String> allergies,
@@ -381,7 +381,7 @@ class ChallengeTemplateInstantiator {
     required double recentlyDismissed,
     required double tinyTiebreak,
   }) {
-    if (db == null) return null;
+    if (catalog == null) return null;
 
     final minDays = (spec.params['minDays'] as num?)?.round() ?? 3;
     final maxDays = (spec.params['maxDays'] as num?)?.round() ?? 6;
@@ -395,7 +395,7 @@ class ChallengeTemplateInstantiator {
 
       final gapG = safeProteinTarget - avgP;
       final hints = WholeFoodHintService.findWholeFoodHintsForProtein(
-        db: db,
+        catalog: catalog,
         dietType: dietType,
         userAllergies: allergies,
         dailyCalorieTargetKcal: safeKcalTarget,
@@ -505,7 +505,7 @@ class ChallengeTemplateInstantiator {
       summary.targetRda - summary.coverageAdjustedDailyIntake,
     );
     final hints = WholeFoodHintService.findWholeFoodHintsForNutrient(
-      db: db,
+      catalog: catalog,
       nutrientId: nid,
       secondaryNutrientId: spec.secondaryNutrientId,
       dietType: dietType,

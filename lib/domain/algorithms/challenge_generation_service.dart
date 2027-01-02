@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:sique/data/local/app_database.dart';
 import 'package:sique/domain/algorithms/challenge_catalog_definitions.dart';
 import 'package:sique/domain/algorithms/challenge_history_analyzer.dart';
 import 'package:sique/domain/algorithms/challenge_template_instantiator.dart';
@@ -8,9 +7,10 @@ import 'package:sique/domain/algorithms/whole_food_hint_service.dart';
 import 'package:sique/domain/models/all_data_snapshot.dart';
 import 'package:sique/domain/models/challenge_template_spec.dart';
 import 'package:sique/domain/models/check_in_v2_models.dart';
+import 'package:sique/domain/models/mined_deficit_metrics.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
-import 'package:sqlite3/common.dart';
+import 'package:sique/domain/ports/whole_food_catalog_port.dart';
 
 export 'package:sique/domain/algorithms/whole_food_hint_service.dart'
     show WholeFoodHint;
@@ -193,7 +193,7 @@ class ChallengeGenerationService {
   static List<WeeklyChallengeModel> generateAdaptiveChallengesV2({
     MinedDeficitMetricsV2? metrics,
     AllDataWeeklySnapshot? snapshot,
-    CommonDatabase? db,
+    WholeFoodCatalogPort? catalogPort,
     required DateTime weekStart,
     String userId = 'default_user',
     double proteinTargetG = 150.0,
@@ -212,7 +212,7 @@ class ChallengeGenerationService {
     final ranked = _buildRankedCandidates(
       metrics: metrics,
       snapshot: snapshot,
-      db: db,
+      catalogPort: catalogPort,
       weekStart: weekStart,
       userId: userId,
       proteinTargetG: proteinTargetG,
@@ -269,7 +269,7 @@ class ChallengeGenerationService {
   static AdaptiveChallengePoolV2 generateAdaptiveChallengePoolV2({
     MinedDeficitMetricsV2? metrics,
     AllDataWeeklySnapshot? snapshot,
-    CommonDatabase? db,
+    WholeFoodCatalogPort? catalogPort,
     required DateTime weekStart,
     String userId = 'default_user',
     double proteinTargetG = 150.0,
@@ -287,7 +287,7 @@ class ChallengeGenerationService {
     final ranked = _buildRankedCandidates(
       metrics: metrics,
       snapshot: snapshot,
-      db: db,
+      catalogPort: catalogPort,
       weekStart: weekStart,
       userId: userId,
       proteinTargetG: proteinTargetG,
@@ -316,7 +316,7 @@ class ChallengeGenerationService {
   static _RankedCandidatesResult _buildRankedCandidates({
     MinedDeficitMetricsV2? metrics,
     AllDataWeeklySnapshot? snapshot,
-    CommonDatabase? db,
+    WholeFoodCatalogPort? catalogPort,
     required DateTime weekStart,
     String userId = 'default_user',
     double proteinTargetG = 150.0,
@@ -443,7 +443,7 @@ class ChallengeGenerationService {
       final instantiated = ChallengeTemplateInstantiator.instantiateAndScore(
         spec: spec,
         snapshot: effectiveSnap,
-        db: db,
+        catalog: catalogPort,
         userId: effectiveUserId,
         dietType: effectiveDiet,
         allergies: effectiveAllergies,
@@ -481,10 +481,10 @@ class ChallengeGenerationService {
     );
   }
 
-  /// Queries [db] for up to 3 diet- and allergen-safe single-ingredient
+  /// Queries [catalog] for up to 3 diet- and allergen-safe single-ingredient
   /// whole-food hints from distinct food classes/subgroups for [nutrientId].
   static List<WholeFoodHint> findWholeFoodHintsForNutrient({
-    required CommonDatabase db,
+    required WholeFoodCatalogPort catalog,
     required int nutrientId,
     int? secondaryNutrientId,
     required String dietType,
@@ -495,7 +495,7 @@ class ChallengeGenerationService {
     Set<int> recent30dFoodIds = const {},
     int seed = 0,
   }) => WholeFoodHintService.findWholeFoodHintsForNutrient(
-    db: db,
+    catalog: catalog,
     nutrientId: nutrientId,
     secondaryNutrientId: secondaryNutrientId,
     dietType: dietType,
@@ -507,10 +507,10 @@ class ChallengeGenerationService {
     seed: seed,
   );
 
-  /// Queries [db] for up to 3 diet- and allergen-safe single-ingredient
+  /// Queries [catalog] for up to 3 diet- and allergen-safe single-ingredient
   /// protein whole-food hints for protein shortfall challenges.
   static List<WholeFoodHint> findWholeFoodHintsForProtein({
-    required CommonDatabase db,
+    required WholeFoodCatalogPort catalog,
     required String dietType,
     required Set<String> userAllergies,
     required double dailyCalorieTargetKcal,
@@ -518,7 +518,7 @@ class ChallengeGenerationService {
     Set<int> recent30dFoodIds = const {},
     int seed = 0,
   }) => WholeFoodHintService.findWholeFoodHintsForProtein(
-    db: db,
+    catalog: catalog,
     dietType: dietType,
     userAllergies: userAllergies,
     dailyCalorieTargetKcal: dailyCalorieTargetKcal,
@@ -527,16 +527,16 @@ class ChallengeGenerationService {
     seed: seed,
   );
 
-  /// Queries local SQLite foods to suggest up to 3 diet- and allergen-safe
+  /// Queries [catalog] to suggest up to 3 diet- and allergen-safe
   /// actionable foods for [challenge].
   static List<({String name, String badge})> suggestFixingFoods(
-    AppDatabase db,
+    WholeFoodCatalogPort catalog,
     WeeklyChallengeModel challenge, {
     String? dietType,
     Set<String>? userAllergies,
     double? dailyCalorieTargetKcal,
   }) => WholeFoodHintService.suggestFixingFoods(
-    db,
+    catalog,
     challenge,
     dietType: dietType,
     userAllergies: userAllergies,

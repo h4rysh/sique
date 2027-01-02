@@ -193,15 +193,7 @@ void main() {
     });
 
     test('lib/domain/ respects import boundary firewall', () {
-      // Exact 6 deferred SQL-coupled algorithm files remaining under AUD-101.
-      const allowlist = <String>{
-        'lib/domain/algorithms/challenge_generation_service.dart',
-        'lib/domain/algorithms/challenge_history_analyzer.dart',
-        'lib/domain/algorithms/challenge_template_instantiator.dart',
-        'lib/domain/algorithms/week_rebalance_helper.dart',
-        'lib/domain/algorithms/whole_food_hint_classifier.dart',
-        'lib/domain/algorithms/whole_food_hint_service.dart',
-      };
+      const allowlist = <String>{};
 
       const forbiddenPrefixes = <String>[
         'package:sique/data/',

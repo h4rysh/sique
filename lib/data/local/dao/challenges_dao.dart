@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:intl/intl.dart';
@@ -5,30 +6,13 @@ import 'package:sique/data/local/dao/challenge_nutrient_evaluator.dart';
 import 'package:sique/data/local/dao/challenge_rule_evaluator.dart';
 import 'package:sique/data/local/dao/deficit_mining_v2.dart';
 import 'package:sique/data/local/sync_entity_types.dart';
+import 'package:sique/domain/algorithms/day_intake_classifier.dart';
+import 'package:sique/domain/algorithms/week_rebalance_helper.dart';
+import 'package:sique/domain/models/mined_deficit_metrics.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
 import 'package:sqlite3/common.dart';
 
-export 'package:sique/data/local/dao/deficit_mining_v2.dart'
-    show MinedDeficitMetricsV2;
-
-/// Metrics mined from local SQLite logs to identify habit vulnerabilities.
-class MinedDeficitMetrics {
-  const MinedDeficitMetrics({
-    required this.totalLoggedDays,
-    required this.proteinHitDays,
-    required this.avgFiberG,
-    required this.produceDays,
-    required this.weighInDays,
-    required this.avgHydrationMl,
-  });
-
-  final int totalLoggedDays;
-  final int proteinHitDays;
-  final double avgFiberG;
-  final int produceDays;
-  final int weighInDays;
-  final int avgHydrationMl;
-}
+export 'package:sique/domain/models/mined_deficit_metrics.dart';
 
 /// Data Access Object managing weekly behavioral habit challenges and deficit mining.
 class ChallengesDao {
@@ -851,5 +835,140 @@ class ChallengesDao {
       isFemale: isFemale,
       referenceDate: referenceDate,
     );
+  }
+
+  /// Identifies dates (`YYYY-MM-DD`) within `[weekMonday .. weekMonday + 6d]`
+  /// where a low-calorie bonus-deficit wildcard (e.g., `wc_spike_800_kcal_day`)
+  /// was completed/hit so its bonus savings are excluded from `Rebalance Week`.
+  Set<String> findCompletedLowCalWildcardDates(
+    List<WeeklyChallengeModel> challenges, {
+    required DateTime weekMonday,
+    Map<String, double>? loggedCaloriesByDate,
+    String? userId,
+  }) {
+    final uid = userId ?? effectiveUserId;
+    final weekDates = <String>{
+      for (var i = 0; i < 7; i++)
+        WeekRebalanceHelper.formatDate(
+          DateTime(weekMonday.year, weekMonday.month, weekMonday.day + i),
+        ),
+    };
+    final result = <String>{};
+
+    final seenIds = <String>{};
+    final candidates = <WeeklyChallengeModel>[];
+    for (final ch in challenges) {
+      if (seenIds.add(ch.id)) candidates.add(ch);
+    }
+
+    try {
+      final rows = _db.select(
+        '''
+        SELECT * FROM weekly_challenges
+        WHERE user_id = ?
+          AND status IN ('active', 'completed')
+          AND (is_wildcard = 1 OR rule_kind = 'wildcard');
+        ''',
+        [uid],
+      );
+      for (final row in rows) {
+        final model = WeeklyChallengeModel.fromRow(row);
+        if (seenIds.add(model.id)) candidates.add(model);
+      }
+    } on SqliteException catch (e, st) {
+      developer.log(
+        'Minimal DB without weekly_challenges in findCompletedLowCalWildcardDates',
+        name: 'ChallengesDao',
+        error: e,
+        stackTrace: st,
+      );
+    }
+
+    for (final ch in candidates) {
+      final cap = _extractLowCalWildcardCap(ch);
+      if (cap == null) continue;
+
+      try {
+        final cdpRows = _db.select(
+          '''
+          SELECT cdp.date
+          FROM challenge_daily_progress cdp
+          INNER JOIN weekly_challenges wc ON wc.id = cdp.challenge_id
+          WHERE cdp.challenge_id = ? AND wc.user_id = ? AND cdp.is_target_hit = 1;
+          ''',
+          [ch.id, uid],
+        );
+        for (final r in cdpRows) {
+          final d = r['date'] as String?;
+          if (d != null && weekDates.contains(d)) {
+            result.add(d);
+          }
+        }
+      } catch (e, st) {
+        developer.log(
+          'Failed to query challenge progress for wildcard dates',
+          name: 'ChallengesDao',
+          error: e,
+          stackTrace: st,
+        );
+      }
+
+      if (ch.isFulfilled || ch.status == ChallengeStatus.completed) {
+        if (ch.completedAt != null) {
+          final d = WeekRebalanceHelper.formatDate(ch.completedAt!);
+          if (weekDates.contains(d)) {
+            result.add(d);
+          }
+        }
+        if (loggedCaloriesByDate != null) {
+          for (final d in weekDates) {
+            final kcal = loggedCaloriesByDate[d];
+            if (kcal != null &&
+                kcal >= DayIntakeClassifier.wildcardMinKcal &&
+                kcal <= cap + DayIntakeClassifier.wildcardUpperToleranceKcal) {
+              result.add(d);
+            }
+          }
+        }
+      }
+    }
+
+    return result;
+  }
+
+  static double? _extractLowCalWildcardCap(WeeklyChallengeModel ch) {
+    final isWildcard = ch.isWildcard || ch.ruleKind == 'wildcard';
+    if (!isWildcard) return null;
+
+    final tid = (ch.templateId ?? '').toLowerCase();
+    final metric = ch.targetMetric.toLowerCase();
+    if (ch.rulePayload != null && ch.rulePayload!.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(ch.rulePayload!);
+        if (decoded is Map) {
+          final capVal =
+              decoded['kcal_cap'] ??
+              decoded['kcalCap'] ??
+              decoded['max_kcal'] ??
+              decoded['maxKcal'];
+          if (capVal is num) return capVal.toDouble();
+          final subtype = (decoded['subtype'] as String? ?? '').toLowerCase();
+          if (subtype.contains('spike') || subtype.contains('800')) {
+            return DayIntakeClassifier.defaultWildcardCapKcal;
+          }
+        }
+      } catch (e, st) {
+        developer.log(
+          'Failed to decode wildcard payload',
+          name: 'ChallengesDao',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+    if (tid.contains('spike_800') || metric.contains('kcal_cap')) {
+      return DayIntakeClassifier.defaultWildcardCapKcal;
+    }
+    return null;
   }
 }

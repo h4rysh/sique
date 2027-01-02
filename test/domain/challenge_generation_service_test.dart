@@ -143,7 +143,7 @@ void main() {
         );
 
         final foods = ChallengeGenerationService.suggestFixingFoods(
-          db,
+          db.wholeFoodCatalogPort,
           proteinChallenge,
         );
 
@@ -175,7 +175,7 @@ void main() {
 
         // Explicit dietType & userAllergies filter out nuts (Almonds) & soy (Soya Chunks), leaving Raw Moong Dal
         final filteredFiber = ChallengeGenerationService.suggestFixingFoods(
-          db,
+          db.wholeFoodCatalogPort,
           fiberChallenge,
           dietType: 'vegan',
           userAllergies: {'nuts', 'soy'},
@@ -200,7 +200,7 @@ void main() {
           createdAt: now,
         );
         final b12Foods = ChallengeGenerationService.suggestFixingFoods(
-          db,
+          db.wholeFoodCatalogPort,
           b12Challenge,
           dietType: 'vegan',
           userAllergies: const {},

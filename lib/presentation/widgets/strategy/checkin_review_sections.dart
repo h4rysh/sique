@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sique/domain/models/check_in_v2_models.dart';
 import 'package:sique/domain/models/user_profile.dart';
-import 'package:sique/domain/models/weekly_challenge_model.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 import 'package:sique/utils/unit_formatter.dart';
 
@@ -300,84 +299,6 @@ class _MathRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Preview list of weekly challenges proposed by the check-in engine.
-class CheckInProposedChallengesCard extends StatelessWidget {
-  const CheckInProposedChallengesCard({super.key, required this.challenges});
-
-  final List<WeeklyChallengeModel> challenges;
-
-  @override
-  Widget build(BuildContext context) {
-    final sc = context.sc;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: sc.background,
-        borderRadius: AppRadii.lgBorderRadius,
-        border: Border.all(color: sc.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'PROPOSED WEEKLY CHALLENGES',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: sc.textSecondary,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (final c in challenges)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    c.isWildcard
-                        ? Icons.bolt_rounded
-                        : Icons.emoji_events_rounded,
-                    size: 15,
-                    color: c.isWildcard ? sc.accent : sc.textSecondary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      c.title,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: sc.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (c.isWildcard)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: sc.calories.withValues(alpha: 0.16),
-                        borderRadius: AppRadii.smBorderRadius,
-                      ),
-                      child: Text(
-                        'WILDCARD',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: sc.activeBlueText,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

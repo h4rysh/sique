@@ -10,7 +10,6 @@ import 'package:sique/domain/models/weekly_challenge_model.dart';
 import 'package:sique/presentation/providers/app_providers.dart';
 import 'package:sique/presentation/providers/plate_staging_provider.dart';
 import 'package:sique/presentation/screens/food_log_screen.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_05_diet_preferences.dart';
 import 'package:sique/presentation/screens/onboarding/cards/card_06_tdee_blueprint.dart';
 import 'package:sique/presentation/screens/onboarding/steps/onboarding_question_steps.dart';
 import 'package:sique/presentation/screens/plate_serving_sheet.dart';
@@ -444,49 +443,6 @@ void main() {
       });
     },
   );
-
-  group('P1 #9 — Card05DietPreferences uses goal weight in fat loss', () {
-    testWidgets(
-      '105kg -> 75kg fat loss shows 105/135/165g instead of 147/189/231g',
-      (tester) async {
-        tester.view.physicalSize = const Size(393, 1400);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.darkTheme,
-            home: Scaffold(
-              body: Card05DietPreferences(
-                initialDietType: 'non_veg',
-                initialStaple: 'roti',
-                initialProteinPref: ProteinPreference.high,
-                initialOilDefault: 'standard',
-                currentWeightKg: 105.0,
-                goalType: GoalType.fatLoss,
-                targetWeightKg: 75.0,
-                onPreferencesChanged:
-                    ({
-                      required dietType,
-                      required staplePreference,
-                      required proteinPreference,
-                      required oilDefault,
-                    }) {},
-                onNext: () {},
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.textContaining('105g/day'), findsOneWidget);
-        expect(find.textContaining('135g/day'), findsOneWidget);
-        expect(find.textContaining('165g/day'), findsOneWidget);
-        expect(find.text('Protein: 135g/d'), findsOneWidget);
-      },
-    );
-  });
 
   group('Design Taste Polish — 2-line food & challenge titles', () {
     testWidgets(

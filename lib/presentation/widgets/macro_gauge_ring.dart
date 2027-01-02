@@ -293,7 +293,6 @@ class _MacroGaugeRingState extends State<MacroGaugeRing>
                                   SiqueRollingDigits(
                                     text: primaryText,
                                     numericValue: primaryValue,
-                                    replayOnVisit: true,
                                     style: AppTypography.numericDisplay
                                         .copyWith(
                                           fontSize: 36,

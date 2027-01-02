@@ -5,9 +5,8 @@ import 'package:sique/presentation/theme/tokens/app_typography.dart';
 /// Precision mechanical rolling digit odometer.
 ///
 /// Renders a single plain [Text] when settled so `find.text(...)` widget tests
-/// pass and idle layout cost is zero. When [text] changes (or on cooldown-gated
-/// tab re-entry when [replayOnVisit] is true), changed numeric digits roll
-/// vertically inside clipped slots with an 18ms right-to-left stagger.
+/// pass and idle layout cost is zero. When [text] changes, changed numeric
+/// digits roll vertically inside clipped slots with an 18ms right-to-left stagger.
 class SiqueRollingDigits extends StatefulWidget {
   const SiqueRollingDigits({
     super.key,
@@ -15,14 +14,12 @@ class SiqueRollingDigits extends StatefulWidget {
     required this.numericValue,
     this.style,
     this.duration = AppMotion.digitRoll,
-    this.replayOnVisit = false,
   });
 
   final String text;
   final double numericValue;
   final TextStyle? style;
   final Duration duration;
-  final bool replayOnVisit;
 
   @override
   State<SiqueRollingDigits> createState() => _SiqueRollingDigitsState();
@@ -59,9 +56,7 @@ class _SiqueRollingDigitsState extends State<SiqueRollingDigits>
       _controller.value = 1.0;
       _previousText = widget.text;
       _previousValue = widget.numericValue;
-      return;
     }
-    if (!widget.replayOnVisit) return;
   }
 
   @override

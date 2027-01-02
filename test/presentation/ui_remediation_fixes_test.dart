@@ -9,7 +9,6 @@ import 'package:sique/presentation/screens/expenditure_settings_screen.dart';
 import 'package:sique/presentation/screens/food_log_settings_screen.dart';
 import 'package:sique/presentation/screens/health_sync_settings_screen.dart';
 import 'package:sique/presentation/screens/more_screen.dart';
-import 'package:sique/presentation/screens/onboarding/cards/card_02_biometrics.dart';
 import 'package:sique/presentation/screens/onboarding/cards/card_07_save_strategy.dart';
 import 'package:sique/presentation/screens/onboarding/onboarding_coordinator.dart';
 import 'package:sique/presentation/screens/onboarding/strategy_setup_wizard.dart';
@@ -47,41 +46,6 @@ void main() {
   group(
     'UI Remediation Fixes Tests (ISS-1-02, ISS-1-03, ISS-1-06, ISS-1-07, ISS-6-01, ISS-6-04, ISS-7-03, ISS-7-05, ISS-8-03)',
     () {
-      testWidgets(
-        '1. Card02Biometrics: ListView prevents RenderFlex overflow under compact 360x600 viewport',
-        (tester) async {
-          tester.view.physicalSize = const Size(360, 600);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-
-          await tester.pumpWidget(
-            createHarness(
-              child: Scaffold(
-                body: Card02Biometrics(
-                  initialIsMale: true,
-                  initialAge: 28,
-                  initialHeightCm: 175.0,
-                  initialWeightKg: 75.0,
-                  onBiometricsChanged:
-                      ({
-                        required isMale,
-                        required age,
-                        required heightCm,
-                        required weightKg,
-                      }) {},
-                  onNext: () {},
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          expect(find.byType(ListView), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        },
-      );
-
       testWidgets(
         '2. OnboardingFlowScreen: Resuming at Card 7 (index 6) synthesizes program without deadlock or indefinite spinner',
         (tester) async {

@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:sique/data/local/dao/deficit_mining_v2.dart';
 import 'package:sique/domain/algorithms/challenge_catalog_definitions.dart';
 import 'package:sique/domain/models/all_data_snapshot.dart';
 import 'package:sique/domain/models/challenge_template_spec.dart';
+import 'package:sique/domain/models/mined_deficit_metrics.dart';
 import 'package:sique/domain/models/user_profile.dart';
 import 'package:sique/domain/models/weekly_challenge_model.dart';
 

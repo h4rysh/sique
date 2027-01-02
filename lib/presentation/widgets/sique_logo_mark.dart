@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:sique/presentation/theme/extensions/sique_colors.dart';
 import 'package:sique/presentation/theme/tokens/app_motion.dart';
-import 'package:sique/presentation/theme/tokens/app_typography.dart';
 
 /// Geometric Eclipse Wedge mark — Sique's canonical brand symbol shared
 /// identically across Android adaptive icons, splash screen, legacy mipmaps,
@@ -319,44 +318,5 @@ class _SiqueLogoPainter extends CustomPainter {
         oldDelegate.orbitAngle != orbitAngle ||
         oldDelegate.dotScale != dotScale ||
         oldDelegate.showOrbitArc != showOrbitArc;
-  }
-}
-
-/// Lowercase `"sique"` wordmark paired with [SiqueLogoMark].
-class SiqueWordmark extends StatelessWidget {
-  const SiqueWordmark({
-    super.key,
-    this.logoSize = 36.0,
-    this.fontSize = 24.0,
-    this.animated = false,
-  });
-
-  final double logoSize;
-  final double fontSize;
-  final bool animated;
-
-  @override
-  Widget build(BuildContext context) {
-    final sc = context.sc;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(
-          child: SiqueLogoMark(size: logoSize, animated: animated),
-        ),
-        SizedBox(width: logoSize * 0.28),
-        Text(
-          'sique',
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: fontSize,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.04 * fontSize,
-            color: sc.textPrimary,
-            height: 1.0,
-          ),
-        ),
-      ],
-    );
   }
 }
