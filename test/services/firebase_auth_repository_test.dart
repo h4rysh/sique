@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-// ignore: depend_on_referenced_packages
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:sique/data/local/app_database.dart';
 import 'package:sique/data/repositories/firebase_auth_repository.dart';

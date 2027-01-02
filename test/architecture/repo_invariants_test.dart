@@ -22,7 +22,15 @@ void main() {
       );
 
       final scanRoots = <String>['lib', 'android/app/src', 'docs'];
-      final singleFiles = <String>['firestore.rules'];
+      final singleFiles = <String>[
+        'firestore.rules',
+        'README.md',
+        'PRODUCT.md',
+        'DESIGN.md',
+        'AGENTS.md',
+        'CHANGELOG.md',
+        'SECURITY.md',
+      ];
       final violations = <String>[];
 
       void checkFile(File file) {

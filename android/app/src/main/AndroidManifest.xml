@@ -77,7 +77,7 @@
         <!-- Pre-download unbundled ML Kit Barcode model via Google Play at install time -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="barcode_ui" />
+            android:value="barcode" />
 
         <receiver
             android:name=".SiqueMacroWidgetProvider"

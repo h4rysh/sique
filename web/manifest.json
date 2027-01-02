@@ -3,9 +3,9 @@
     "short_name": "Sique",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#09090B",
+    "theme_color": "#09090B",
+    "description": "Sique — Adaptive metabolic intelligence and local-first nutrition coaching.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

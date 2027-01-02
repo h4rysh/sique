@@ -8,9 +8,9 @@
 [![Release](https://img.shields.io/github/v/release/h4rysh/sique?style=flat-square&color=C4163C&label=Release)](https://github.com/h4rysh/sique/releases/latest)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?style=flat-square&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.12+-0175C2?style=flat-square&logo=dart&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-1%2C335%20Passing-2EA44F?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-1%2C430%2B%20Passing-2EA44F?style=flat-square)
 ![Analysis](https://img.shields.io/badge/Analysis-0%20Issues-2EA44F?style=flat-square)
-![SQLite](https://img.shields.io/badge/SQLite-v11%20WAL%20%2B%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-v12%20WAL%20%2B%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-555555?style=flat-square)
 
 <br/>
@@ -19,7 +19,7 @@ Sique is an adherence-neutral nutritional coaching and metabolic expenditure app
 
 <br/>
 
-[**Download v5.4.0 APK**](https://github.com/h4rysh/sique/releases/latest) · [**Documentation**](docs/README.md) · [**Algorithms**](docs/ALGORITHMS.md) · [**Architecture**](docs/ARCHITECTURE.md) · [**Design System**](DESIGN.md) · [**Privacy**](docs/PRIVACY.md) · [**Changelog**](CHANGELOG.md)
+[**Download Latest APK**](https://github.com/h4rysh/sique/releases/latest) · [**Documentation**](docs/README.md) · [**Algorithms**](docs/ALGORITHMS.md) · [**Architecture**](docs/ARCHITECTURE.md) · [**Design System**](DESIGN.md) · [**Privacy**](docs/PRIVACY.md) · [**Changelog**](CHANGELOG.md)
 
 </div>
 
@@ -47,7 +47,7 @@ Sique is an adherence-neutral nutritional coaching and metabolic expenditure app
 | **Native Sound & Haptics** | **Zero-dependency Android engines** — HAL-calibrated `SiqueHapticEngine.kt` (API 33+ `USAGE_TOUCH`, `SiqueHapticSplashFactory` across Material buttons, `Haptic Feedback` toggle) + silence-first, whisper-quiet `SiqueSoundEngine.kt` (`SoundPool`, 13 × 48 kHz CC0 foley & RBJ modal WAVs with `>6 kHz < 3%`, tiered gain + media-volume compensation + BT A2DP detent guard) + atomic `AppFeedback.playPair`. |
 | **Indian & Global Food Catalog** | **4,413 curated foods** (`foods_master.db`) with offline SQLite FTS5 BM25 search, vernacular alias translation, regional portion units (*katori*, *roti*, *ladle*, grams), context-aware oil/ghee & air-fry modifiers, 36 micronutrients, and offline barcode caching. |
 | **Adaptive Coaching & Challenges** | **12-step clinical onboarding** (Age ≥ 18 & BMI ≥ 18.5 guardrails), energy-conserving 7-day Even vs. Shifted macro targets, frozen weekly check-ins with full revert, and **41 diet-adaptive weekly challenge templates**. |
-| **Local-First Sovereignty** | **SQLite v11 WAL** as single source of truth, optional owner-scoped Cloud Firestore sync protected by strict `firestore.rules`, AES-GCM encrypted backups, and one-tap complete cloud + local erasure. |
+| **Local-First Sovereignty** | **SQLite v12 WAL** as single source of truth, optional owner-scoped Cloud Firestore sync protected by strict `firestore.rules`, AES-GCM encrypted backups, and one-tap complete cloud + local erasure. |
 | **Ecosystem Integrations** | **Google Health Connect** two-way sync (parallelized step aggregation, incremental 3–14d pull-to-refresh with timeout guards, and manual-entry conflict protection) and a native Android **home-screen macro widget**. |
 
 ---
@@ -74,7 +74,7 @@ graph TD
     end
 
     subgraph Data ["Data Layer (Local-First + Cloud)"]
-        SQLite[("SQLite v11 (WAL + FTS5)")]
+        SQLite[("SQLite v12 (WAL + FTS5)")]
         DAOs["Modular DAOs (Food, Weight, Profile, Challenges, Water, Fasting...)"]
         Firestore["FirestoreUserRepository (Owner-Scoped, Cache Disabled)"]
         Backup["BackupExportRepository (AES-GCM)"]
@@ -173,7 +173,7 @@ Prebuilt signed APKs and SHA-256 checksums are published on the [**Releases page
 
 Sique ships with a comprehensive automated test suite covering:
 - **Algorithmic benchmarks:** 8 Monte Carlo scenarios for Kalman expenditure convergence, water shocks, sparse weigh-ins, missing intake imputation, and strict temporal causality.
-- **Database & sync resilience:** SQLite v11 migrations, FTS5 search & alias ranking, catalog upgrades, multi-tenant scoping, tombstone conflict resolution, and AES-GCM backup encryption.
+- **Database & sync resilience:** SQLite v12 migrations, FTS5 search & alias ranking, catalog upgrades, multi-tenant scoping, tombstone conflict resolution, and AES-GCM backup encryption.
 - **UI, motion & accessibility:** Spatial OS motion primitives, reduced-motion guards, `AppSounds` priority/cooldown arbiter, WCAG AA contrast verification, golden baselines, and end-to-end user journeys.
 
 ```bash

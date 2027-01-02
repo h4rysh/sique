@@ -66,5 +66,5 @@ graph TD
 
 ## 3. Storage & Privacy Guarantees
 - All food records, scale weights, and profile settings are stored strictly in local SQLite.
-- Optional owner-scoped Cloud Firestore synchronization (guarded by `firestore.rules`) is available only when the user signs in and opts in; local SQLite (v11 WAL) remains the primary source of truth.
+- Optional owner-scoped Cloud Firestore synchronization (guarded by `firestore.rules`) is available only when the user signs in and opts in; local SQLite (v12 WAL) remains the primary source of truth.
 - Authentication utilizes Firebase Authentication via the abstract `AuthRepository`.
