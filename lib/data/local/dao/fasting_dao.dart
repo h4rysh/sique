@@ -19,12 +19,32 @@ class FastingDao {
       _userIdProvider != null ? _userIdProvider!() : userId;
 
   /// Starts a new fasting session. Cancels/completes any currently active session first.
-  void startFast(FastingSession session, {String? userId}) {
+  /// Returns the set of local dates (`YYYY-MM-DD`) whose concluded fasts were updated.
+  Set<String> startFast(FastingSession session, {String? userId}) {
     final uid = userId ?? effectiveUserId;
     final nowStr = DateTime.now().toIso8601String();
+    final concludedDates = <String>{};
 
     _db.execute('BEGIN TRANSACTION;');
     try {
+      // Capture affected local dates for any active fasts being concluded.
+      final findActiveStmt = _db.prepare(
+        "SELECT start_time FROM fasting_sessions WHERE user_id = ? AND state = 'active';",
+      );
+      try {
+        for (final row in findActiveStmt.select([uid])) {
+          final parsed = DateTime.tryParse(row['start_time'] as String? ?? '');
+          if (parsed != null) {
+            final local = parsed.toLocal();
+            concludedDates.add(
+              '${local.year.toString().padLeft(4, '0')}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}',
+            );
+          }
+        }
+      } finally {
+        findActiveStmt.close();
+      }
+
       // Conclude any existing active fast
       final cancelStmt = _db.prepare('''
         UPDATE fasting_sessions
@@ -39,6 +59,14 @@ class FastingDao {
         cancelStmt.execute([nowStr, nowStr, uid]);
       } finally {
         cancelStmt.close();
+      }
+      for (final d in concludedDates) {
+        SyncEntityType.markDirty(
+          _db,
+          userId: uid,
+          entityType: SyncEntityType.dayFasting,
+          entityId: d,
+        );
       }
 
       // Insert new active fast
@@ -85,6 +113,7 @@ class FastingDao {
       entityType: SyncEntityType.dayFasting,
       entityId: dateStr,
     );
+    return concludedDates;
   }
 
   /// Retrieves the currently active fasting session, or null if no active fast.

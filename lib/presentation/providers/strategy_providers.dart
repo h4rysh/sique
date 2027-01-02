@@ -21,6 +21,7 @@ import 'package:sique/presentation/providers/food_log_providers.dart';
 import 'package:sique/presentation/providers/lifestyle_providers.dart';
 import 'package:sique/presentation/providers/profile_providers.dart';
 import 'package:sique/presentation/providers/weight_providers.dart';
+import 'package:sique/presentation/providers/workout_providers.dart';
 
 export 'lifestyle_providers.dart';
 
@@ -519,6 +520,29 @@ class WeeklyMacroProgramNotifier extends Notifier<WeeklyMacroProgram> {
       return false;
     }
 
+    final restoredIds = previousChallenges.map((c) => c.id).toSet();
+    final cloudDiscardIds = <String>{
+      ...discardChallengeIds,
+      ...db.challengesDao.getActiveChallenges().map((c) => c.id),
+    };
+    final extraStmt = db.rawDb.prepare(
+      'SELECT id FROM weekly_challenges WHERE user_id = ? AND created_at >= ?;',
+    );
+    try {
+      for (final r in extraStmt.select([
+        uid,
+        latest.createdAt.toIso8601String(),
+      ])) {
+        final id = r['id'] as String?;
+        if (id != null && id.isNotEmpty) {
+          cloudDiscardIds.add(id);
+        }
+      }
+    } finally {
+      extraStmt.close();
+    }
+    cloudDiscardIds.removeAll(restoredIds);
+
     db.revertCheckInTransaction(
       checkInId: latest.id,
       previousProgram: previousProgram,
@@ -548,7 +572,7 @@ class WeeklyMacroProgramNotifier extends Notifier<WeeklyMacroProgram> {
     final cloud = ref.read(cloudSyncStateProvider.notifier);
     cloud.syncRootState();
     cloud.deleteCheckIn(latest.id);
-    for (final cid in discardChallengeIds) {
+    for (final cid in cloudDiscardIds) {
       cloud.deleteWeeklyChallenge(cid);
     }
     for (final ch in previousChallenges) {
@@ -756,6 +780,7 @@ final checkInRecommendationV2Provider = Provider<CheckInRecommendationV2>((
   ref.watch(weightLogsProvider);
   ref.watch(bodyMeasurementsProvider);
   ref.watch(fastingSessionProvider);
+  ref.watch(workoutSessionsProvider);
   ref.watch(dayCompletionsProvider);
   ref.watch(biometricsRevisionProvider);
   ref.watch(challengeSettingsRevisionProvider);

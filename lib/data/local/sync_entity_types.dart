@@ -63,6 +63,31 @@ abstract final class SyncEntityType {
     }
   }
 
+  /// Removes a matching `pending_dirty_entities` marker on delete so deleted
+  /// entities never block future hydration with deterministic IDs.
+  static void clearDirty(
+    CommonDatabase db, {
+    required String userId,
+    required String entityType,
+    required String entityId,
+  }) {
+    if (userId.isEmpty || entityType.isEmpty || entityId.isEmpty) return;
+    final hasTable = db
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_dirty_entities' LIMIT 1;",
+        )
+        .isNotEmpty;
+    if (!hasTable) return;
+    final stmt = db.prepare(
+      'DELETE FROM pending_dirty_entities WHERE user_id = ? AND entity_type = ? AND entity_id = ?;',
+    );
+    try {
+      stmt.execute([userId, entityType, entityId]);
+    } finally {
+      stmt.close();
+    }
+  }
+
   /// Removes a matching `pending_sync_deletes` tombstone on re-insert/upsert.
   static void clearPendingDelete(
     CommonDatabase db, {

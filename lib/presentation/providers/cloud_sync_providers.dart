@@ -125,12 +125,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     required String uid,
     required String entityKey,
     required Future<void> Function(int epoch) op,
+    bool verifyAuthState = true,
   }) {
     final epoch = _sessionEpoch;
     final namespacedKey = '$uid:$entityKey';
     final previous = _entityQueues[namespacedKey] ?? Future<void>.value();
     Future<void> run() async {
-      if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
+      if (!ref.mounted ||
+          epoch != _sessionEpoch ||
+          (verifyAuthState && _authenticatedUid != uid)) {
         return;
       }
       await op(epoch);
@@ -152,6 +155,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       await _enqueueEntityWrite(
         uid: uid,
         entityKey: '${row.entityType}:${row.entityId}',
+        verifyAuthState: false,
         op: (_) async {
           final stillPending =
               db
@@ -305,6 +309,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       state = state.copyWith(status: CloudSyncStatus.syncing, clearError: true);
     }
     try {
+      final inFlightQueues = _entityQueues.values.toList(growable: false);
+      if (inFlightQueues.isNotEmpty) {
+        await Future.wait(
+          inFlightQueues.map((f) => f.catchError((Object _) {})),
+        );
+      }
+      if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
+        return false;
+      }
       final db = ref.read(databaseProvider);
       // Replay queued offline deletes BEFORE pulling remote state so deleted
       // records cannot resurrect on multi-device sync.
@@ -353,7 +366,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     });
   }
 
-  Future<void> _pushRootNow(String uid, int epoch) async {
+  Future<void> _pushRootNow(String uid, int epoch) {
+    return _enqueueEntityWrite(
+      uid: uid,
+      entityKey: 'root',
+      op: (_) => _executePushRoot(uid, epoch),
+    );
+  }
+
+  Future<void> _executePushRoot(String uid, int epoch) async {
     if (!ref.mounted || epoch != _sessionEpoch || _authenticatedUid != uid) {
       return;
     }
@@ -415,7 +436,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     });
   }
 
-  Future<void> _pushDailyBucketNow(
+  Future<void> _pushDailyBucketNow(String uid, String dateStr, int epoch) {
+    return _enqueueEntityWrite(
+      uid: uid,
+      entityKey: 'daily:$dateStr',
+      op: (_) => _executePushDailyBucket(uid, dateStr, epoch),
+    );
+  }
+
+  Future<void> _executePushDailyBucket(
     String uid,
     String dateStr,
     int epoch,
@@ -937,23 +966,56 @@ class CloudSyncController extends Notifier<CloudSyncState> {
             ?.contains(entityId) ??
         false;
     if (!stillPending) return;
+    final dirtyRev = db.getPendingDirtyEntityRevisions(
+      userId: uid,
+    )[SyncEntityType.snapshotKey(entityType, entityId)];
     final activeEpoch = epoch ?? _sessionEpoch;
     try {
       await action();
-      db.clearPendingSyncDelete(
-        entityType: entityType,
-        entityId: entityId,
-        userId: uid,
-      );
-      if (!ref.mounted || activeEpoch != _sessionEpoch) return;
-      _markSynced();
-    } on FirebaseException catch (e, st) {
-      if (e.code == 'not-found') {
+      final stillPendingAfter =
+          db
+              .getPendingSyncDeleteMap(userId: uid)[entityType]
+              ?.contains(entityId) ??
+          false;
+      if (stillPendingAfter) {
         db.clearPendingSyncDelete(
           entityType: entityType,
           entityId: entityId,
           userId: uid,
         );
+        if (dirtyRev != null) {
+          db.clearDirtyEntityIfRevision(
+            entityType,
+            entityId,
+            dirtyRev,
+            userId: uid,
+          );
+        }
+      }
+      if (!ref.mounted || activeEpoch != _sessionEpoch) return;
+      _markSynced();
+    } on FirebaseException catch (e, st) {
+      if (e.code == 'not-found') {
+        final stillPendingAfter =
+            db
+                .getPendingSyncDeleteMap(userId: uid)[entityType]
+                ?.contains(entityId) ??
+            false;
+        if (stillPendingAfter) {
+          db.clearPendingSyncDelete(
+            entityType: entityType,
+            entityId: entityId,
+            userId: uid,
+          );
+          if (dirtyRev != null) {
+            db.clearDirtyEntityIfRevision(
+              entityType,
+              entityId,
+              dirtyRev,
+              userId: uid,
+            );
+          }
+        }
         if (!ref.mounted || activeEpoch != _sessionEpoch) return;
         _markSynced();
         return;

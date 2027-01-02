@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -431,17 +432,29 @@ class _BarcodeScannerSheetState extends ConsumerState<BarcodeScannerSheet> {
                         barcode: _manualCodeCtrl.text.trim(),
                         onParsed: (product) {
                           if (!mounted) return;
+                          var savedLocally = false;
                           if (product.barcode.trim().isNotEmpty) {
-                            ref
-                                .read(databaseProvider)
-                                .barcodeDao
-                                .upsertProduct(product);
+                            try {
+                              ref
+                                  .read(databaseProvider)
+                                  .barcodeDao
+                                  .upsertProduct(product);
+                              savedLocally = true;
+                            } catch (e, st) {
+                              developer.log(
+                                'Failed to cache OCR barcode product',
+                                name: 'BarcodeScannerSheet',
+                                error: e,
+                                stackTrace: st,
+                              );
+                              savedLocally = false;
+                            }
                           }
                           setState(() {
                             _resolvedProduct = product;
                             _statusIsError = false;
                             _statusMessage =
-                                'Parsed via Label OCR${product.barcode.trim().isNotEmpty ? ' & saved locally' : ''}';
+                                'Parsed via Label OCR${savedLocally ? ' & saved locally' : ''}';
                           });
                         },
                       );

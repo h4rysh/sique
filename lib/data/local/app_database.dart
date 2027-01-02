@@ -357,7 +357,7 @@ class AppDatabase {
     final rawDb = sqlite3.openInMemory();
     rawDb.execute('''
       CREATE TABLE IF NOT EXISTS foods (
-        id INTEGER PRIMARY KEY, uuid TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL,
+        id INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE, name TEXT NOT NULL, category TEXT NOT NULL,
         region TEXT NOT NULL, calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL,
         fat REAL NOT NULL, fiber REAL NOT NULL, icon_svg TEXT NOT NULL, source TEXT NOT NULL, aliases TEXT,
         is_verified INTEGER NOT NULL DEFAULT 1,

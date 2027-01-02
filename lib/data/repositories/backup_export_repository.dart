@@ -223,6 +223,7 @@ class BackupExportRepository {
         }
       }
       final remappedFoodIds = <int, int>{};
+      final usedUuids = <String>{};
       for (final cf in decoded.customFoods) {
         final existingOwner = ownerById[cf.id];
         final existingUuid = uuidById[cf.id];
@@ -241,9 +242,37 @@ class BackupExportRepository {
           remappedFoodIds[cf.id] = assignedId;
         }
         ownerById[assignedId] = uid;
-        final safeUuid = cf.uuid.startsWith('custom_')
+        final baseUuid = cf.uuid.startsWith('custom_')
             ? cf.uuid
             : 'custom_restored_${assignedId.abs()}';
+        var safeUuid = baseUuid;
+        final uuidCheck = db.rawDb.prepare(
+          'SELECT id, created_by_user_id FROM foods WHERE uuid = ? LIMIT 1;',
+        );
+        try {
+          bool isAvailable(String candidate) {
+            if (usedUuids.contains(candidate)) return false;
+            final rows = uuidCheck.select([candidate]);
+            if (rows.isEmpty) return true;
+            final rowId = (rows.first['id'] as num?)?.toInt();
+            final rowOwner = rows.first['created_by_user_id'] as String?;
+            return rowId == assignedId &&
+                rowId != null &&
+                rowId < 0 &&
+                (rowOwner == null || rowOwner == uid);
+          }
+
+          if (!isAvailable(safeUuid)) {
+            var n = 1;
+            while (!isAvailable('custom_restored_${assignedId.abs()}_$n')) {
+              n++;
+            }
+            safeUuid = 'custom_restored_${assignedId.abs()}_$n';
+          }
+        } finally {
+          uuidCheck.close();
+        }
+        usedUuids.add(safeUuid);
         uuidById[assignedId] = safeUuid;
         db.foodDao.insertFood(
           FoodItem(

@@ -389,7 +389,11 @@ class ExpenditureSyncService {
         DayIntakeClassification.partialLogSuspect ||
         DayIntakeClassification.unlogged => false,
       };
-      final isComplete =
+      // Calendar-day closure drives Kalman adherence pause & time-update so
+      // past unlogged gaps properly increment `_trailingAdherence7` and inflate
+      // `_pWW`. History persistence remains gated on `shouldPersistRecord`.
+      final isDayClosed = !isToday || explicitComplete == true;
+      final shouldPersistRecord =
           explicitComplete != false &&
           (classification == DayIntakeClassification.completeLogged ||
               classification == DayIntakeClassification.intentionalFast ||
@@ -408,7 +412,7 @@ class ExpenditureSyncService {
           scaleWeightKg: weightsByDate[dStr],
           loggedIntakeKcal: calories > 0.0 ? calories : null,
           isLogged: isLogged,
-          isDayComplete: isComplete,
+          isDayComplete: isDayClosed,
           workoutLoadKcal: workoutLoadByDate[dStr] ?? 0.0,
           hasWorkoutOnDay: workoutDaysSet.contains(dStr),
           sodiumMg: validSodium,
@@ -422,7 +426,7 @@ class ExpenditureSyncService {
         ),
       );
       statesTimeline.add(latestState);
-      if (isComplete) {
+      if (shouldPersistRecord) {
         completedRecords.add(ExpenditureRecord.fromState(latestState));
       }
       iterDate = DateTime(iterDate.year, iterDate.month, iterDate.day + 1);

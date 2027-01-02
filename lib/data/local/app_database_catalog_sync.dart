@@ -270,7 +270,10 @@ Future<void> _syncBundledMasterCatalogInIsolate(
   String dbPath,
   String parentDirPath,
 ) async {
-  final tempPath = p.join(parentDirPath, 'sique_master_sync.tmp.db');
+  final tempPath = p.join(
+    parentDirPath,
+    'sique_master_sync_${DateTime.now().microsecondsSinceEpoch}_$pid.tmp.db',
+  );
   try {
     final data = await rootBundle.load('assets/database/foods_master.db');
     final bytes = data.buffer.asUint8List(

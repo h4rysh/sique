@@ -205,7 +205,10 @@ void main() {
         excludedWildcardSavingsKcal:
             summaryWithOverage.excludedWildcardSavingsKcal,
       );
-      expect(rebalanced.dailyAverageCalories, closeTo(1900.0, 2.0));
+      expect(rebalanced.dailyAverageCalories, closeTo(2000.0, 2.0));
+      for (var i = 2; i < 7; i++) {
+        expect(rebalanced.days[i].calories, closeTo(1900.0, 2.0));
+      }
     });
 
     testWidgets(
@@ -450,7 +453,7 @@ void main() {
             );
 
         final updated = container.read(weeklyMacroProgramProvider);
-        expect(updated.dailyAverageCalories, closeTo(1700.0, 2.0));
+        expect(updated.dailyAverageCalories, closeTo(1800.0, 2.0));
         expect(updated.days[0].calories, 1800.0);
         expect(updated.days[2].calories, closeTo(1700.0, 2.0));
       },

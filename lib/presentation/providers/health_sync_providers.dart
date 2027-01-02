@@ -18,7 +18,6 @@ import 'package:sique/presentation/providers/cloud_sync_providers.dart';
 import 'package:sique/presentation/providers/core_providers.dart';
 import 'package:sique/presentation/providers/expenditure_providers.dart';
 import 'package:sique/presentation/providers/profile_providers.dart';
-import 'package:sique/presentation/providers/strategy_providers.dart';
 import 'package:sique/presentation/providers/weight_providers.dart';
 import 'package:sique/presentation/providers/workout_providers.dart';
 
@@ -342,10 +341,6 @@ class HealthSyncNotifier extends Notifier<HealthSyncState> {
         }
         ref.read(weightLogsProvider.notifier).refresh();
         ref.invalidate(userProfileProvider);
-        final updatedProfile = ref.read(userProfileProvider);
-        ref
-            .read(weeklyMacroProgramProvider.notifier)
-            .regenerateFromProfile(updatedProfile);
       }
 
       // 2b. Persist daily steps + source into BiometricsDao (daily_biometrics)

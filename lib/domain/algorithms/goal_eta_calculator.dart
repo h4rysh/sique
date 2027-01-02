@@ -28,7 +28,7 @@ class GoalEtaProjection {
 
   String get headlineLabel {
     if (atGoal) return 'At goal weight';
-    if (isRecompMode && recompSummary != null) return recompSummary!;
+    if (recompSummary != null) return recompSummary!;
     if (expectedWeeks == null) return 'Maintain';
     return '~$expectedWeeks wks';
   }
@@ -171,11 +171,13 @@ class GoalEtaCalculator {
     if (isSilentRecomp || directedVelocity <= 0.05) {
       String? recompLabel;
       int? waistWeeks;
+      var confirmedRecomp = isSilentRecomp;
       if (heightCm != null &&
           heightCm > 0 &&
           currentWaistCm != null &&
           waistDelta14Cm != null &&
           waistDelta14Cm < -0.1) {
+        confirmedRecomp = true;
         final targetWaist = 0.50 * heightCm;
         if (currentWaistCm > targetWaist) {
           final weeklyWaistDrop = (-waistDelta14Cm / 2.0).clamp(0.05, 5.0);
@@ -185,7 +187,9 @@ class GoalEtaCalculator {
           recompLabel = 'Recomp Mode — ~$waistWeeks wks to <0.50 WHtR';
         }
       }
-      recompLabel ??= 'Recomp Mode — Hold & Track Waist';
+      recompLabel ??= confirmedRecomp
+          ? 'Recomp Mode — Hold & Track Waist'
+          : 'Trend paused — track intake';
 
       final rawOptWks = (remainingKg / targetRateKgWk).ceil().clamp(1, 260);
       final safeWks = (remainingKg / math.max(directedVelocity, 0.10))
@@ -211,7 +215,7 @@ class GoalEtaCalculator {
         optimisticDate: now.add(Duration(days: optWks * 7)),
         expectedDate: now.add(Duration(days: expWks * 7)),
         conservativeDate: now.add(Duration(days: consWks * 7)),
-        isRecompMode: true,
+        isRecompMode: confirmedRecomp,
         recompSummary: recompLabel,
         velocityKgPerWeek: directedVelocity,
       );

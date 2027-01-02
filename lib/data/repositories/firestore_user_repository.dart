@@ -191,6 +191,9 @@ class FirestoreUserRepository implements UserCloudRepository {
   }) {
     final safeSettings = <String, String>{};
     settings.forEach((k, v) {
+      if (k == 'active_coaching_program' || k == 'onboarding_completed') {
+        return;
+      }
       if (BackupExportRepository.isRestorableSettingKey(k)) {
         safeSettings[k] = v;
       }

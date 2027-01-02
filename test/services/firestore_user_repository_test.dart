@@ -232,7 +232,7 @@ void main() {
 
       final settings = doc['settings'] as Map<String, String>;
       expect(settings['unit_system'], equals('imperial'));
-      expect(settings['onboarding_completed'], equals('true'));
+      expect(settings.containsKey('onboarding_completed'), isFalse);
       expect(settings.containsKey('gemini_api_key'), isFalse);
       expect(settings.containsKey('bundled_catalog_version'), isFalse);
       expect(doc['onboardingCompleted'], isTrue);
