@@ -93,12 +93,16 @@ class _TimelineFoodCardState extends State<TimelineFoodCard>
   }
 
   void _startArrivalIfNeeded() {
-    if (!_arrivalStarted &&
-        widget.isFreshArrival &&
-        !MediaQuery.disableAnimationsOf(context)) {
+    if (_arrivalStarted || !widget.isFreshArrival) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
       _arrivalStarted = true;
-      _arrivalController.forward();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onArrivalHighlightComplete?.call();
+      });
+      return;
     }
+    _arrivalStarted = true;
+    _arrivalController.forward();
   }
 
   @override

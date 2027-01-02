@@ -28,8 +28,8 @@ class SiqueMacroWidgetProvider : AppWidgetProvider() {
     companion object {
         private fun formatMacroRemaining(value: Int, isCleared: Boolean, isStaleDay: Boolean): String = when {
             isCleared || isStaleDay -> "—"
-            value < 0 -> "+${-value}g"
-            else -> "${value}g left"
+            value < 0 -> "+${SiqueWidgetSnapshot.formatInt(-value)}g"
+            else -> "${SiqueWidgetSnapshot.formatInt(value)}g left"
         }
 
         fun updateWidgets(
@@ -69,7 +69,8 @@ class SiqueMacroWidgetProvider : AppWidgetProvider() {
                     when {
                         snap.isCleared -> "Open to sign in"
                         snap.isStaleDay -> "Open to refresh"
-                        snap.kcalTarget > 0 -> "${snap.kcalConsumed} / ${snap.kcalTarget}"
+                        snap.kcalTarget > 0 ->
+                            "${SiqueWidgetSnapshot.formatInt(snap.kcalConsumed)} / ${SiqueWidgetSnapshot.formatInt(snap.kcalTarget)}"
                         else -> "Today"
                     }
                 )

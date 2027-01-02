@@ -112,7 +112,10 @@ class SiqueContainerRoute<T> extends PageRouteBuilder<T> {
                         maxWidth: size.width,
                         minHeight: size.height,
                         maxHeight: size.height,
-                        child: Opacity(opacity: childOpacity, child: inner),
+                        child: FadeTransition(
+                          opacity: AlwaysStoppedAnimation<double>(childOpacity),
+                          child: inner,
+                        ),
                       ),
                     ),
                   ),
@@ -150,8 +153,8 @@ class SiqueContainerRoute<T> extends PageRouteBuilder<T> {
             : AppMotion.stitchEaseOut;
         final t = curve.transform(rawT).clamp(0.0, 1.0);
         final dx = (1.0 - t) * 16.0;
-        return Opacity(
-          opacity: t,
+        return FadeTransition(
+          opacity: AlwaysStoppedAnimation<double>(t),
           child: Transform.translate(offset: Offset(dx, 0), child: inner),
         );
       },

@@ -279,6 +279,8 @@ class WizardSmallChoiceChip extends StatelessWidget {
           onTap();
         },
         child: Container(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: selected
@@ -298,7 +300,7 @@ class WizardSmallChoiceChip extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: selected
-                    ? context.sc.calories
+                    ? context.sc.activeBlueText
                     : context.sc.textSecondary,
               ),
             ),

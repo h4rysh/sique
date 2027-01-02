@@ -491,7 +491,7 @@ class _CollaborativeMacroEditorSheetState
                       });
                     },
                     child: SizedBox(
-                      height: 44,
+                      height: 48,
                       child: Center(
                         child: CircleAvatar(
                           radius: 18,

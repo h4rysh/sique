@@ -169,7 +169,7 @@ void main() {
         );
 
         await tester.pumpAndSettle();
-        expect(completedCount, 0);
+        expect(completedCount, 1);
         expect(find.text('Dal Tadka'), findsOneWidget);
       },
     );

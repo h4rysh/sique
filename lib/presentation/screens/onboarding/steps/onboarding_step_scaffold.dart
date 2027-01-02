@@ -357,6 +357,8 @@ class OnboardingUnitToggle extends StatelessWidget {
           child: AnimatedContainer(
             duration: disable ? Duration.zero : AppMotion.fast,
             curve: AppMotion.kowalskiEaseOut,
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: active ? activeBg : Colors.transparent,

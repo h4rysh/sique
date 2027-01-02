@@ -3,10 +3,12 @@ package com.h4rysh.sique
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.util.Log
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Snapshot of daily nutrition values read by all Sique home-screen widgets.
@@ -36,14 +38,14 @@ data class SiqueWidgetSnapshot(
 
     fun formatCompactNumber(): String = when {
         isCleared -> "—"
-        isStaleDay -> "New Day"
+        isStaleDay -> "—"
         kcalRemaining < 0 -> "+${formatInt(-kcalRemaining)}"
         else -> formatInt(kcalRemaining)
     }
 
     fun formatCompactSublabel(): String = when {
         isCleared -> "Sign in"
-        isStaleDay -> "Tap to sync"
+        isStaleDay -> "New Day"
         kcalRemaining < 0 -> "over"
         else -> "left"
     }
@@ -54,8 +56,8 @@ data class SiqueWidgetSnapshot(
     }
 
     companion object {
-        private fun formatInt(value: Int): String =
-            NumberFormat.getIntegerInstance(Locale.US).format(value)
+        internal fun formatInt(value: Int): String =
+            NumberFormat.getIntegerInstance(Locale.getDefault()).format(value)
     }
 }
 
@@ -65,6 +67,8 @@ data class SiqueWidgetSnapshot(
  */
 object SiqueWidgetStateStore {
     private const val PREFS_NAME = "sique_macro_widget_prefs"
+    private const val TAG = "SiqueWidgetStateStore"
+    private val refreshExecutor = Executors.newSingleThreadExecutor()
 
     private fun todayKey(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -99,7 +103,14 @@ object SiqueWidgetStateStore {
             .putInt("f_target", fatTarget)
             .putString("updated_date", todayKey())
             .apply()
-        refreshAllWidgets(context)
+        val appContext = context.applicationContext
+        refreshExecutor.execute {
+            try {
+                refreshAllWidgets(appContext)
+            } catch (e: Exception) {
+                Log.w(TAG, "Background widget refresh failed", e)
+            }
+        }
     }
 
     fun clearAndRefresh(context: Context) {
@@ -107,7 +118,14 @@ object SiqueWidgetStateStore {
             .edit()
             .clear()
             .apply()
-        refreshAllWidgets(context)
+        val appContext = context.applicationContext
+        refreshExecutor.execute {
+            try {
+                refreshAllWidgets(appContext)
+            } catch (e: Exception) {
+                Log.w(TAG, "Background widget clear refresh failed", e)
+            }
+        }
     }
 
     fun readSnapshot(context: Context): SiqueWidgetSnapshot {

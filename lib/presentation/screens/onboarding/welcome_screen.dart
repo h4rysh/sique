@@ -62,8 +62,45 @@ class WelcomeScreen extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Full-bleed edge-to-edge shader stage + editorial copy
-          const Positioned.fill(bottom: 132, child: WelcomeMetabolicHero()),
+          Column(
+            children: [
+              const Expanded(child: WelcomeMetabolicHero()),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      primaryCta,
+                      const SizedBox(height: 6),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            SiquePageRoute<void>.push(
+                              builder: (_) => const AuthGateScreen(),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                        ),
+                        child: Text(
+                          'Already have an account? Sign in',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: context.sc.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
 
           // Quiet editorial top wordmark floating over pure canvas
           Positioned(
@@ -91,47 +128,6 @@ class WelcomeScreen extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         letterSpacing: 3.2,
                         color: context.sc.textPrimary.withValues(alpha: 0.92),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // Floating bottom pill CTA + subtle sign-in link
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    primaryCta,
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          SiquePageRoute<void>.push(
-                            builder: (_) => const AuthGateScreen(),
-                          ),
-                        );
-                      },
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                      ),
-                      child: Text(
-                        'Already have an account? Sign in',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: context.sc.textSecondary,
-                        ),
                       ),
                     ),
                   ],

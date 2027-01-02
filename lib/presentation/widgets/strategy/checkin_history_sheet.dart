@@ -88,7 +88,7 @@ class CheckinHistorySheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sc = context.sc;
     final history = ref.watch(coachingCheckInHistoryProvider);
-    final status = ref.watch(checkInRecommendationV2Provider);
+    final status = ref.watch(checkInScheduleProvider);
     final useImperial = ref.watch(useImperialUnitsProvider);
     final now = ref.watch(clockProvider)();
 

@@ -431,8 +431,8 @@ class _SiqueLogCelebrationOverlayState
                 final scale = (0.85 + 0.15 * easedEnter) * (1.0 - 0.08 * exitT);
                 final opacity = (enterT * (1.0 - exitT)).clamp(0.0, 1.0);
 
-                return Opacity(
-                  opacity: opacity,
+                return FadeTransition(
+                  opacity: AlwaysStoppedAnimation<double>(opacity),
                   child: Transform.translate(
                     offset: Offset(0, translateY),
                     child: Transform.scale(scale: scale, child: child),

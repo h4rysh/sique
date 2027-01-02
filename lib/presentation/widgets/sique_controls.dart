@@ -104,11 +104,14 @@ class SiqueButton extends StatelessWidget {
         children: [
           Icon(Icons.check_rounded, size: 18, color: fg),
           const SizedBox(width: 8),
-          Text(
-            successLabel ?? label,
-            style: AppTypography.labelLarge.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              successLabel ?? label,
+              textAlign: TextAlign.center,
+              style: AppTypography.labelLarge.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -123,11 +126,14 @@ class SiqueButton extends StatelessWidget {
             Icon(icon, size: 18, color: fg),
             const SizedBox(width: 8),
           ],
-          Text(
-            label,
-            style: AppTypography.labelLarge.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: AppTypography.labelLarge.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -158,9 +164,9 @@ class SiqueButton extends StatelessWidget {
         child: AnimatedContainer(
           duration: animDuration,
           curve: AppMotion.stitchEaseOut,
-          height: height,
+          constraints: BoxConstraints(minHeight: height),
           width: width,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: effectiveRadius,

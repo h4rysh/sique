@@ -8,9 +8,9 @@ import 'package:sique/presentation/widgets/sique_tonal_card.dart';
 
 void main() {
   group('SiqueColors & MacroColorsExtension design taste invariants', () {
-    test('onAccent is crisp white in both light and dark modes', () {
+    test('onAccent is crisp white in light and black in dark mode', () {
       expect(SiqueColors.light.onAccent, Colors.white);
-      expect(SiqueColors.dark.onAccent, Colors.white);
+      expect(SiqueColors.dark.onAccent, Colors.black);
     });
 
     test('dark errorText is distinct from dark activeBlueText', () {
@@ -18,7 +18,7 @@ void main() {
         SiqueColors.dark.errorText,
         isNot(equals(SiqueColors.dark.activeBlueText)),
       );
-      expect(SiqueColors.dark.errorText, const Color(0xFFFF453A));
+      expect(SiqueColors.dark.errorText, const Color(0xFFFF6961));
     });
 
     test('expenditure uses semantic emerald in both modes', () {

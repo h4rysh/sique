@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:sique/presentation/theme/app_theme.dart';
 
 class _WelcomePillar {
@@ -75,9 +76,12 @@ class WelcomeMetabolicHero extends StatefulWidget {
 class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
     with TickerProviderStateMixin {
   late final PageController _pageController;
-  late final AnimationController _shaderClock;
+  late final Ticker _shaderTicker;
+  final ValueNotifier<double> _shaderTimeSec = ValueNotifier<double>(0.0);
   late final AnimationController _textReveal;
-  final List<ui.FragmentProgram?> _programs = [null, null, null];
+  final List<ui.FragmentShader?> _cachedShaders = [null, null, null];
+  Duration _lastElapsed = Duration.zero;
+  double _accumulatedSec = 0.0;
 
   int _activeIndex = 0;
   Timer? _autoTimer;
@@ -90,10 +94,14 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
   void initState() {
     super.initState();
     _pageController = PageController();
-    _shaderClock = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 60),
-    );
+    _shaderTicker = createTicker((elapsed) {
+      final deltaUs = (elapsed - _lastElapsed).inMicroseconds;
+      _lastElapsed = elapsed;
+      if (deltaUs > 0 && deltaUs < 500000) {
+        _accumulatedSec += deltaUs / 1000000.0;
+        _shaderTimeSec.value = _accumulatedSec;
+      }
+    });
     _textReveal = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -107,14 +115,17 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
     super.didChangeDependencies();
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     if (disableAnimations || _isTestBinding) {
-      _shaderClock.stop();
-      _shaderClock.value = 0.08;
+      if (_shaderTicker.isActive) {
+        _shaderTicker.stop();
+      }
+      _lastElapsed = Duration.zero;
       _textReveal.value = 1.0;
       _autoTimer?.cancel();
       _autoTimer = null;
     } else {
-      if (!_shaderClock.isAnimating) {
-        _shaderClock.repeat();
+      if (!_shaderTicker.isActive) {
+        _lastElapsed = Duration.zero;
+        _shaderTicker.start();
       }
       if (!_shadersLoaded) {
         _textReveal.forward(from: 0.0);
@@ -131,7 +142,10 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
           _pillars[i].shaderAsset,
         );
         if (!mounted) return;
-        setState(() => _programs[i] = program);
+        _cachedShaders[i]?.dispose();
+        setState(() {
+          _cachedShaders[i] = program.fragmentShader();
+        });
       } catch (_) {
         // Fallback CustomPainter handles test/unsupported environments.
       }
@@ -180,7 +194,11 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
   void dispose() {
     _autoTimer?.cancel();
     _pageController.dispose();
-    _shaderClock.dispose();
+    _shaderTicker.dispose();
+    _shaderTimeSec.dispose();
+    for (final s in _cachedShaders) {
+      s?.dispose();
+    }
     _textReveal.dispose();
     super.dispose();
   }
@@ -210,20 +228,20 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
           },
           itemBuilder: (context, index) {
             final pillar = _pillars[index];
-            final program = _programs[index];
+            final cachedShader = _cachedShaders[index];
             return Stack(
               fit: StackFit.expand,
               children: [
                 RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _shaderClock,
-                    builder: (context, _) {
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _shaderTimeSec,
+                    builder: (context, elapsedSec, _) {
                       final t = disableAnimations || _isTestBinding
                           ? 4.4 + index * 0.6
-                          : _shaderClock.value * 60.0 + 4.4 + index * 0.6;
+                          : elapsedSec + 4.4 + index * 0.6;
                       return CustomPaint(
                         painter: _ShaderStagePainter(
-                          program: program,
+                          shader: cachedShader,
                           time: t,
                           isLight: isLight,
                           dpr: dpr,
@@ -239,22 +257,33 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
                 Positioned(
                   left: 28,
                   right: 28,
-                  bottom: 52,
-                  child: _EditorialCopy(
-                    pillar: pillar,
-                    reveal: _textReveal,
-                    instant: disableAnimations || _isTestBinding,
+                  top: 72,
+                  bottom: 62,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomCenter,
+                      child: SizedBox(
+                        width: MediaQuery.sizeOf(context).width - 56,
+                        child: _EditorialCopy(
+                          pillar: pillar,
+                          reveal: _textReveal,
+                          instant: disableAnimations || _isTestBinding,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
             );
           },
         ),
-        // Minimalist 3-pill indicator row
+        // Minimalist 3-pill indicator row with >=48dp touch targets
         Positioned(
           left: 0,
           right: 0,
-          bottom: 14,
+          bottom: 6,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(_pillars.length, (i) {
@@ -267,23 +296,23 @@ class _WelcomeMetabolicHeroState extends State<WelcomeMetabolicHero>
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _jumpTo(i),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 8,
-                    ),
-                    child: AnimatedContainer(
-                      duration: disableAnimations
-                          ? Duration.zero
-                          : AppMotion.fast,
-                      curve: AppMotion.kowalskiEaseOut,
-                      width: selected ? 26 : 7,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? activeColor
-                            : context.sc.textTertiary.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: disableAnimations
+                            ? Duration.zero
+                            : AppMotion.fast,
+                        curve: AppMotion.kowalskiEaseOut,
+                        width: selected ? 26 : 7,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? activeColor
+                              : context.sc.textTertiary.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                        ),
                       ),
                     ),
                   ),
@@ -461,7 +490,7 @@ class _EditorialCopyState extends State<_EditorialCopy> {
 
 class _ShaderStagePainter extends CustomPainter {
   const _ShaderStagePainter({
-    required this.program,
+    required this.shader,
     required this.time,
     required this.isLight,
     required this.dpr,
@@ -470,7 +499,7 @@ class _ShaderStagePainter extends CustomPainter {
     required this.variantIndex,
   });
 
-  final ui.FragmentProgram? program;
+  final ui.FragmentShader? shader;
   final double time;
   final bool isLight;
   final double dpr;
@@ -482,15 +511,14 @@ class _ShaderStagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
-    final prog = program;
-    if (prog != null) {
-      final shader = prog.fragmentShader();
-      shader.setFloat(0, size.width);
-      shader.setFloat(1, size.height);
-      shader.setFloat(2, time);
-      shader.setFloat(3, isLight ? 1.0 : 0.0);
-      shader.setFloat(4, dpr);
-      canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+    final cached = shader;
+    if (cached != null) {
+      cached.setFloat(0, size.width);
+      cached.setFloat(1, size.height);
+      cached.setFloat(2, time);
+      cached.setFloat(3, isLight ? 1.0 : 0.0);
+      cached.setFloat(4, dpr);
+      canvas.drawRect(Offset.zero & size, Paint()..shader = cached);
       return;
     }
 
@@ -571,7 +599,7 @@ class _ShaderStagePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ShaderStagePainter oldDelegate) {
-    return oldDelegate.program != program ||
+    return oldDelegate.shader != shader ||
         oldDelegate.time != time ||
         oldDelegate.isLight != isLight ||
         oldDelegate.dpr != dpr ||

@@ -228,8 +228,8 @@ class _SiqueSpatialRiseRoute<T> extends PageRoute<T> {
                   child: Transform.scale(
                     scale: scale,
                     alignment: Alignment.topCenter,
-                    child: Opacity(
-                      opacity: opacity,
+                    child: FadeTransition(
+                      opacity: AlwaysStoppedAnimation<double>(opacity),
                       child: ClipRRect(
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(radius),
