@@ -7,6 +7,7 @@ import 'package:sique/domain/models/workout_session.dart';
 import 'package:sique/domain/models/workout_stats.dart';
 import 'package:sique/presentation/providers/cloud_sync_providers.dart';
 import 'package:sique/presentation/providers/core_providers.dart';
+import 'package:sique/presentation/providers/expenditure_providers.dart';
 
 /// Notifier managing synced and logged workout sessions from SQLite.
 class WorkoutSessionsNotifier extends Notifier<List<WorkoutSession>> {
@@ -42,6 +43,7 @@ class WorkoutSessionsNotifier extends Notifier<List<WorkoutSession>> {
   void addSession(WorkoutSession session) {
     _db.insertWorkoutSessions([session]);
     refresh();
+    ref.read(expenditureSyncServiceProvider).syncCurrent();
     ref
         .read(cloudSyncStateProvider.notifier)
         .syncDailyBucket(BackupCodec.formatLocalDate(session.startTime));
@@ -52,6 +54,7 @@ class WorkoutSessionsNotifier extends Notifier<List<WorkoutSession>> {
     if (sessions.isEmpty) return;
     _db.insertWorkoutSessions(sessions);
     refresh();
+    ref.read(expenditureSyncServiceProvider).syncCurrent();
     final cloud = ref.read(cloudSyncStateProvider.notifier);
     final dates = {
       for (final s in sessions) BackupCodec.formatLocalDate(s.startTime),
@@ -66,6 +69,7 @@ class WorkoutSessionsNotifier extends Notifier<List<WorkoutSession>> {
     final removed = state.where((s) => s.id == id).firstOrNull;
     _db.deleteWorkoutSession(id);
     refresh();
+    ref.read(expenditureSyncServiceProvider).syncCurrent();
     if (removed != null) {
       ref
           .read(cloudSyncStateProvider.notifier)

@@ -302,12 +302,10 @@ class ExpenditureReplayRunner {
         DayIntakeClassification.partialLogSuspect ||
         DayIntakeClassification.unlogged => false,
       };
-      final isComplete =
-          explicitComplete != false &&
-          (classification == DayIntakeClassification.completeLogged ||
-              classification == DayIntakeClassification.intentionalFast ||
-              classification == DayIntakeClassification.wildcardChallengeDay ||
-              classification == DayIntakeClassification.partialLogSuspect);
+      // All replayed days are historical (`isToday: false`); calendar-day
+      // closure matches `ExpenditureSyncService` so unlogged gaps advance
+      // `_trailingAdherence7` and `_pWW`.
+      const isComplete = true;
 
       final bio = biometricsByDate[dStr];
       final workoutLoad = workoutsByDate[dStr] ?? 0.0;

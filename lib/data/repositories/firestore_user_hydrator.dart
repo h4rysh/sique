@@ -51,6 +51,15 @@ class CloudUserSnapshot {
 class FirestoreUserHydrator {
   const FirestoreUserHydrator._();
 
+  static String _fnv1aHex(String input) {
+    var hash = 0x811c9dc5;
+    for (final unit in input.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
   /// Applies [snapshot] into [db] inside a single SQLite transaction.
   /// Enforces negative custom food IDs and [BackupExportRepository.isRestorableSettingKey].
   static void applyCloudSnapshotToDatabase(
@@ -434,82 +443,127 @@ class FirestoreUserHydrator {
     }
 
     final remappedFoodIds = <int, int>{};
+    final usedUuids = <String>{};
     for (final entry in parsedEntries) {
-      final cf = entry.food;
-      final existingIdForUuid = cf.uuid.isNotEmpty
-          ? existingIdByUuid[cf.uuid]
-          : null;
-      final existingOwner = existingOwnerById[cf.id];
-      final collidesWithOtherRow =
-          existingUuidById.containsKey(cf.id) &&
-          (existingUuidById[cf.id] != cf.uuid ||
-              (existingOwner != null && existingOwner != userId));
-      final int assignedId;
-      if (existingIdForUuid != null) {
-        assignedId = existingIdForUuid;
-      } else if (cf.id >= 0 ||
-          cf.id < minSafeCustomId ||
-          collidesWithOtherRow) {
-        assignedId = nextSafeNegativeId--;
-      } else {
-        assignedId = cf.id;
-      }
-      if (assignedId != cf.id) {
-        remappedFoodIds[cf.id] = assignedId;
-      }
-      final trimmedUuid = cf.uuid.trim();
-      final safeUuid = trimmedUuid.isNotEmpty
-          ? (trimmedUuid.length > 200
-                ? trimmedUuid.substring(0, 200)
-                : trimmedUuid)
-          : 'custom_cloud_${assignedId.abs()}';
-      existingIdByUuid[safeUuid] = assignedId;
-      existingUuidById[assignedId] = safeUuid;
-      existingOwnerById[assignedId] = userId;
-      db.foodDao.insertFood(
-        FoodItem(
-          id: assignedId,
-          uuid: safeUuid,
-          name: cf.name,
-          category: cf.category,
-          region: cf.region,
-          caloriesPer100g: cf.caloriesPer100g,
-          proteinPer100g: cf.proteinPer100g,
-          carbsPer100g: cf.carbsPer100g,
-          fatPer100g: cf.fatPer100g,
-          fiberPer100g: cf.fiberPer100g,
-          iconSvg: cf.iconSvg,
-          source: cf.source,
-          aliases: cf.aliases,
-          isVerified: false,
-          dietTags: cf.dietTags,
-          allergenTags: cf.allergenTags,
-          tagsVerified: 0,
-          isSingleIngredient: cf.isSingleIngredient == 1 ? 1 : 0,
-        ),
-        userId: userId,
-        markDirty: false,
-      );
-      if (entry.hasPortionUnits) {
-        final delStmt = db.rawDb.prepare(
-          'DELETE FROM portion_units WHERE food_id = ?;',
+      try {
+        final cf = entry.food;
+        final trimmedUuid = cf.uuid.trim();
+        final baseUuid = trimmedUuid.isNotEmpty
+            ? (trimmedUuid.length > 200
+                  ? trimmedUuid.substring(0, 200)
+                  : trimmedUuid)
+            : 'custom_cloud_${cf.id.abs()}';
+        final scopedUuid =
+            'custom_u_${_fnv1aHex(userId)}_${_fnv1aHex(baseUuid)}';
+        final existingIdForUuid =
+            existingIdByUuid[baseUuid] ?? existingIdByUuid[scopedUuid];
+        final existingOwner = existingOwnerById[cf.id];
+        final collidesWithOtherRow =
+            existingUuidById.containsKey(cf.id) &&
+            (existingUuidById[cf.id] != baseUuid &&
+                    existingUuidById[cf.id] != scopedUuid ||
+                (existingOwner != null && existingOwner != userId));
+        final int assignedId;
+        if (existingIdForUuid != null) {
+          assignedId = existingIdForUuid;
+        } else if (cf.id >= 0 ||
+            cf.id < minSafeCustomId ||
+            collidesWithOtherRow) {
+          assignedId = nextSafeNegativeId--;
+        } else {
+          assignedId = cf.id;
+        }
+        if (assignedId != cf.id) {
+          remappedFoodIds[cf.id] = assignedId;
+        }
+        String safeUuid = scopedUuid;
+        final uuidLookup = db.rawDb.prepare(
+          'SELECT id, created_by_user_id FROM foods WHERE uuid = ? LIMIT 1;',
         );
         try {
-          delStmt.execute([assignedId]);
+          bool isAvailable(String candidate) {
+            if (usedUuids.contains(candidate)) return false;
+            final rows = uuidLookup.select([candidate]);
+            if (rows.isEmpty) return true;
+            final rowId = (rows.first['id'] as num?)?.toInt();
+            final rowOwner = rows.first['created_by_user_id'] as String?;
+            return rowId == assignedId &&
+                rowId != null &&
+                rowId < 0 &&
+                (rowOwner == null || rowOwner == userId);
+          }
+
+          if (isAvailable(baseUuid)) {
+            safeUuid = baseUuid;
+          } else if (isAvailable(scopedUuid)) {
+            safeUuid = scopedUuid;
+          } else {
+            var n = 1;
+            while (!isAvailable('${scopedUuid}_$n')) {
+              n++;
+            }
+            safeUuid = '${scopedUuid}_$n';
+          }
         } finally {
-          delStmt.close();
+          uuidLookup.close();
         }
-        for (final u in entry.units) {
-          db.foodDao.insertPortionUnit(
-            PortionUnit(
-              id: 0,
-              foodId: assignedId,
-              unitName: u.unitName,
-              gramWeight: u.gramWeight,
-              isDefault: u.isDefault,
-            ),
+        usedUuids.add(safeUuid);
+        existingIdByUuid[safeUuid] = assignedId;
+        existingUuidById[assignedId] = safeUuid;
+        existingOwnerById[assignedId] = userId;
+        db.foodDao.insertFood(
+          FoodItem(
+            id: assignedId,
+            uuid: safeUuid,
+            name: cf.name,
+            category: cf.category,
+            region: cf.region,
+            caloriesPer100g: cf.caloriesPer100g,
+            proteinPer100g: cf.proteinPer100g,
+            carbsPer100g: cf.carbsPer100g,
+            fatPer100g: cf.fatPer100g,
+            fiberPer100g: cf.fiberPer100g,
+            iconSvg: cf.iconSvg,
+            source: cf.source,
+            aliases: cf.aliases,
+            isVerified: false,
+            dietTags: cf.dietTags,
+            allergenTags: cf.allergenTags,
+            tagsVerified: 0,
+            isSingleIngredient: cf.isSingleIngredient == 1 ? 1 : 0,
+          ),
+          userId: userId,
+          markDirty: false,
+        );
+        if (entry.hasPortionUnits) {
+          final delStmt = db.rawDb.prepare(
+            'DELETE FROM portion_units WHERE food_id = ?;',
           );
+          try {
+            delStmt.execute([assignedId]);
+          } finally {
+            delStmt.close();
+          }
+          for (final u in entry.units) {
+            db.foodDao.insertPortionUnit(
+              PortionUnit(
+                id: 0,
+                foodId: assignedId,
+                unitName: u.unitName,
+                gramWeight: u.gramWeight,
+                isDefault: u.isDefault,
+              ),
+            );
+          }
         }
+      } catch (e, st) {
+        onSkipped?.call();
+        developer.log(
+          'Skipping custom_food that failed SQLite hydration',
+          name: 'FirestoreUserHydrator',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
     return remappedFoodIds;
@@ -569,6 +623,14 @@ class FirestoreUserHydrator {
               markDirty: false,
             );
           }
+          return;
+        }
+        if (k == 'active_coaching_program' &&
+            isRootDirty(SyncEntityType.rootProgram)) {
+          return;
+        }
+        if (k == 'onboarding_completed' &&
+            isRootDirty(SyncEntityType.rootOnboarding)) {
           return;
         }
         if (!settingsDirty &&

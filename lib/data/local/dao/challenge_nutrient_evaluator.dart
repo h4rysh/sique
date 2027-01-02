@@ -306,6 +306,7 @@ class ChallengeNutrientEvaluator {
     final nowIso = (referenceDate ?? DateTime.now()).toUtc().toIso8601String();
     CommonPreparedStatement? checkStmt;
     CommonPreparedStatement? upsertStmt;
+    CommonPreparedStatement? dirtyStmt;
     var changed = false;
     try {
       checkStmt = db.prepare('''
@@ -319,6 +320,20 @@ class ChallengeNutrientEvaluator {
           is_complete = 1,
           updated_at = excluded.updated_at;
       ''');
+      final hasDirtyDays = db
+          .select(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_dirty_days' LIMIT 1;",
+          )
+          .isNotEmpty;
+      if (hasDirtyDays) {
+        dirtyStmt = db.prepare('''
+          INSERT INTO pending_dirty_days (user_id, date, revision, updated_at)
+          VALUES (?, ?, 1, ?)
+          ON CONFLICT(user_id, date) DO UPDATE SET
+            revision = pending_dirty_days.revision + 1,
+            updated_at = excluded.updated_at;
+        ''');
+      }
       for (final d in dates) {
         final existing = checkStmt.select([uid, d]);
         final alreadyComplete =
@@ -326,12 +341,14 @@ class ChallengeNutrientEvaluator {
             (existing.first['is_complete'] as num).toInt() == 1;
         if (!alreadyComplete) {
           upsertStmt.execute([uid, d, nowIso]);
+          dirtyStmt?.execute([uid, d, nowIso]);
           changed = true;
         }
       }
     } finally {
       checkStmt?.close();
       upsertStmt?.close();
+      dirtyStmt?.close();
     }
     return changed;
   }

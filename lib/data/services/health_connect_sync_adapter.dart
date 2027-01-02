@@ -345,7 +345,11 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
               : maxSourceSteps;
 
           if (finalSteps > 0) {
-            result[dateKey] = (steps: finalSteps, stepSource: dominantSource);
+            final safeSteps = finalSteps.clamp(1, 200000);
+            final safeSource = dominantSource.length > 100
+                ? dominantSource.substring(0, 100)
+                : dominantSource;
+            result[dateKey] = (steps: safeSteps, stepSource: safeSource);
           }
         }
       }
@@ -486,12 +490,11 @@ class HealthConnectSyncAdapter implements HealthSyncAdapter {
     if (!_isAndroid || !endTime.isAfter(startTime)) return false;
     try {
       await _ensureConfigured();
-      await _health.delete(
+      return await _health.delete(
         type: HealthDataType.NUTRITION,
         startTime: startTime,
         endTime: endTime,
       );
-      return true;
     } catch (e, st) {
       developer.log(
         'One-time legacy Health Connect nutrition range delete failed',

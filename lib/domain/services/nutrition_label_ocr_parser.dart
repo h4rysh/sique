@@ -58,9 +58,11 @@ class NutritionLabelOcrParser {
   const NutritionLabelOcrParser._();
 
   static final RegExp _valueUnitToken = RegExp(
-    r'(\d+(?:[.,]\d+)?)[ \t]{0,4}(kcal|cal|kj|mg|mcg|µg|g|%)\b',
+    r'(\d+(?:[.,]\d+)?)[ \t]{0,4}(?:(kcal|cal|kj|mg|mcg|µg|g)\b|(%))',
   );
-  static final RegExp _bareNumberToken = RegExp(r'(\d+(?:[.,]\d+)?)');
+  static final RegExp _bareNumberToken = RegExp(
+    r'(\d+(?:[.,]\d+)?)(?![\d]|[.,]\d|[ \t]*%)',
+  );
 
   /// Extracts serving size in grams/ml with safe precedence:
   /// 1. Parenthetical metric `(28g)` / `(240 ml)`
@@ -110,11 +112,13 @@ class NutritionLabelOcrParser {
   /// mentioning "per serving" do not trigger dual-column parsing.
   /// Returns `0` if `per 100` is column 0, `1` if `per 100` is column 1, or `null`.
   static int? _detectDualColumnPer100Index(String lower) {
+    final serveRe = RegExp(r'per\s+serv(?:ing|e)\b');
     for (final line in lower.split('\n')) {
       final trimmed = line.trim();
       if (trimmed.isEmpty) continue;
       final p100 = trimmed.indexOf('per 100');
-      final pServ = trimmed.indexOf('per serving');
+      final serveMatch = serveRe.firstMatch(trimmed);
+      final pServ = serveMatch?.start ?? -1;
       if (p100 >= 0 && pServ >= 0 && p100 != pServ) {
         return p100 < pServ ? 0 : 1;
       }
@@ -127,9 +131,18 @@ class NutritionLabelOcrParser {
     bool energyMode = false,
     bool isDualColumn = false,
   }) {
+    var scanSlice = lineAfterLabel;
+    if (!isDualColumn) {
+      final nextWord = RegExp(
+        r'\b(?!kcal\b|cal\b|kj\b|mg\b|mcg\b|µg\b|ug\b|g\b|ml\b|oz\b)[a-zA-Z]{2,}',
+      ).firstMatch(scanSlice);
+      if (nextWord != null) {
+        scanSlice = scanSlice.substring(0, nextWord.start);
+      }
+    }
     final pairs = <({double value, String unit})>[];
-    for (final m in _valueUnitToken.allMatches(lineAfterLabel)) {
-      final unit = m.group(2)!;
+    for (final m in _valueUnitToken.allMatches(scanSlice)) {
+      final unit = m.group(2) ?? m.group(3)!;
       if (unit == '%') continue; // Ignore %DV tokens.
       final val = double.tryParse(m.group(1)!.replaceAll(',', '.'));
       if (val == null || !val.isFinite) continue;
@@ -149,7 +162,7 @@ class NutritionLabelOcrParser {
       if (!isDualColumn) {
         final leadingBare = RegExp(
           r'^\s*(\d+(?:[.,]\d+)?)(?![a-zA-Z%])',
-        ).firstMatch(lineAfterLabel);
+        ).firstMatch(scanSlice);
         if (leadingBare != null) {
           final val = double.tryParse(
             leadingBare.group(1)!.replaceAll(',', '.'),
@@ -160,7 +173,7 @@ class NutritionLabelOcrParser {
         }
       }
       final bare = <({double value, String unit})>[];
-      for (final m in _bareNumberToken.allMatches(lineAfterLabel)) {
+      for (final m in _bareNumberToken.allMatches(scanSlice)) {
         final val = double.tryParse(m.group(1)!.replaceAll(',', '.'));
         if (val != null && val.isFinite) {
           bare.add((value: val, unit: ''));
@@ -170,7 +183,7 @@ class NutritionLabelOcrParser {
     }
     if (pairs.isNotEmpty) return pairs;
 
-    for (final m in _bareNumberToken.allMatches(lineAfterLabel)) {
+    for (final m in _bareNumberToken.allMatches(scanSlice)) {
       final val = double.tryParse(m.group(1)!.replaceAll(',', '.'));
       if (val != null && val.isFinite) {
         pairs.add((value: val, unit: ''));
@@ -179,7 +192,7 @@ class NutritionLabelOcrParser {
     return pairs;
   }
 
-  static ({double value, String unit})? _pickColumn(
+  static ({double value, String unit, String? labelUnit})? _pickColumn(
     String lower,
     RegExp labelPattern,
     int? per100Col, {
@@ -195,11 +208,11 @@ class NutritionLabelOcrParser {
         isDualColumn: per100Col != null,
       );
       if (tokens.isEmpty) continue;
-      if (per100Col != null && tokens.length >= 2) {
-        final idx = per100Col.clamp(0, tokens.length - 1);
-        return tokens[idx];
-      }
-      return tokens.first;
+      final labelUnit = match.groupCount >= 1 ? match.group(1) : null;
+      final picked = (per100Col != null && tokens.length >= 2)
+          ? tokens[per100Col.clamp(0, tokens.length - 1)]
+          : tokens.first;
+      return (value: picked.value, unit: picked.unit, labelUnit: labelUnit);
     }
     return null;
   }
@@ -227,14 +240,6 @@ class NutritionLabelOcrParser {
     final energyPattern = RegExp(
       '(?:energy|calories?)(?:[ \\t]{0,6}\\((kcal|cal|kj)\\))?[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?',
     );
-    String? energyLabelUnit;
-    for (final line in lower.split('\n')) {
-      final m = energyPattern.firstMatch(line);
-      if (m != null) {
-        energyLabelUnit = m.group(1);
-        break;
-      }
-    }
     final energyToken = _pickColumn(
       lower,
       energyPattern,
@@ -244,7 +249,7 @@ class NutritionLabelOcrParser {
     final resolvedEnergyUnit =
         (energyToken != null && energyToken.unit.isNotEmpty)
         ? energyToken.unit
-        : (energyLabelUnit ?? '');
+        : (energyToken?.labelUnit ?? '');
     final kcal = energyToken == null
         ? null
         : (resolvedEnergyUnit == 'kj'
@@ -257,6 +262,8 @@ class NutritionLabelOcrParser {
       if (isDualColumn) {
         return _pickColumn(lower, lineLabel, per100Col)?.value;
       }
+      final lineResult = _pickColumn(lower, lineLabel, null);
+      if (lineResult != null) return lineResult.value;
       final m = inlinePattern.firstMatch(lower);
       if (m == null) return null;
       return double.tryParse(m.group(1)!.replaceAll(',', '.'));
@@ -264,13 +271,13 @@ class NutritionLabelOcrParser {
 
     final protein = pickNutrient(
       RegExp(
-        'protein$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)[ \\t]{0,4}g?',
+        'protein$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)(?![\\d]|[.,]\\d|[ \\t]*%)[ \\t]{0,4}g?',
       ),
       RegExp('protein$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?'),
     );
     final carbs = pickNutrient(
       RegExp(
-        '(?:total[ \\t]{1,8})?carb(?:ohydrate)?s?$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)[ \\t]{0,4}g?',
+        '(?:total[ \\t]{1,8})?carb(?:ohydrate)?s?$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)(?![\\d]|[.,]\\d|[ \\t]*%)[ \\t]{0,4}g?',
       ),
       RegExp(
         '(?:total[ \\t]{1,8})?carb(?:ohydrate)?s?$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?',
@@ -280,7 +287,7 @@ class NutritionLabelOcrParser {
     final fat =
         pickNutrient(
           RegExp(
-            'total[ \\t]{1,8}fat$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)[ \\t]{0,4}g?',
+            'total[ \\t]{1,8}fat$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)(?![\\d]|[.,]\\d|[ \\t]*%)[ \\t]{0,4}g?',
           ),
           RegExp(
             'total[ \\t]{1,8}fat$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?',
@@ -288,7 +295,7 @@ class NutritionLabelOcrParser {
         ) ??
         pickNutrient(
           RegExp(
-            '(?<!saturated[ \\t])(?<!trans[ \\t])(?<!monounsaturated[ \\t])(?<!polyunsaturated[ \\t])(?<!mono[ \\t])(?<!poly[ \\t])\\bfat$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)[ \\t]{0,4}g?',
+            '(?<!saturated[ \\t])(?<!trans[ \\t])(?<!monounsaturated[ \\t])(?<!polyunsaturated[ \\t])(?<!mono[ \\t])(?<!poly[ \\t])\\bfat$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)(?![\\d]|[.,]\\d|[ \\t]*%)[ \\t]{0,4}g?',
           ),
           RegExp(
             '(?<!saturated[ \\t])(?<!trans[ \\t])(?<!monounsaturated[ \\t])(?<!polyunsaturated[ \\t])(?<!mono[ \\t])(?<!poly[ \\t])\\bfat$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?',
@@ -297,7 +304,7 @@ class NutritionLabelOcrParser {
     final fiber =
         pickNutrient(
           RegExp(
-            '(?:dietary[ \\t]{1,8})?fib(?:er|re)$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)[ \\t]{0,4}g?',
+            '(?:dietary[ \\t]{1,8})?fib(?:er|re)$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?(\\d+(?:[.,]\\d+)?)(?![\\d]|[.,]\\d|[ \\t]*%)[ \\t]{0,4}g?',
           ),
           RegExp(
             '(?:dietary[ \\t]{1,8})?fib(?:er|re)$optUnit[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?',
@@ -308,28 +315,18 @@ class NutritionLabelOcrParser {
     final sodiumPattern = RegExp(
       'sodium(?:[ \\t]{0,6}\\((mg|g)\\))?[ \\t]{0,16}(?:[:\\-][ \\t]{0,16})?',
     );
-    String? sodiumLabelUnit;
-    for (final line in lower.split('\n')) {
-      final m = sodiumPattern.firstMatch(line);
-      if (m != null) {
-        sodiumLabelUnit = m.group(1);
-        break;
-      }
-    }
-    final sodiumToken = isDualColumn
-        ? _pickColumn(lower, sodiumPattern, per100Col)
-        : null;
+    final sodiumToken = _pickColumn(lower, sodiumPattern, per100Col);
     double? sodium;
     if (sodiumToken != null) {
       final resolvedSodiumUnit = sodiumToken.unit.isNotEmpty
           ? sodiumToken.unit
-          : (sodiumLabelUnit ?? '');
+          : (sodiumToken.labelUnit ?? '');
       sodium = resolvedSodiumUnit == 'g'
           ? sodiumToken.value * 1000.0
           : sodiumToken.value;
     } else {
       final sodiumMatch = RegExp(
-        r'sodium(?:[ \t]{0,6}\((mg|g)\))?[ \t]{0,16}(?:[:\-][ \t]{0,16})?(\d+(?:[.,]\d+)?)[ \t]{0,4}(mg|g)?',
+        r'sodium(?:[ \t]{0,6}\((mg|g)\))?[ \t]{0,16}(?:[:\-][ \t]{0,16})?(\d+(?:[.,]\d+)?)(?![\d]|[.,]\d|[ \t]*%)[ \t]{0,4}(mg|g)?',
       ).firstMatch(lower);
       final rawSodium = sodiumMatch != null
           ? double.tryParse(sodiumMatch.group(2)!.replaceAll(',', '.'))

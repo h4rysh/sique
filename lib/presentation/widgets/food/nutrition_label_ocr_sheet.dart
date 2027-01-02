@@ -188,7 +188,17 @@ class _NutritionLabelOcrSheetState extends State<NutritionLabelOcrSheet> {
                               ],
                             ),
                           ),
-                          if (_preview!.hasSuspiciousValues) ...[
+                          if (_preview!.caloriesPer100g > 1000.0) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Calories exceed 1,000 kcal/100g — check serving size or edit label text before saving.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: context.sc.errorText,
+                              ),
+                            ),
+                          ] else if (_preview!.hasSuspiciousValues) ...[
                             const SizedBox(height: 4),
                             Text(
                               'Values look unusually high — verify label text and serving size before saving.',
@@ -206,12 +216,17 @@ class _NutritionLabelOcrSheetState extends State<NutritionLabelOcrSheet> {
                 ],
                 const SizedBox(height: 14),
                 ElevatedButton(
-                  onPressed: _preview == null
+                  onPressed:
+                      _preview == null || _preview!.caloriesPer100g > 1000.0
                       ? null
                       : () {
-                          final code = widget.barcode.isEmpty
-                              ? 'ocr_${clock.now().millisecondsSinceEpoch}'
-                              : widget.barcode;
+                          final trimmed = widget.barcode.trim();
+                          final isValidCode = RegExp(
+                            r'^[a-zA-Z0-9_-]{4,32}$',
+                          ).hasMatch(trimmed);
+                          final code = isValidCode
+                              ? trimmed
+                              : 'ocr_${clock.now().millisecondsSinceEpoch}';
                           widget.onParsed(_preview!.toBarcodeProduct(code));
                           Navigator.of(context).pop();
                         },

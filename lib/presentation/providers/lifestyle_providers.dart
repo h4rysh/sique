@@ -15,6 +15,7 @@ import 'package:sique/presentation/providers/food_log_providers.dart';
 import 'package:sique/presentation/providers/profile_providers.dart';
 import 'package:sique/presentation/providers/strategy_providers.dart';
 import 'package:sique/presentation/providers/weight_providers.dart';
+import 'package:sique/presentation/providers/workout_providers.dart';
 
 // ============================================================================
 // Intermittent Fasting Providers
@@ -42,11 +43,16 @@ class FastingSessionNotifier extends Notifier<FastingSession?> {
       state: 'active',
     );
 
-    db.fastingDao.startFast(session);
+    final concludedDates = db.fastingDao.startFast(session);
     state = session;
-    ref
-        .read(cloudSyncStateProvider.notifier)
-        .syncDailyBucket(BackupCodec.formatLocalDate(start));
+    final syncDates = <String>{
+      BackupCodec.formatLocalDate(start),
+      ...concludedDates,
+    };
+    final cloud = ref.read(cloudSyncStateProvider.notifier);
+    for (final dateStr in syncDates) {
+      cloud.syncDailyBucket(dateStr);
+    }
   }
 
   void endFast({bool completed = true}) {
@@ -86,9 +92,9 @@ class BodyMeasurementsNotifier extends Notifier<List<BodyMeasurementEntry>> {
 
   void saveMeasurement(BodyMeasurementEntry entry) {
     final db = ref.read(databaseProvider);
-    db.bodyMeasurementsDao.upsertMeasurement(entry);
+    final resolved = db.bodyMeasurementsDao.upsertMeasurement(entry);
     loadRecent();
-    ref.read(cloudSyncStateProvider.notifier).syncBodyMeasurement(entry);
+    ref.read(cloudSyncStateProvider.notifier).syncBodyMeasurement(resolved);
   }
 
   void deleteMeasurement(String id) {
@@ -154,6 +160,7 @@ class WeeklyChallengesNotifier extends Notifier<List<WeeklyChallengeModel>> {
     ref.listen(weightLogsProvider, (_, __) => syncFromLogs());
     ref.listen(bodyMeasurementsProvider, (_, __) => syncFromLogs());
     ref.listen(fastingSessionProvider, (_, __) => syncFromLogs());
+    ref.listen(workoutSessionsProvider, (_, __) => syncFromLogs());
     ref.listen<int>(biometricsRevisionProvider, (_, __) => syncFromLogs());
     ref.listen(dayCompletionsProvider, (_, __) => syncFromLogs());
     ref.listen<int>(

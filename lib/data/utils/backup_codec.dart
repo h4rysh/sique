@@ -41,10 +41,18 @@ class BackupCodec {
   static const int maxDailyBiometrics = 10000;
   static const int maxCustomFoods = 5000;
 
-  static final RegExp _isoDateRegex = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  static final RegExp _isoDateRegex = RegExp(
+    r'^(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$',
+  );
 
-  static bool _isValidIsoDate(Object? raw) =>
-      raw is String && _isoDateRegex.hasMatch(raw);
+  static bool _isValidIsoDate(Object? raw) {
+    if (raw is! String || !_isoDateRegex.hasMatch(raw)) return false;
+    final y = int.parse(raw.substring(0, 4));
+    final m = int.parse(raw.substring(5, 7));
+    final d = int.parse(raw.substring(8, 10));
+    final dt = DateTime.utc(y, m, d);
+    return dt.year == y && dt.month == m && dt.day == d;
+  }
 
   static num? _asNum(Object? raw) => raw is num ? raw : null;
 
@@ -446,8 +454,24 @@ class BackupCodec {
         );
       }
       for (final item in list) {
-        if (item is Map<String, dynamic> && item['date'] is String) {
-          dailyBiometrics.add(DailyBiometricsEntry.fromMap(item));
+        if (item is Map<String, dynamic> &&
+            item['date'] is String &&
+            _isValidIsoDate(item['date'] as String)) {
+          final entry = DailyBiometricsEntry.fromMap(item);
+          final safeSteps = entry.steps?.clamp(0, 200000);
+          final safeSource =
+              entry.stepSource != null && entry.stepSource!.length > 100
+              ? entry.stepSource!.substring(0, 100)
+              : entry.stepSource;
+          dailyBiometrics.add(
+            DailyBiometricsEntry(
+              date: entry.date,
+              userId: entry.userId,
+              steps: safeSteps,
+              stepSource: safeSource,
+              updatedAt: entry.updatedAt,
+            ),
+          );
         }
       }
     }
@@ -576,8 +600,16 @@ class BackupCodec {
           350.0,
           fallback: 70.0,
         ),
-        note: map['note'] as String?,
-        source: map['source'] as String? ?? 'manual',
+        note: map['note'] is String
+            ? ((map['note'] as String).length > 1000
+                  ? (map['note'] as String).substring(0, 1000)
+                  : map['note'] as String)
+            : null,
+        source: map['source'] is String
+            ? ((map['source'] as String).length > 100
+                  ? (map['source'] as String).substring(0, 100)
+                  : map['source'] as String)
+            : 'manual',
       );
 
   // --- Food Log Mapping ---

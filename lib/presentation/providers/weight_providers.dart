@@ -35,12 +35,9 @@ class WeightLogsNotifier extends Notifier<List<ScaleWeightEntry>> {
     _db.insertWeightLog(date, weightKg, note, source: source);
     refresh();
     ref.invalidate(userProfileProvider);
-    final updatedProfile = ref.read(userProfileProvider);
-    ref
-        .read(weeklyMacroProgramProvider.notifier)
-        .regenerateFromProfile(updatedProfile);
     ref.read(expenditureSyncServiceProvider).syncCurrent();
     ref.read(notificationReconcilerProvider)();
+    ref.read(cloudSyncStateProvider.notifier).syncRootState();
     final parsedDate = DateTime.tryParse(date);
     if (parsedDate != null) {
       ref
@@ -60,12 +57,9 @@ class WeightLogsNotifier extends Notifier<List<ScaleWeightEntry>> {
     _db.deleteWeightLogForDate(date);
     refresh();
     ref.invalidate(userProfileProvider);
-    final updatedProfile = ref.read(userProfileProvider);
-    ref
-        .read(weeklyMacroProgramProvider.notifier)
-        .regenerateFromProfile(updatedProfile);
     ref.read(expenditureSyncServiceProvider).syncCurrent();
     ref.read(notificationReconcilerProvider)();
+    ref.read(cloudSyncStateProvider.notifier).syncRootState();
     ref.read(cloudSyncStateProvider.notifier).deleteWeightLog(date);
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'package:sique/data/local/sync_entity_types.dart';
+import 'package:sique/data/repositories/backup_export_repository.dart';
 import 'package:sqlite3/common.dart';
 
 /// Data Access Object managing key-value application settings in `app_settings` scoped by user_id.
@@ -93,9 +94,7 @@ class SettingsDao {
           entityType: SyncEntityType.rootProgram,
           entityId: SyncEntityType.rootSingletonId,
         );
-      } else if (!bareKey.startsWith('hc_') &&
-          bareKey != 'bundled_catalog_version' &&
-          bareKey != 'last_rebalance_week_signature') {
+      } else if (BackupExportRepository.isRestorableSettingKey(bareKey)) {
         SyncEntityType.markDirty(
           _db,
           userId: uid,

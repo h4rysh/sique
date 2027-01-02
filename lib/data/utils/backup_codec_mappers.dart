@@ -134,24 +134,31 @@ class _BackupSecondaryMappers {
     );
   }
 
-  static WaterLog waterLogFromMap(Map<String, dynamic> m) => WaterLog(
-    userId: m['user_id'] is String ? m['user_id'] as String : 'default_user',
-    date: BackupCodec._asRequiredString(m['date'], 'waterLog.date'),
-    amountMl: BackupCodec._clampFinite(
-      BackupCodec._asNum(m['amount_ml']),
-      0.0,
-      20000.0,
-    ).round(),
-    loggedAt:
-        DateTime.tryParse(m['logged_at']?.toString() ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0),
-    syncUuid: m['sync_uuid'] is String && (m['sync_uuid'] as String).isNotEmpty
-        ? m['sync_uuid'] as String
-        : null,
-    updatedAt: m['updated_at'] != null
-        ? DateTime.tryParse(m['updated_at'].toString())
-        : null,
-  );
+  static WaterLog waterLogFromMap(Map<String, dynamic> m) {
+    final rawDate = BackupCodec._asRequiredString(m['date'], 'waterLog.date');
+    if (!BackupCodec._isValidIsoDate(rawDate)) {
+      throw FormatException('Invalid waterLog.date: $rawDate');
+    }
+    return WaterLog(
+      userId: m['user_id'] is String ? m['user_id'] as String : 'default_user',
+      date: rawDate,
+      amountMl: BackupCodec._clampFinite(
+        BackupCodec._asNum(m['amount_ml']),
+        0.0,
+        20000.0,
+      ).round(),
+      loggedAt:
+          DateTime.tryParse(m['logged_at']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      syncUuid:
+          m['sync_uuid'] is String && (m['sync_uuid'] as String).isNotEmpty
+          ? m['sync_uuid'] as String
+          : null,
+      updatedAt: m['updated_at'] != null
+          ? DateTime.tryParse(m['updated_at'].toString())
+          : null,
+    );
+  }
 
   static Map<String, dynamic> fastingSessionToMap(FastingSession f) => {
     'id': f.id,
@@ -238,12 +245,12 @@ class _BackupSecondaryMappers {
       totalWeightG: BackupCodec._clampOptionalFinite(
         BackupCodec._asNum(m['total_weight_g']),
         0.1,
-        100000.0,
+        50000.0,
       ),
       cookedWeightG: BackupCodec._clampOptionalFinite(
         BackupCodec._asNum(m['cooked_weight_g']),
         0.1,
-        100000.0,
+        50000.0,
       ),
       prepInstructions: m['prep_instructions'] is String
           ? m['prep_instructions'] as String

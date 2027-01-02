@@ -119,11 +119,17 @@ class DailyFoodLogsNotifier extends Notifier<List<FoodLogEntry>> {
     return _db.getFoodLogsForDate(_date);
   }
 
-  void _notifyMutation() {
+  void _notifyMutation({Iterable<String>? affectedDates}) {
     if (!ref.mounted) return;
     ref.read(foodLogsRevisionProvider.notifier).bump();
     ref.read(expenditureSyncServiceProvider).syncCurrent();
-    ref.read(cloudSyncStateProvider.notifier).syncDailyBucket(_date);
+    final cloud = ref.read(cloudSyncStateProvider.notifier);
+    final dates = <String>{_date, ...?affectedDates};
+    for (final d in dates) {
+      if (d.isNotEmpty) {
+        cloud.syncDailyBucket(d);
+      }
+    }
     ref.read(notificationReconcilerProvider)();
   }
 
@@ -138,14 +144,34 @@ class DailyFoodLogsNotifier extends Notifier<List<FoodLogEntry>> {
       recordLoggedEntryIds(ref, [id]);
     }
     refresh();
-    _notifyMutation();
+    _notifyMutation(affectedDates: [entry.date]);
     return id;
   }
 
+  Set<String> _datesForLogIds(Iterable<int> ids) {
+    final idList = ids.toSet().toList(growable: false);
+    if (idList.isEmpty) return const {};
+    final placeholders = List.filled(idList.length, '?').join(',');
+    final stmt = _db.rawDb.prepare(
+      'SELECT DISTINCT date FROM food_logs WHERE user_id = ? AND id IN ($placeholders);',
+    );
+    try {
+      final rows = stmt.select([_db.currentUserId, ...idList]);
+      return {
+        for (final row in rows)
+          if (row['date'] is String && (row['date'] as String).isNotEmpty)
+            row['date'] as String,
+      };
+    } finally {
+      stmt.close();
+    }
+  }
+
   void deleteFood(int id) {
+    final dates = _datesForLogIds([id]);
     _db.deleteFoodLog(id);
     refresh();
-    _notifyMutation();
+    _notifyMutation(affectedDates: dates.isNotEmpty ? dates : null);
   }
 
   void removeEntry(int? id) {
@@ -157,17 +183,18 @@ class DailyFoodLogsNotifier extends Notifier<List<FoodLogEntry>> {
   /// Removes multiple food log entries by ID in one refresh/sync cycle.
   void removeEntries(List<int> ids) {
     if (ids.isEmpty) return;
+    final dates = _datesForLogIds(ids);
     for (final id in ids) {
       _db.deleteFoodLog(id);
     }
     refresh();
-    _notifyMutation();
+    _notifyMutation(affectedDates: dates);
   }
 
   int restoreEntry(FoodLogEntry entry) {
     final id = _db.restoreFoodLog(entry);
     refresh();
-    _notifyMutation();
+    _notifyMutation(affectedDates: [entry.date]);
     return id;
   }
 
@@ -231,7 +258,7 @@ class DailyFoodLogsNotifier extends Notifier<List<FoodLogEntry>> {
       recordLoggedEntryIds(ref, insertedIds);
     }
     refresh();
-    _notifyMutation();
+    _notifyMutation(affectedDates: entriesToCopy.map((e) => e.date));
     return insertedIds;
   }
 
@@ -244,7 +271,7 @@ class DailyFoodLogsNotifier extends Notifier<List<FoodLogEntry>> {
       recordLoggedEntryIds(ref, insertedIds);
     }
     refresh();
-    _notifyMutation();
+    _notifyMutation(affectedDates: entries.map((e) => e.date));
     return insertedIds;
   }
 
@@ -321,9 +348,10 @@ class DailyFoodLogsNotifier extends Notifier<List<FoodLogEntry>> {
       loggedAt: loggedAt,
       iconSvg: food.iconSvg,
     );
+    final oldDates = _datesForLogIds([id]);
     _db.updateFoodLog(updated);
     refresh();
-    _notifyMutation();
+    _notifyMutation(affectedDates: [...oldDates, updated.date]);
   }
 
   /// Batch-inserts multiple pre-built entries atomically so downstream Kalman

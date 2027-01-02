@@ -58,7 +58,7 @@ class WeightDao {
     }
 
     // Synchronize user_profile.current_weight to the latest logged scale weight
-    _syncUserProfileWeight(userId: uid);
+    _syncUserProfileWeight(userId: uid, markDirty: markDirty);
 
     if (markDirty) {
       SyncEntityType.clearPendingDelete(
@@ -77,7 +77,7 @@ class WeightDao {
   }
 
   /// Synchronizes user_profile.current_weight with the most recent scale weight entry.
-  void _syncUserProfileWeight({String? userId}) {
+  void _syncUserProfileWeight({String? userId, bool markDirty = true}) {
     final uid = userId ?? effectiveUserId;
     try {
       final stmt = _db.prepare('''
@@ -93,6 +93,14 @@ class WeightDao {
       ''');
       try {
         stmt.execute([uid, uid, uid, uid]);
+        if (markDirty && _db.updatedRows > 0) {
+          SyncEntityType.markDirty(
+            _db,
+            userId: uid,
+            entityType: SyncEntityType.rootProfile,
+            entityId: SyncEntityType.rootSingletonId,
+          );
+        }
       } finally {
         stmt.close();
       }

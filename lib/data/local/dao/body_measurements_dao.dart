@@ -20,13 +20,31 @@ class BodyMeasurementsDao {
   String get effectiveUserId =>
       _userIdProvider != null ? _userIdProvider!() : userId;
 
-  /// Inserts or updates body measurements for a specific date.
-  void upsertMeasurement(
+  /// Inserts or updates body measurements for a specific date, preserving the
+  /// canonical existing row `id` when `(user_id, date)` already exists so
+  /// SQLite and Firestore document IDs never diverge. Returns the resolved entry.
+  BodyMeasurementEntry upsertMeasurement(
     BodyMeasurementEntry entry, {
     String? userId,
     bool markDirty = true,
   }) {
     final uid = userId ?? effectiveUserId;
+    var resolvedId = entry.id;
+    final lookup = _db.prepare(
+      'SELECT id FROM body_measurements WHERE user_id = ? AND date = ? LIMIT 1;',
+    );
+    try {
+      final rows = lookup.select([uid, entry.dateString]);
+      if (rows.isNotEmpty) {
+        final existingId = rows.first['id'] as String?;
+        if (existingId != null && existingId.isNotEmpty) {
+          resolvedId = existingId;
+        }
+      }
+    } finally {
+      lookup.close();
+    }
+
     final stmt = _db.prepare('''
       INSERT INTO body_measurements (
         id, user_id, date, waist_cm, hips_cm, chest_cm, neck_cm,
@@ -47,7 +65,7 @@ class BodyMeasurementsDao {
 
     try {
       stmt.execute([
-        entry.id,
+        resolvedId,
         uid,
         entry.dateString,
         entry.waistCm,
@@ -70,15 +88,16 @@ class BodyMeasurementsDao {
         _db,
         userId: uid,
         entityType: SyncEntityType.bodyMeasurement,
-        entityId: entry.id,
+        entityId: resolvedId,
       );
       SyncEntityType.markDirty(
         _db,
         userId: uid,
         entityType: SyncEntityType.bodyMeasurement,
-        entityId: entry.id,
+        entityId: resolvedId,
       );
     }
+    return resolvedId == entry.id ? entry : entry.copyWith(id: resolvedId);
   }
 
   /// Retrieves measurement for a specific date, or null if unlogged.

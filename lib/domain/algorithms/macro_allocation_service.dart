@@ -221,7 +221,8 @@ class MacroAllocationService {
 
     // Bounded exact residual minimization so |4P + 9F + 4C - calories| is minimized
     // without oscillating when keto hits the carb cap.
-    final maxCarb = style == MacroProgramStyle.keto
+    final maxCarb =
+        (style == MacroProgramStyle.keto && carbShareOverride == null)
         ? ketoCarbCapGrams
         : (style == MacroProgramStyle.lowCarb && carbShareOverride == null
               ? lowCarbCapGrams

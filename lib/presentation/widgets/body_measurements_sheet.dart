@@ -442,8 +442,12 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
       );
     }
 
+    final existing = ref
+        .read(databaseProvider)
+        .bodyMeasurementsDao
+        .getMeasurementForDate(entryDate);
     final entry = BodyMeasurementEntry(
-      id: 'bm_${now.millisecondsSinceEpoch}',
+      id: existing?.id ?? 'bm_${now.millisecondsSinceEpoch}',
       date: entryDate,
       waistCm: waist,
       neckCm: neck,

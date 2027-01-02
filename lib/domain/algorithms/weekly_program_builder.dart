@@ -436,7 +436,7 @@ class WeeklyProgramBuilder {
 
     return rebalancedTemplate.copyWith(
       days: mergedDays,
-      dailyAverageCalories: safeRemainingDaily,
+      dailyAverageCalories: safeBaselineDaily,
     );
   }
 }

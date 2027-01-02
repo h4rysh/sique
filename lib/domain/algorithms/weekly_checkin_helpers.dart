@@ -146,12 +146,16 @@ class WeeklyCheckInHelpers {
               expenditureKcal: expenditureKcal,
               previousAvgCalories: currentProgram.dailyAverageCalories,
             );
+        final currentAvg = currentProgram.dailyAverageCalories;
         final upperBound = math.max(
           profile.calorieFloor,
           expenditureKcal.roundToDouble(),
         );
-        final softenedCalories = rawSoftenedCals
-            .clamp(profile.calorieFloor, upperBound)
+        final softenedCalories = math
+            .max(
+              currentAvg,
+              rawSoftenedCals.clamp(profile.calorieFloor, upperBound),
+            )
             .roundToDouble();
         final insight =
             '14-day weight loss '
