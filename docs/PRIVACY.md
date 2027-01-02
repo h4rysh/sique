@@ -14,7 +14,7 @@
 - Account identity metadata (user ID, email address, display name) is used solely to authenticate your session and isolate your `users/{uid}` cloud subtree.
 
 ## 3. Google Health Connect Integration
-- When granted permission by the user, Sique interacts with Android Health Connect locally to read **exercise/workout sessions**, **smart scale body weight readings**, and **daily steps**.
+- When granted permission by the user, Sique interacts with Android Health Connect locally to read **smart scale body weight readings** and **daily steps** (plus optional historical read access via `READ_HEALTH_DATA_HISTORY` for records older than 30 days, such as 90-day lookbacks).
 - Sique does **not** request permission for or read **sleep** data from Health Connect.
 - Sique does not write to external health platforms unless you explicitly enable optional nutrition summary write-back (`WRITE_NUTRITION`).
 

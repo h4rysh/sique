@@ -51,7 +51,7 @@ class DatabaseMigrations {
       return false;
     }
 
-    // 3. Fresh-install fast-path (avoids running v1..v11 DDL/rebuilds)
+    // 3. Fresh-install fast-path (avoids running v1..v12 DDL/rebuilds)
     if (currentDbVersion == 0) {
       _runStep(db, currentVersion, _applyFreshV12Schema);
       return true;
@@ -180,12 +180,12 @@ class DatabaseMigrations {
     }
   }
 
-  /// Fresh-install schema fast-path creating the complete v11 schema in one transaction.
+  /// Fresh-install schema fast-path creating the complete v12 schema in one transaction.
   static void _applyFreshV12Schema(CommonDatabase db) {
     for (final statement in DatabaseSchema.allCreateStatements) {
       db.execute(statement);
     }
-    // Match v4 index cleanup so fresh DBs stay identical to incremental v1->v11 DBs.
+    // Match v4 index cleanup so fresh DBs stay identical to incremental v1->v12 DBs.
     db.execute('DROP INDEX IF EXISTS idx_food_logs_date;');
     db.execute('DROP INDEX IF EXISTS idx_weight_logs_date;');
     db.execute('DROP INDEX IF EXISTS idx_day_completions_date;');

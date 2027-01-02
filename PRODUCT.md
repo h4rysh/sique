@@ -20,13 +20,13 @@ Local-first SQLite privacy paired with a verified Indian (ICMR-NIN IFCT 2017) an
 
 ## Operating Context
 
-Daily mobile food logging (timeline, search, barcode scan, nutrition-label OCR, recipes, quick-add), morning scale weight check-ins, weekly Strategy check-in reviews, and background Health Connect workout and weight sync.
+Daily mobile food logging (timeline, search, barcode scan, nutrition-label OCR, recipes, quick-add), morning scale weight check-ins, weekly Strategy check-in reviews, and background Health Connect weight and step sync.
 
 ## Capabilities and Constraints
 
-- Flutter / Dart Android application (`com.h4rysh.sique`, see `pubspec.yaml` for current version; currently `5.4.0+60`).
-- Local-first SQLite v11 persistence with optional Google Sign-In, Firestore cloud sync, and encrypted backup/restore.
-- Google Health Connect read integration for workouts and scale weight.
+- Flutter / Dart Android application (`com.h4rysh.sique`, see `pubspec.yaml` for current version; currently `5.8.0+66`).
+- Local-first SQLite v12 persistence with optional Google Sign-In, Firestore cloud sync, and encrypted backup/restore.
+- Google Health Connect integration for reading scale weight and daily steps, plus optional nutrition summary write-back (`WRITE_NUTRITION`).
 - Zero hardcoded secrets and zero `// ignore` analyzer suppressions in `lib/`.
 - Native Android ergonomics: `>=48dp` touch targets, edge-to-edge safe areas, and predictive Back (`PopScope`) across multi-step flows.
 
@@ -38,7 +38,7 @@ Daily mobile food logging (timeline, search, barcode scan, nutrition-label OCR, 
 
 ## Evidence on Hand
 
-- 1,069 passing automated unit/widget/integration tests and refreshed real-icon golden previews under `test/presentation/goldens/`.
+- 1,430+ passing automated unit/widget/integration tests and refreshed real-icon golden previews under `test/presentation/goldens/`.
 - Technical and UX documentation: `docs/archive/UI_UX_AUDIT.md`, `docs/PRIVACY.md`, `docs/ALGORITHMS.md`, `docs/ARCHITECTURE.md`, and `docs/TEXT_SCALING.md`.
 - No published user testimonials, ratings, or press quotes exist — never fabricate them.
 
