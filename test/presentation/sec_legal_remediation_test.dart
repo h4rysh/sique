@@ -159,13 +159,15 @@ void main() {
     });
 
     test(
-      'docs/PRIVACY.md discloses Workouts, Weight, Steps and excludes Sleep',
+      'docs/PRIVACY.md discloses Weight, Steps, History, Write Nutrition and excludes Exercise/Sleep',
       () {
         final privacyDoc = File('docs/PRIVACY.md').readAsStringSync();
         final lower = privacyDoc.toLowerCase();
-        expect(lower, contains('exercise'));
+        expect(lower, isNot(contains('exercise')));
         expect(lower, contains('weight'));
         expect(lower, contains('steps'));
+        expect(lower, contains('read_health_data_history'));
+        expect(lower, contains('write_nutrition'));
         expect(
           lower,
           contains('does **not** request permission for or read **sleep**'),
